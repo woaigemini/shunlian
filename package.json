@@ -1,0 +1,37 @@
+{
+  "name": "shunlian-p2p-arena",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "无服务器 · 浏览器 P2P 直连 · 可插件接入游戏的陌生人随机联机平台",
+  "license": "MIT",
+  "author": "woaigemini",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/woaigemini/shunlian.git"
+  },
+  "homepage": "https://37pax4tw52hvdvdc4tg.traesite.cn",
+  "bugs": {
+    "url": "https://github.com/woaigemini/shunlian/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build:sdk": "esbuild src/sdk/index.js --bundle --format=esm --target=es2022 --outfile=public/sdk/shunlian-net.js && esbuild src/sdk/index.js --bundle --format=esm --target=es2022 --minify --outfile=public/sdk/shunlian-net.min.js",
+    "build:source": "node scripts/pack-source.mjs",
+    "build": "npm run build:source && npm run build:sdk && vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@trystero-p2p/mqtt": "^0.27.0",
+    "@trystero-p2p/nostr": "^0.27.0",
+    "trystero": "^0.27.0"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.6.1",
+    "esbuild": "^0.28.2",
+    "vite": "^8.4.2"
+  }
+}

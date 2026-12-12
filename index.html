@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070d" />
+    <meta
+      name="description"
+      content="瞬连：不需要服务器的联机小游戏。浏览器直连，和陌生人随机配对，开一局井字棋。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235ef1c0'/%3E%3Cpath d='M20 24h24M20 32h16M20 40h24' stroke='%23061018' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>瞬连 · 和陌生人即开一局</title>
+  </head>
+  <body>
+    <div class="bg" aria-hidden="true">
+      <div class="bg-aurora a1"></div>
+      <div class="bg-aurora a2"></div>
+      <div class="bg-aurora a3"></div>
+      <div class="bg-grid"></div>
+    </div>
+    <div id="app"></div>
+    <div id="toaster" class="toaster" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
