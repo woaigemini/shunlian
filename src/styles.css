@@ -572,10 +572,10 @@ button {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    rgba(94, 241, 192, 0.42),
-    rgba(94, 241, 192, 0.04) 52deg,
-    transparent 96deg,
-    transparent 360deg
+    transparent 0deg,
+    transparent 264deg,
+    rgba(94, 241, 192, 0.04) 308deg,
+    rgba(94, 241, 192, 0.42) 360deg
   );
   -webkit-mask-image: radial-gradient(circle, transparent 6%, #000 9%);
   mask-image: radial-gradient(circle, transparent 6%, #000 9%);
