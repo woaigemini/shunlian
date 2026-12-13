@@ -24,7 +24,8 @@
 
 - 公共大厅随机匹配陌生人；
 - 6 位房间码 + 邀请链接；
-- 2 人实时对局（当前内置井字棋：三局两胜、每步 20 秒、AI 降级）；
+- 对局人数由游戏插件的 `capacity` 决定（内置井字棋 2 人：三局两胜、每步 20 秒、AI 降级）；
+- 对局中有人退出或掉线：本局判离开者负，AI 接管，房间保留并等待新对手；
 - 游戏插件化，支持运行时导入本地 `.js` 插件；
 - 独立联机 SDK 单文件，可接入任意浏览器游戏。
 
@@ -136,9 +137,17 @@ LICENSE                       MIT
 | 模式 | roomId | 密码 | 人数上限 |
 |---|---|---|---|
 | 随机大厅 | `lobby-v3-<gameId>` | 无 | 128 |
-| 房间码 | `table-<gameId>-<code>` | `shunlian-room:<gameId>:<code>` | 2 |
+| 房间码 | `table-<gameId>-<code>` | `shunlian-room:<gameId>:<code>` | 游戏 `capacity`（井字棋 2） |
 
 `ROOM_SCHEMA = 'v3'`。改命名规则必须升版本。
+
+### 6.2.1 容量与离开
+
+- 每个游戏声明 `capacity`（2-8，默认 2）；房间码房间按它限制，公共大厅固定 128（大厅不是牌桌）。
+- 加入时由新来的一方自检：`peers.size + 1 > capacity` 且自己比房间里的 peer 更晚进入时，主动退出并触发 `onRoomFull`；不会踢已经在房间里的玩家。
+- 对端离开时 `handleLeave` 会清空 `paired`、恢复 `seeking`、重启 presence 心跳，**房间不销毁**。
+- 应用层收到 `onPeerLeave` 后：当前对局判离开者负，显示“本局判你获胜”；2.6 秒后以 `isAI: true` 本地接管，同时保留 session 等待新对手。
+- 新对手配对成功时 `startP2PGame` 销毁 AI 对局并接管；AI 对局期间房间始终开放。
 
 ### 6.3 presence 与配对
 
@@ -192,6 +201,8 @@ host 每 160ms tick 一次：超时判负、回合间隔 2.6 秒后开下一局�
 ```js
 export default {
   id, name, icon, tagline, badge, rules,
+  capacity: 2,        // 一局最多几人，2-8
+  supportsAI: true,   // false 时平台不会自动 AI 接管
   createMatch({role, isAI, send, onState, onTick, onEvent}) {},
   createView(root, ctx) {}
 }
@@ -208,7 +219,8 @@ export default {
 | `onTick(remainingMs)` | 回合计时 |
 | `onEvent(event)` | `round-start` / `round-end` / `match-over` / `rematch-wait` |
 
-返回：`{start, receive, localMove, requestRematch, destroy}`。
+返回：`{start, receive, localMove, requestRematch, destroy, getState?}`。
+`isAI: true` 是平台的 AI 接口：游戏插件自己决定机器人怎么走，平台只负责在对手离开时用同一套规则本地开局。
 
 ### createView
 
@@ -217,7 +229,7 @@ export default {
 - `role`、`nickname`、`opponentNick`、`mode`、`gameName`；
 - `createShell({turnMs})`：返回联机对局外壳；
 - `onMove(payload)`：玩家操作，主程序转给 `createMatch.localMove`；
-- `onPhrase`、`onRematch`、`onLeave`、`onAI`。
+- `onPhrase`、`onRematch`、`onLeave`、`onAI`、`onWait`。
 
 外壳 API：
 
@@ -234,11 +246,12 @@ export default {
 | `showOverlay(html)` | 结算遮罩，内部绑定 `[data-act]` |
 | `closeOverlay()` | 关闭遮罩 |
 | `pushChat(text, self)` | 气泡 |
-| `opponentLeft()` | 通用断线遮罩 |
+| `opponentLeft()` | 退出判负遮罩：显示“本局判你获胜”，提供 AI 接管 / 等待新对手 |
+| `waitForOpponent()` | 房间保留、等待新对手的遮罩 |
 
 `[data-act]` 支持：`rematch` / `home` / `ai`。
 
-返回：`{setState, setRemaining, setRTT, onEvent, pushChat, opponentLeft, destroy}`。
+返回：`{setState, setRemaining, setRTT, onEvent, pushChat, opponentLeft, waitForOpponent, destroy}`。
 
 参考实现：`src/games/tic-tac-toe/`、`public/game-template.js`。
 
@@ -295,7 +308,8 @@ handlers：`onChannel` / `onPeers` / `onPaired` / `onMessage` / `onPeerLeave` / 
 - 无 TURN；严格 NAT 下直连失败，只提示不中转。
 - 大厅全网状连接，适合小规模。
 - 微信内置浏览器 WebRTC 支持差，已提示。
-- 断线不自动重连。
+- 不做同局重连：退出/掉线判负并由 AI 接管，房间保留等待新对手；原玩家无法恢复原局。
+- 当前配对仍是 1v1：`capacity` 只控制房间准入；capacity > 2 的游戏需要额外的分组/座位逻辑才能真正多人同局。
 - 公共信令不保证长期可用。
 - 房间/协议变更必须升 `ROOM_SCHEMA`，否则新旧客户端不兼容。
 
@@ -310,7 +324,9 @@ handlers：`onChannel` / `onPeers` / `onPaired` / `onMessage` / `onPeerLeave` / 
 5. `npm run build` 成功，`dist/` 可直接静态部署；
 6. 首页四区在桌面和手机宽度下都不溢出，主 CTA 明显；
 7. 源码包下载可解压，`AGENT_HANDOFF.md` 在包内；
-8. 控制台无阻断性报错。
+8. 控制台无阻断性报错；
+9. 对局中关闭一方：另一方看到“本局判你获胜”，2.6 秒内 AI 接管，房间仍可被第三人加入；
+10. 游戏声明 `capacity: 2` 时，第三人加入被拒绝，前两人对局不受影响。
 
 ---
 

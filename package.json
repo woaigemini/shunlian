@@ -1,7 +1,7 @@
 {
   "name": "shunlian-p2p-arena",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "无服务器 · 浏览器 P2P 直连 · 可插件接入游戏的陌生人随机联机平台",
   "license": "MIT",

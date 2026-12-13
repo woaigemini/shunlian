@@ -31,8 +31,11 @@ const app = {
   pending: [],
   epoch: 0,
   pingTimer: null,
-  code: ''
+  code: '',
+  waitForHuman: false
 }
+
+let aiTakeoverTimer = null
 
 const activeGame = () => getGame(app.selectedGameId)
 
@@ -78,6 +81,8 @@ function clearScreen() {
 }
 
 function teardownSession() {
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = false
   stopPing()
   app.match?.destroy()
   app.match = null
@@ -112,6 +117,8 @@ function showHomeView() {
 }
 
 function goHome() {
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = false
   app.epoch++
   teardownSession()
   app.code = ''
@@ -130,6 +137,10 @@ function buildHandlers() {
     onPaired: info => startP2PGame(info),
     onMessage: (peerId, msg) => handleGameMessage(peerId, msg),
     onPeerLeave: peerId => handlePeerLeave(peerId),
+    onRoomFull: ({capacity}) => {
+      toast(`房间已满（该游戏上限 ${capacity} 人）`, 'error')
+      goHome()
+    },
     onError: error => handleRoomError(error)
   }
 }
@@ -158,6 +169,7 @@ async function startRandomMatch() {
       mode: 'random',
       roomId: lobbyRoom(game.id),
       maxUsers: 128,
+      capacity: 128,
       nickname: app.nickname,
       handlers: buildHandlers()
     })
@@ -205,6 +217,7 @@ async function openWaitingRoom(code, created, gameId) {
 
   app.ui = showWaiting(root, {
     gameName: game.name,
+    capacity: game.capacity,
     code,
     onCancel: () => goHome(),
     onCopyCode: () => copyText(code, '房间码已复制'),
@@ -222,7 +235,8 @@ async function openWaitingRoom(code, created, gameId) {
       mode: 'code',
       roomId: roomIdForCode(game.id, code),
       password: passwordForCode(game.id, code),
-      maxUsers: 2,
+      maxUsers: game.capacity,
+      capacity: game.capacity,
       nickname: app.nickname,
       handlers: buildHandlers()
     })
@@ -250,7 +264,8 @@ function buildViewContext({game, role, opponentNick, mode}) {
   }
   const onRematch = () => app.match?.requestRematch()
   const onLeave = () => goHome()
-  const onAI = () => startAIMatch()
+  const onAI = () => startAIMatch({preserveRoom: Boolean(app.session)})
+  const onWait = () => waitForNewOpponent()
 
   return {
     role,
@@ -263,6 +278,7 @@ function buildViewContext({game, role, opponentNick, mode}) {
     onRematch,
     onLeave,
     onAI,
+    onWait,
     // 游戏插件（包括本地导入的文件）通过这个工厂拿到联机对局外壳，无需任何 import
     createShell: extra =>
       createMatchShell(root, {
@@ -274,6 +290,7 @@ function buildViewContext({game, role, opponentNick, mode}) {
         onRematch,
         onLeave,
         onAI,
+        onWait,
         ...extra
       })
   }
@@ -281,9 +298,14 @@ function buildViewContext({game, role, opponentNick, mode}) {
 
 function startP2PGame({peerId, nick, host}) {
   const game = activeGame()
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = false
+  app.match?.destroy()
+  app.match = null
   app.opponentId = peerId
   app.view = 'game'
   app.code = ''
+  app.pending = []
   clearScreen()
 
   const role = host ? 'host' : 'guest'
@@ -305,13 +327,25 @@ function startP2PGame({peerId, nick, host}) {
   startPing(peerId)
 }
 
-function startAIMatch() {
+function startAIMatch({preserveRoom = false} = {}) {
   const game = activeGame()
-  app.epoch++
-  teardownSession()
+  if (game.supportsAI === false) {
+    toast('这个游戏还没有 AI 接口，先等待新对手吧', 'error')
+    return
+  }
+
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = false
+  if (!preserveRoom) {
+    app.epoch++
+    teardownSession()
+  }
+
   clearScreen()
   app.view = 'game'
   app.code = ''
+  app.opponentId = null
+  app.pending = []
 
   app.ui = game.createView(root, buildViewContext({game, role: 'host', opponentNick: '铁皮 AI', mode: 'ai'}))
 
@@ -339,9 +373,35 @@ function handleGameMessage(peerId, msg) {
 function handlePeerLeave(peerId) {
   if (peerId !== app.opponentId) return
   stopPing()
+  const status = app.match?.getState?.()?.status
+  const alreadyOver = status === 'match-over' || status === 'over'
   app.match?.destroy()
   app.match = null
-  app.ui?.opponentLeft?.()
+  app.opponentId = null
+  app.pending = []
+
+  // 退出的人直接判负：留下的人先看到结果
+  if (!alreadyOver) app.ui?.opponentLeft?.()
+
+  // 房间不关闭：会话重新开放，等待新对手或让 AI 接管
+  app.session?.seek?.()
+  if (alreadyOver) return
+
+  clearTimeout(aiTakeoverTimer)
+  if (activeGame().supportsAI === false) return
+
+  const epoch = app.epoch
+  aiTakeoverTimer = setTimeout(() => {
+    if (epoch !== app.epoch || app.view !== 'game' || app.opponentId || app.waitForHuman) return
+    startAIMatch({preserveRoom: true})
+  }, 2600)
+}
+
+function waitForNewOpponent() {
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = true
+  app.ui?.waitForOpponent?.()
+  app.session?.seek?.()
 }
 
 function handleRoomError(error) {

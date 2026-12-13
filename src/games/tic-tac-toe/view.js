@@ -128,6 +128,7 @@ export function createView(root, options) {
     onEvent,
     pushChat: shell.pushChat,
     opponentLeft: shell.opponentLeft,
+    waitForOpponent: shell.waitForOpponent,
     destroy: shell.destroy
   }
 }

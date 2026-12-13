@@ -12,6 +12,8 @@ const ticTacToe = {
   tagline: '三局两胜 · 每步 20 秒',
   badge: '2 人 · 回合制',
   rules: '3×3 棋盘，先连成一线者赢下本局，三局两胜。',
+  capacity: 2,
+  supportsAI: true,
 
   createMatch,
   createView

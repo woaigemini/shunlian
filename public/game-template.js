@@ -20,6 +20,8 @@ export default {
   icon: '21',
   tagline: '轮流加 1–3，先到 21 者胜',
   badge: '2 人 · 回合制',
+  capacity: 2,
+  supportsAI: true,
   rules: '总数从 0 开始，双方轮流加 1、2 或 3，先加到 21 的人赢；不能超过 21。',
 
   createMatch({role, isAI = false, send, onState, onTick, onEvent}) {
@@ -278,6 +280,7 @@ export default {
       onEvent,
       pushChat: shell.pushChat,
       opponentLeft: shell.opponentLeft,
+      waitForOpponent: shell.waitForOpponent,
       destroy: shell.destroy
     }
   }

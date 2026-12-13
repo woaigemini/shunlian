@@ -12,7 +12,8 @@ export function createMatchShell(root, options) {
     onPhrase,
     onRematch,
     onLeave,
-    onAI
+    onAI,
+    onWait
   } = options
 
   root.innerHTML = `
@@ -182,6 +183,8 @@ export function createMatchShell(root, options) {
           onLeave?.()
         } else if (action === 'ai') {
           onAI?.()
+        } else if (action === 'wait') {
+          onWait?.()
         }
       })
     })
@@ -189,11 +192,24 @@ export function createMatchShell(root, options) {
 
   function opponentLeft() {
     showOverlay(`
-      <span class="overlay-badge">连接中断</span>
-      <h2>对手已断开</h2>
-      <p class="overlay-sub">直连已结束。可以换 AI 重新开一局，或回到首页再匹配一次。</p>
+      <span class="overlay-badge">对手已离开</span>
+      <h2>本局判你获胜</h2>
+      <p class="overlay-sub">房间仍然保留。可以直接让 AI 接管继续，也可以留在房间里等一位新对手。</p>
       <div class="row">
-        <button class="primary compact" data-act="ai" type="button">和 AI 开一局</button>
+        <button class="primary compact" data-act="ai" type="button">AI 接管继续</button>
+        <button class="ghost compact" data-act="wait" type="button">等待新对手</button>
+        <button class="ghost compact" data-act="home" type="button">返回首页</button>
+      </div>
+    `)
+  }
+
+  function waitForOpponent() {
+    showOverlay(`
+      <span class="overlay-badge">房间仍在</span>
+      <h2>等待新对手</h2>
+      <p class="overlay-sub">你还在原来的房间里。新对手加入后会自动开局，也可以先返回首页。</p>
+      <div class="row">
+        <button class="primary compact" data-act="ai" type="button">AI 接管</button>
         <button class="ghost compact" data-act="home" type="button">返回首页</button>
       </div>
     `)
@@ -212,6 +228,7 @@ export function createMatchShell(root, options) {
     showOverlay,
     closeOverlay,
     opponentLeft,
+    waitForOpponent,
     destroy() {
       clearTimeout(flashTimer)
     }

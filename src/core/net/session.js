@@ -15,11 +15,12 @@ const HALF_PAIR_TIMEOUT_MS = 4200
  *   3. 发起方收到 pa 后发 pf 并进入对局，对方收到 pf 才进入对局
  * 这样即使中途有更小 ID 的玩家出现，也不会出现「单方面以为配上了」的僵局。
  */
-export async function createSession({mode, roomId, password, maxUsers, nickname, handlers = {}}) {
+export async function createSession({mode, roomId, password, maxUsers, capacity = maxUsers || 2, nickname, handlers = {}}) {
+  const startedAt = Date.now()
   const {room, channel, channelLabel} = await connectRoom({
     roomId,
     password,
-    maxUsers,
+    maxUsers: capacity,
     onChannel: handlers.onChannel
   })
 
@@ -36,12 +37,14 @@ export async function createSession({mode, roomId, password, maxUsers, nickname,
   let presenceTimer = null
   let pairTimer = null
   let halfPairTimer = null
+  let actionOff = null
 
   function presencePayload() {
     return {
       t: 'p',
       nick: nickname,
-      st: paired ? 'busy' : seeking ? 'seeking' : 'idle'
+      st: paired ? 'busy' : seeking ? 'seeking' : 'idle',
+      since: startedAt
     }
   }
 
@@ -122,13 +125,47 @@ export async function createSession({mode, roomId, password, maxUsers, nickname,
     }, PAIR_TIMEOUT_MS)
   }
 
+  async function closeSession() {
+    if (destroyed) return
+    destroyed = true
+    seeking = false
+    clearInterval(presenceTimer)
+    presenceTimer = null
+    clearPairTimers()
+    try {
+      sendTo(null, {t: 'bye'})
+    } catch {
+      /* 忽略 */
+    }
+    try {
+      actionOff?.()
+    } catch {
+      /* 忽略 */
+    }
+    try {
+      await room.leave()
+    } catch {
+      /* 已经离开 */
+    }
+  }
+
   function onPresence(peerId, msg) {
-    const record = peers.get(peerId) || {nick: '陌生人', st: 'idle', seen: 0}
+    const record = peers.get(peerId) || {nick: '陌生人', st: 'idle', seen: 0, since: 0}
     if (msg.nick) record.nick = String(msg.nick).slice(0, 12)
+    record.since = Number(msg.since) || 0
     record.st = msg.st === 'seeking' ? 'seeking' : msg.st === 'busy' ? 'busy' : 'idle'
     record.seen = Date.now()
     peers.set(peerId, record)
     setPeersUI()
+
+    // 容量由游戏插件声明。新来的一方发现自己加上房间内的人已经超出上限时主动退出，
+    // 绝不踢已经在房间里的玩家；since 用来判断谁是后进来的。
+    if (!destroyed && peers.size + 1 > capacity && record.since && record.since < startedAt) {
+      handlers.onRoomFull?.({capacity})
+      closeSession()
+      return
+    }
+
     if (seeking && !paired) schedulePair(260)
   }
 
@@ -176,7 +213,6 @@ export async function createSession({mode, roomId, password, maxUsers, nickname,
     adopt(peerId)
   }
 
-  let actionOff = null
   try {
     actionOff = net.onMessage((msg, ctx) => {
       if (destroyed || !msg || typeof msg !== 'object') return
@@ -227,7 +263,19 @@ export async function createSession({mode, roomId, password, maxUsers, nickname,
     setPeersUI()
     if (pending?.peerId === peerId) pending = null
     if (halfPair?.peerId === peerId) halfPair = null
-    if (paired?.peerId === peerId) handlers.onPeerLeave?.(peerId)
+    if (paired?.peerId === peerId) {
+      // 房间不跟着对局一起死：清空配对，重新开放，等待新对手或让 AI 先接管
+      paired = null
+      seeking = true
+      handlers.onPeerLeave?.(peerId)
+      if (!presenceTimer) {
+        presenceTimer = setInterval(() => {
+          broadcastPresence()
+          if (seeking && !paired) maybePair()
+        }, PRESENCE_MS)
+      }
+      broadcastPresence()
+    }
     schedulePair(360)
   }
 
@@ -285,27 +333,7 @@ export async function createSession({mode, roomId, password, maxUsers, nickname,
     },
 
     async leave() {
-      if (destroyed) return
-      destroyed = true
-      seeking = false
-      clearInterval(presenceTimer)
-      presenceTimer = null
-      clearPairTimers()
-      try {
-        sendTo(null, {t: 'bye'})
-      } catch {
-        /* 忽略 */
-      }
-      try {
-        actionOff?.()
-      } catch {
-        /* 忽略 */
-      }
-      try {
-        await room.leave()
-      } catch {
-        /* 已经离开 */
-      }
+      await closeSession()
     }
   }
 }

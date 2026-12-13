@@ -320,7 +320,7 @@ export function showMatching(root, {gameName, onCancel, onAI, onCreateCode}) {
 }
 
 /** 房间码等待中 */
-export function showWaiting(root, {gameName, code, onCancel, onCopyCode, onCopyLink}) {
+export function showWaiting(root, {gameName, capacity = 2, code, onCancel, onCopyCode, onCopyLink}) {
   root.innerHTML = `
     <main class="shell center">
       <span class="game-chip">${escapeHtml(gameName)}</span>
@@ -357,8 +357,8 @@ export function showWaiting(root, {gameName, code, onCancel, onCopyCode, onCopyL
 
   return {
     setPeers(count) {
-      const n = Math.max(1, Math.min(2, count))
-      roomState.textContent = `等待对手加入 · ${n}/2`
+      const n = Math.max(1, Math.min(capacity, count))
+      roomState.textContent = `等待对手加入 · ${n}/${capacity}`
     },
     setChannel(label) {
       if (label) waitSub.textContent = `已接入 ${label} · 对方打开邀请链接或输入房间码即可进入`

@@ -1,4 +1,4 @@
-/*! 瞬连联机 SDK v1.0.0 | 无服务器 P2P 联机接入 */
+/*! 瞬连联机 SDK v1.1.0 | 无服务器 P2P 联机接入 */
 import {
   createSession,
   inviteLink,
@@ -10,7 +10,7 @@ import {
   roomIdForCode
 } from '../core/net/index.js'
 
-export const SDK_VERSION = '1.0.0'
+export const SDK_VERSION = '1.1.0'
 
 /**
  * 把联机能力接入任意本地游戏。
@@ -60,7 +60,8 @@ export async function connectGame(options) {
     mode,
     roomId,
     password,
-    maxUsers: mode === 'code' ? 2 : 128,
+    maxUsers: mode === 'code' ? (options.capacity || 2) : 128,
+    capacity: mode === 'code' ? (options.capacity || 2) : 128,
     nickname,
     handlers
   })
