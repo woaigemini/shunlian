@@ -280,6 +280,7 @@ export default {
       onEvent,
       pushChat: shell.pushChat,
       opponentLeft: shell.opponentLeft,
+      opponentAway: shell.opponentAway,
       waitForOpponent: shell.waitForOpponent,
       destroy: shell.destroy
     }

@@ -19,6 +19,7 @@ const NICK_KEY = 'shunlian.nickname'
 const LOCAL_GAMES_KEY = 'shunlian.localgames.v1'
 const LOCAL_FILE_LIMIT = 320 * 1024
 const LOCAL_STORE_LIMIT = 420 * 1024
+const RECONNECT_GRACE_MS = 30000
 
 const app = {
   nickname: '',
@@ -32,10 +33,12 @@ const app = {
   epoch: 0,
   pingTimer: null,
   code: '',
-  waitForHuman: false
+  waitForHuman: false,
+  suspended: null
 }
 
 let aiTakeoverTimer = null
+let reconnectTimer = null
 
 const activeGame = () => getGame(app.selectedGameId)
 
@@ -82,7 +85,10 @@ function clearScreen() {
 
 function teardownSession() {
   clearTimeout(aiTakeoverTimer)
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
   app.waitForHuman = false
+  app.suspended = null
   stopPing()
   app.match?.destroy()
   app.match = null
@@ -118,7 +124,10 @@ function showHomeView() {
 
 function goHome() {
   clearTimeout(aiTakeoverTimer)
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
   app.waitForHuman = false
+  app.suspended = null
   app.epoch++
   teardownSession()
   app.code = ''
@@ -134,9 +143,13 @@ function buildHandlers() {
   return {
     onChannel: ({label}) => app.ui?.setChannel?.(label),
     onPeers: count => app.ui?.setPeers?.(count + 1),
-    onPaired: info => startP2PGame(info),
+    onPaired: info => {
+      app.opponentId = info.peerId
+      if (info.resumed) resumeGame(info)
+      else startP2PGame(info)
+    },
     onMessage: (peerId, msg) => handleGameMessage(peerId, msg),
-    onPeerLeave: peerId => handlePeerLeave(peerId),
+    onPeerAway: info => handlePeerAway(info),
     onRoomFull: ({capacity}) => {
       toast(`房间已满（该游戏上限 ${capacity} 人）`, 'error')
       goHome()
@@ -226,6 +239,21 @@ async function openWaitingRoom(code, created, gameId) {
 
   if (created) copyText(inviteLink(game.id, code), '房间已创建，邀请链接已复制')
 
+  let resumeToken = ''
+  try {
+    const key = `shunlian.resume.${game.id}.${code}`
+    resumeToken = localStorage.getItem(key) || ''
+    if (!resumeToken) {
+      resumeToken =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+      localStorage.setItem(key, resumeToken)
+    }
+  } catch {
+    /* 隐私模式 */
+  }
+
   const slowTimer = setTimeout(() => {
     if (epoch === app.epoch) toast('公共信令连接较慢，正在尝试备用通道')
   }, 6000)
@@ -237,6 +265,7 @@ async function openWaitingRoom(code, created, gameId) {
       password: passwordForCode(game.id, code),
       maxUsers: game.capacity,
       capacity: game.capacity,
+      resumeToken,
       nickname: app.nickname,
       handlers: buildHandlers()
     })
@@ -266,6 +295,7 @@ function buildViewContext({game, role, opponentNick, mode}) {
   const onLeave = () => goHome()
   const onAI = () => startAIMatch({preserveRoom: Boolean(app.session)})
   const onWait = () => waitForNewOpponent()
+  const onForfeit = () => finalizeForfeit()
 
   return {
     role,
@@ -279,6 +309,7 @@ function buildViewContext({game, role, opponentNick, mode}) {
     onLeave,
     onAI,
     onWait,
+    onForfeit,
     // 游戏插件（包括本地导入的文件）通过这个工厂拿到联机对局外壳，无需任何 import
     createShell: extra =>
       createMatchShell(root, {
@@ -291,6 +322,7 @@ function buildViewContext({game, role, opponentNick, mode}) {
         onLeave,
         onAI,
         onWait,
+        onForfeit,
         ...extra
       })
   }
@@ -299,7 +331,10 @@ function buildViewContext({game, role, opponentNick, mode}) {
 function startP2PGame({peerId, nick, host}) {
   const game = activeGame()
   clearTimeout(aiTakeoverTimer)
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
   app.waitForHuman = false
+  app.suspended = null
   app.match?.destroy()
   app.match = null
   app.opponentId = peerId
@@ -335,7 +370,10 @@ function startAIMatch({preserveRoom = false} = {}) {
   }
 
   clearTimeout(aiTakeoverTimer)
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
   app.waitForHuman = false
+  app.suspended = null
   if (!preserveRoom) {
     app.epoch++
     teardownSession()
@@ -370,31 +408,96 @@ function handleGameMessage(peerId, msg) {
   else app.pending.push(msg)
 }
 
-function handlePeerLeave(peerId) {
-  if (peerId !== app.opponentId) return
+function handlePeerAway(info) {
   stopPing()
-  const status = app.match?.getState?.()?.status
+  const lastMatch = app.match
+  const state = lastMatch?.getState?.()
+  const status = state?.status
   const alreadyOver = status === 'match-over' || status === 'over'
-  app.match?.destroy()
+  const wasGuest = lastMatch?.role === 'guest'
+  lastMatch?.destroy()
   app.match = null
   app.opponentId = null
   app.pending = []
 
-  // 退出的人直接判负：留下的人先看到结果
-  if (!alreadyOver) app.ui?.opponentLeft?.()
+  if (alreadyOver) {
+    app.session?.dropDeparted?.()
+    return
+  }
 
-  // 房间不关闭：会话重新开放，等待新对手或让 AI 接管
-  app.session?.seek?.()
-  if (alreadyOver) return
+  // 宽限期内不判负：暂停对局，保留状态，等对手用同一个 token 回来
+  app.suspended = {
+    state,
+    gameId: app.selectedGameId,
+    wasGuest,
+    nick: info?.nick || '对手'
+  }
+  app.ui?.opponentAway?.(Date.now() + RECONNECT_GRACE_MS)
 
+  clearTimeout(reconnectTimer)
+  const epoch = app.epoch
+  reconnectTimer = setTimeout(() => {
+    if (epoch !== app.epoch || !app.suspended) return
+    finalizeForfeit()
+  }, RECONNECT_GRACE_MS)
+}
+
+function finalizeForfeit() {
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
+  app.suspended = null
+  app.session?.dropDeparted?.()
+  app.ui?.opponentLeft?.()
+  app.opponentId = null
+  app.waitForHuman = false
   clearTimeout(aiTakeoverTimer)
-  if (activeGame().supportsAI === false) return
 
+  if (activeGame().supportsAI === false) return
   const epoch = app.epoch
   aiTakeoverTimer = setTimeout(() => {
     if (epoch !== app.epoch || app.view !== 'game' || app.opponentId || app.waitForHuman) return
     startAIMatch({preserveRoom: true})
   }, 2600)
+}
+
+function resumeGame({peerId, nick, host, resumed}) {
+  if (!resumed) {
+    startP2PGame({peerId, nick, host})
+    return
+  }
+
+  clearTimeout(reconnectTimer)
+  reconnectTimer = null
+  clearTimeout(aiTakeoverTimer)
+  app.waitForHuman = false
+  const game = activeGame()
+  const suspended = app.suspended
+  app.suspended = null
+  app.match?.destroy()
+  app.match = null
+  app.opponentId = peerId
+  app.view = 'game'
+
+  clearScreen()
+  // 留下的一方接管房主；回来的一方始终是客方
+  const role = suspended ? 'host' : 'guest'
+  app.ui = game.createView(root, buildViewContext({game, role, opponentNick: nick, mode: 'p2p'}))
+  app.match = game.createMatch({
+    role,
+    send: msg => app.session?.sendTo(peerId, msg),
+    onState: state => app.ui?.setState?.(state),
+    onTick: ms => app.ui?.setRemaining?.(ms),
+    onEvent: event => app.ui?.onEvent?.(event)
+  })
+
+  const queued = app.pending
+  app.pending = []
+  if (role === 'host' && suspended?.state && app.match.restore) {
+    app.match.restore(suspended.state, {swap: suspended.wasGuest})
+  }
+  app.match.start()
+  queued.forEach(msg => app.match.receive(msg))
+  startPing(peerId)
 }
 
 function waitForNewOpponent() {

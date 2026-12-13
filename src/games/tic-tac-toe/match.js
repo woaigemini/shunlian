@@ -34,6 +34,7 @@ export function createMatch({role, isAI = false, send, onState, onTick, onEvent}
       matchWinner: state.matchWinner,
       line: state.line,
       remaining: Math.max(0, state.deadline - Date.now()),
+      firstOfMatch: state.firstOfMatch,
       seq: ++seq
     }
   }
@@ -169,7 +170,49 @@ export function createMatch({role, isAI = false, send, onState, onTick, onEvent}
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visibilitychange', onVisible)
     }
-    if (role === 'host') resetMatch()
+    if (role === 'host' && !state) resetMatch()
+  }
+
+  /**
+   * 断线重连 / 房主迁移时恢复上一次的权威状态。
+   * swap = true 表示房主和客方身份对调，棋盘上的 X/O、比分和回合都要一起换。
+   */
+  function restore(snapshot, {swap = false} = {}) {
+    if (!snapshot) return
+    const swapWho = who => (who === 'host' ? 'guest' : who === 'guest' ? 'host' : who)
+    const swapMark = mark => (mark === 'X' ? 'O' : mark === 'O' ? 'X' : mark)
+    const remaining =
+      snapshot.remaining ?? (snapshot.deadline ? Math.max(0, snapshot.deadline - Date.now()) : TURN_MS)
+
+    let next = {
+      round: snapshot.round || 1,
+      scores: {...(snapshot.scores || {host: 0, guest: 0})},
+      board: [...(snapshot.board || emptyBoard())],
+      turn: snapshot.turn === 'guest' ? 'guest' : 'host',
+      status: snapshot.status || 'playing',
+      roundWinner: snapshot.roundWinner ?? null,
+      matchWinner: snapshot.matchWinner ?? null,
+      line: snapshot.line ? [...snapshot.line] : null,
+      deadline: Date.now() + Math.max(0, remaining),
+      nextAt: snapshot.status === 'round-ended' ? Date.now() + ROUND_BREAK_MS : 0,
+      firstOfMatch: snapshot.firstOfMatch === 'guest' ? 'guest' : 'host'
+    }
+
+    if (swap) {
+      next = {
+        ...next,
+        scores: {host: next.scores.guest, guest: next.scores.host},
+        board: next.board.map(swapMark),
+        turn: swapWho(next.turn),
+        roundWinner: swapWho(next.roundWinner),
+        matchWinner: swapWho(next.matchWinner),
+        firstOfMatch: swapWho(next.firstOfMatch)
+      }
+    }
+
+    state = next
+    publish(null)
+    maybeAIMove()
   }
 
   function onVisible() {
@@ -253,6 +296,7 @@ export function createMatch({role, isAI = false, send, onState, onTick, onEvent}
 
   return {
     start,
+    restore,
     receive,
     localMove,
     requestRematch,

@@ -1,4 +1,4 @@
-/*! 瞬连联机 SDK v1.1.0 | 无服务器 P2P 联机接入 */
+/*! 瞬连联机 SDK v1.2.0 | 无服务器 P2P 联机接入 */
 import {
   createSession,
   inviteLink,
@@ -10,7 +10,7 @@ import {
   roomIdForCode
 } from '../core/net/index.js'
 
-export const SDK_VERSION = '1.1.0'
+export const SDK_VERSION = '1.2.0'
 
 /**
  * 把联机能力接入任意本地游戏。

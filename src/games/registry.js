@@ -12,10 +12,10 @@ import ticTacToe from './tic-tac-toe/index.js'
  *   onState(state): 每次权威状态变化时渲染
  *   onTick(remainingMs): 回合计时
  *   onEvent(event): round-start / round-end / match-over / rematch-wait
- *   返回 {start, receive, localMove, requestRematch, destroy, getState?}
+ *   返回 {start, receive, localMove, requestRematch, destroy, getState?, restore?}
  *
- * createView(root, {role, nickname, opponentNick, mode, gameName, onMove, onPhrase, onRematch, onLeave, onAI, onWait})
- *   返回 {setState, setRemaining, setRTT, onEvent, pushChat, opponentLeft, waitForOpponent, destroy}
+ * createView(root, {role, nickname, opponentNick, mode, gameName, onMove, onPhrase, onRematch, onLeave, onAI, onWait, onForfeit})
+ *   返回 {setState, setRemaining, setRTT, onEvent, pushChat, opponentLeft, opponentAway, waitForOpponent, destroy}
  *
  * 只要实现这些方法，就能接入随机大厅、房间码、聊天、RTT、断线判负和 AI 接管。
  */

@@ -13,7 +13,8 @@ export function createMatchShell(root, options) {
     onRematch,
     onLeave,
     onAI,
-    onWait
+    onWait,
+    onForfeit
   } = options
 
   root.innerHTML = `
@@ -103,6 +104,7 @@ export function createMatchShell(root, options) {
   els.oppAvatar.textContent = firstChar(opponentNick)
 
   let flashTimer = null
+  let awayTimer = null
   let rttText = mode === 'ai' ? '本地 AI' : '直连中'
 
   root.querySelector('#leaveBtn').addEventListener('click', () => onLeave?.())
@@ -164,12 +166,21 @@ export function createMatchShell(root, options) {
     setTimeout(() => bubble.remove(), 2800)
   }
 
+  function clearAwayTimer() {
+    if (awayTimer) {
+      clearInterval(awayTimer)
+      awayTimer = null
+    }
+  }
+
   function closeOverlay() {
+    clearAwayTimer()
     els.overlay.classList.add('hidden')
     els.overlayCard.innerHTML = ''
   }
 
   function showOverlay(html) {
+    clearAwayTimer()
     els.overlayCard.innerHTML = html
     els.overlay.classList.remove('hidden')
     els.overlayCard.querySelectorAll('[data-act]').forEach(button => {
@@ -185,9 +196,30 @@ export function createMatchShell(root, options) {
           onAI?.()
         } else if (action === 'wait') {
           onWait?.()
+        } else if (action === 'forfeit') {
+          onForfeit?.()
         }
       })
     })
+  }
+
+  function opponentAway(deadline) {
+    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+    showOverlay(`
+      <span class="overlay-badge">连接中断</span>
+      <h2>等待对手重连</h2>
+      <p class="overlay-sub">房间和对局都还在。<strong id="awayCount">${seconds}</strong> 秒内回来，本局继续；超时判对方负，AI 接管。</p>
+      <div class="row">
+        <button class="primary compact" data-act="forfeit" type="button">立即判负</button>
+        <button class="ghost compact" data-act="home" type="button">返回首页</button>
+      </div>
+    `)
+    const count = els.overlayCard.querySelector('#awayCount')
+    awayTimer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      if (count) count.textContent = String(left)
+      if (left <= 0) clearAwayTimer()
+    }, 500)
   }
 
   function opponentLeft() {
@@ -228,9 +260,11 @@ export function createMatchShell(root, options) {
     showOverlay,
     closeOverlay,
     opponentLeft,
+    opponentAway,
     waitForOpponent,
     destroy() {
       clearTimeout(flashTimer)
+      clearAwayTimer()
     }
   }
 }
