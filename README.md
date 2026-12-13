@@ -2,7 +2,7 @@
 
 > 不需要服务器的浏览器 P2P 联机网页。随机匹配陌生人，或者用 6 位房间码叫朋友。
 >
-> 线上体验：https://37pax4tw52hvdvdc4tg.traesite.cn
+> 线上体验：https://woaigemini.github.io/shunlian/
 
 ---
 
@@ -44,7 +44,7 @@
 线上直接玩：
 
 ```
-https://37pax4tw52hvdvdc4tg.traesite.cn
+https://woaigemini.github.io/shunlian/
 ```
 
 本地跑：
