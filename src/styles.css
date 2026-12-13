@@ -1447,6 +1447,14 @@ button {
   color: #59627a;
 }
 
+.demo-note {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 10px;
+  color: #4d566b;
+  letter-spacing: 0.02em;
+}
+
 /* ---------- 动画 ---------- */
 
 @keyframes fadeUp {

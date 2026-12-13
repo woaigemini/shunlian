@@ -1,4 +1,4 @@
-/*! 瞬连联机 SDK v1.2.0 | 无服务器 P2P 联机接入 */
+/*! 瞬连联机 SDK v1.2.0 | 无服务器 P2P 联机接入 | 不包含作者域名，请自行托管 */
 import {
   createSession,
   inviteLink,

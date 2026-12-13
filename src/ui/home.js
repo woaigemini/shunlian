@@ -171,6 +171,8 @@ export function showHome(root, options) {
         <span>MIT License</span>
       </footer>
 
+      <p class="demo-note">作者演示站 · 不提供公共托管 · Fork 后请部署到你自己的域名</p>
+
       <div class="home-links">
         <a href="game-template.js" download>下载游戏模板</a>
         <span class="dot-sep"></span>

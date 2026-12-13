@@ -10,6 +10,9 @@
  *   - 双方必须导入同一份文件（文件内容一致，房间才会一致）；
  *   - 你只负责游戏规则和棋盘，在线状态、配对、房间、聊天、RTT 都由联机内核提供。
  *
+ * 使用边界：
+ *   - 这个文件不依赖任何作者域名；需要联机 SDK 时请自行托管，不要引用作者的演示站。
+ *
  * 插件契约：
  *   createMatch({role, isAI, send, onState, onTick, onEvent})
  *   createView(root, {role, createShell, onMove, onPhrase, ...})
