@@ -1,4 +1,5 @@
 import {normalizeCode} from '../core/net/code.js'
+import {ORIGIN} from '../core/origin.js'
 
 export function showHome(root, options) {
   const {
@@ -158,10 +159,29 @@ export function showHome(root, options) {
             <div class="handoff-actions">
               <a class="mini-btn strong" href="download/shunlian-source.zip" download>下载源码包</a>
               <button class="mini-btn" id="handoffBtn" type="button">复制交接单</button>
+              <a class="mini-btn repo-btn" href="${ORIGIN.repo}" target="_blank" rel="noopener noreferrer">
+                <span>打开原仓库</span>
+                <span class="repo-arrow" aria-hidden="true">↗</span>
+              </a>
             </div>
           </div>
         </section>
       </div>
+
+      <section class="boundary" aria-label="边界与建议">
+        <div class="boundary-head">
+          <span class="boundary-tag">边界与建议</span>
+          <span class="boundary-sub">作者不加服务器，以下是现状，够不够用由你判断</span>
+        </div>
+        <ul class="boundary-list">
+          <li><b>传输</b>两个浏览器经 WebRTC 直连，对局数据不经过服务器；配对阶段借用公共 MQTT / Nostr 信令</li>
+          <li><b>中转</b>没有 TURN；严格 NAT、企业防火墙或部分移动网络下直连失败，只提示失败，不中转</li>
+          <li><b>状态</b>对局状态由参与方之一持有并广播给另一方，该方离开时按断线与重连规则处理</li>
+          <li><b>判定</b>没有第三方裁判，双方状态互信</li>
+          <li><b>同步</b>每次操作广播一次完整状态，不是逐帧同步</li>
+          <li><b>建议</b>需要逐帧一致或独立判定的玩法，请自行补充同步与判定层</li>
+        </ul>
+      </section>
 
       <footer class="foot">
         <span>联机内核与游戏解耦</span>
@@ -183,6 +203,12 @@ export function showHome(root, options) {
             : ''
         }
       </div>
+
+      <p class="origin">
+        原作 <a href="${ORIGIN.url}" target="_blank" rel="noopener noreferrer">${ORIGIN.handle}</a>
+        <span class="dot-sep"></span>
+        <span>基于此项目修改或再分发，请保留这行署名</span>
+      </p>
     </main>
   `
 

@@ -949,6 +949,24 @@ button {
   color: var(--ink);
 }
 
+.repo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+
+.repo-arrow {
+  font-size: 10px;
+  opacity: 0.7;
+  transition: transform 0.16s;
+}
+
+.repo-btn:hover .repo-arrow {
+  transform: translate(1px, -1px);
+  opacity: 1;
+}
+
 .home-links {
   display: flex;
   align-items: center;
@@ -1453,6 +1471,87 @@ button {
   font-size: 10px;
   color: #4d566b;
   letter-spacing: 0.02em;
+}
+
+/* ---------- 适用边界 ---------- */
+
+.boundary {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.boundary-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.boundary-tag {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--mint);
+}
+
+.boundary-sub {
+  font-size: 10.5px;
+  color: #59627a;
+}
+
+.boundary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.boundary-list li {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #8d98b2;
+}
+
+.boundary-list b {
+  flex: none;
+  width: 42px;
+  font-weight: 600;
+  color: #c2cbe0;
+}
+
+@media (min-width: 760px) {
+  .boundary-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 22px;
+  }
+}
+
+/* ---------- 来源署名 ---------- */
+
+.origin {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: #59627a;
+}
+
+.origin a {
+  color: #8994ae;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
+  transition: 0.16s;
+}
+
+.origin a:hover {
+  color: var(--mint);
+  border-bottom-color: rgba(94, 241, 192, 0.42);
 }
 
 /* ---------- 动画 ---------- */

@@ -13,6 +13,15 @@ import {defaultGame, findGame, getGame, isLocalGameId, listGames, registerGame, 
 import {showHome, showMatching, showWaiting} from './ui/home.js'
 import {createMatchShell} from './ui/match-shell.js'
 import {toast} from './ui/toast.js'
+import {ORIGIN} from './core/origin.js'
+
+// 来源标记：编译进产物。Fork 后即使改了界面，控制台和全局对象里仍能查到原作者。
+console.info(
+  `%c瞬连 · 原作 ${ORIGIN.handle}%c ${ORIGIN.repo}`,
+  'padding:2px 6px;border-radius:5px;background:#5ef1c0;color:#061018;font-weight:700',
+  'color:#8d98b2'
+)
+window.__SHUNLIAN_ORIGIN__ = {...ORIGIN}
 
 const root = document.getElementById('app')
 const NICK_KEY = 'shunlian.nickname'
