@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>炮塔方向机与换弹声音 · 试听实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
+            <circle cx="11" cy="12" r="7" stroke="#7DD3FC" stroke-width="1.5" />
+            <circle cx="11" cy="12" r="2.6" stroke="#7DD3FC" stroke-width="1.4" />
+            <rect x="11" y="10.4" width="11" height="3.2" rx="1" fill="#7DD3FC" />
+          </svg>
+        </span>
+        <h1>炮塔声音实验室</h1>
+        <span class="sub">方向机转动 · 换弹供弹</span>
+      </div>
+      <nav class="topnav">
+        <a href="/weapon-audio.html">武器开火声音 →</a>
+        <a href="/chassis-audio.html">底盘行动声音 →</a>
+        <a href="/base-audio.html">基地防御音效 →</a>
+        <a href="/unit-debug.html">单位组装调试 →</a>
+        <span class="code-tag">TURRET LAB / 05</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / TURRET TRAVERSE &amp; RELOAD AUDIO</p>
+          <h2>炮塔方向机与换弹声音设计</h2>
+          <p class="intro-desc">
+            方向机转动声由炮塔质量、惯量系数、传动效率与方向机功率（PU）经 traverse 物理公式积分驱动；换弹声按弹药容量自动切换三种供弹机构（单发装填 / 弹匣装弹机 / 弹链供弹），时长严格等于 reloadTime，闭锁声落在装填完成前一刻。转动与换弹可同时叠加。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>交互玩法：</strong><br />
+          1. 点击页面任意按钮解锁声音，再把鼠标移入沙盘：炮塔按真实方向机动力学发声并跟随瞄准。<br />
+          2. 点「手动换弹」听当前供弹机构的换弹声；拖动「换弹时长 / 弹药容量」滑条会实时改变装弹机节奏与供弹机构类型。<br />
+          3. 「换弹+转动综合演示」展示边换弹边转向、换弹结束后大角度回转刹停。
+        </div>
+      </section>
+
+      <section class="global-bar">
+        <div class="global-left">
+          <span class="global-label">主音量</span>
+          <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="主音量" />
+          <span id="volume-val" class="mono" style="font-size: 12px; color: #7dd3fc;">85%</span>
+          <span style="color: var(--dim); font-size: 12px; margin-left: 8px;">点击页面任意按钮解锁声音 · 建议戴耳机</span>
+        </div>
+        <div class="global-right">
+          <button id="all-demo-btn" type="button" class="btn btn-primary">▶ 依次试听四炮塔综合演示</button>
+          <button id="stop-all-btn" type="button" class="btn btn-danger">⏹ 全部停止</button>
+        </div>
+      </section>
+
+      <section id="turret-grid" class="grid" aria-label="四种炮塔方向机与换弹声音"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/turret/audio/（6 个换弹 WAV + turret-audio-manifest.json，重跑 npm run bake:turret-audio）</span>
+        <span>模块归属：src/turret/turretAudio.ts · turretReloadAudio.ts · turretAudioPlayer.ts</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/turretAudioLab/main.ts"></script>
+  </body>
+</html>

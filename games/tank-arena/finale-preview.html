@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 3.6 14.7 9l6 .9-4.35 4.2 1.03 6L12 17.25 6.62 20.1l1.03-6L3.3 9.9l6-.9L12 3.6Z' fill='%23F5C451'/%3E%3Ccircle cx='12' cy='12' r='2.3' fill='%2307101e'/%3E%3C/svg%3E"
+    />
+    <title>终局美术 · 胜利与基地殉爆</title>
+  </head>
+  <body>
+    <div class="fa-shell">
+      <header class="fa-topbar">
+        <div class="fa-brand">
+          <span class="fa-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M12 2.8 14.8 8.5l6.2.9-4.5 4.35 1.06 6.2L12 17.02 6.44 19.95 7.5 13.75 3 9.4l6.2-.9L12 2.8Z" fill="#F5C451" stroke="#FFF8DC" stroke-width="0.8" />
+              <circle cx="12" cy="12" r="2.6" fill="#0B1424" stroke="#34D399" stroke-width="1.2" />
+            </svg>
+          </span>
+          <h1 class="fa-brand-name">坦克对战</h1>
+          <span class="fa-brand-divider" aria-hidden="true"></span>
+          <span class="fa-brand-sub">终局美术 · 胜利与基地殉爆</span>
+        </div>
+        <nav class="fa-nav" aria-label="相关页面">
+          <a href="/art-ui.html">美术 UI →</a>
+          <a href="/detector-preview.html">探测器贴图 →</a>
+          <a href="/beta.html">测试版 →</a>
+          <span class="fa-code" aria-hidden="true">FINALE LAB / 14</span>
+        </nav>
+      </header>
+
+      <main class="fa-main">
+        <section class="fa-intro" aria-label="终局美术简介">
+          <div class="fa-intro-copy">
+            <p class="fa-eyebrow">PRECISION SANDBOX / FINALE ART ASSETS</p>
+            <h2 class="fa-intro-title">终局美术贴图 · 游戏胜利 / 基地摧毁爆炸</h2>
+            <p class="fa-intro-desc">
+              沿用项目既有的「精密沙盘」美术规范（方盒切角、陶瓷装甲与机械蓝灰材质、天蓝 / 玫红阵营识别色），
+              为终局时刻新增两组可直接烘焙、可分层叠加的贴图：<strong>胜利套件</strong>由放射<strong>光辉</strong>、
+              八角金环<strong>徽记</strong>与 VICTORY 燕尾<strong>绶带</strong>三层组成；<strong>基地摧毁爆炸</strong>为
+              8 帧俯视翻转书（核心闪爆 → 火球绽放 → 峰值火球 → 冲击环扩张 → 火球碎裂 → 烟尘翻涌 → 余烬浓烟 → 残火散尽），
+              并配一张 512×512 的永久<strong>殉爆焦痕</strong>贴花。全部贴图由 <code>src/finaleArt</code> 的绘制函数生成并烘焙到
+              <code>public/assets/finale/</code>，不修改任何既有页面与游戏内界面。
+            </p>
+          </div>
+          <ul class="fa-legend" aria-label="关键识别色">
+            <li><i style="--c: #f5c451"></i>胜利金 #F5C451</li>
+            <li><i style="--c: #38bdf8"></i>我方天蓝 #38BDF8</li>
+            <li><i style="--c: #34d399"></i>成功翠绿 #34D399</li>
+            <li><i style="--c: #fb923c"></i>爆燃橙 #FB923C</li>
+            <li><i style="--c: #3b4a61"></i>烟尘蓝灰 #3B4A61</li>
+          </ul>
+        </section>
+
+        <section class="fa-stage-card" aria-label="实战合成演示">
+          <header class="fa-stage-head">
+            <div class="fa-tabs" role="tablist" aria-label="演示模式">
+              <button type="button" class="fa-tab active" data-mode="victory" role="tab" aria-selected="true">
+                <span class="fa-tab-dot gold" aria-hidden="true"></span>
+                胜利结算 <em>VICTORY</em>
+              </button>
+              <button type="button" class="fa-tab" data-mode="explosion" role="tab" aria-selected="false">
+                <span class="fa-tab-dot fire" aria-hidden="true"></span>
+                基地殉爆 <em>BASE DESTRUCTION</em>
+              </button>
+            </div>
+            <span class="fa-badge" id="stage-badge">3 LAYERS · 1024 / 512 / 1024×320</span>
+          </header>
+
+          <div class="fa-stage-wrap">
+            <canvas id="stage-canvas" width="1180" height="620" aria-label="终局美术合成演示画布"></canvas>
+          </div>
+
+          <div class="fa-controls">
+            <button type="button" class="fa-btn primary" id="btn-replay">
+              <svg viewBox="0 0 14 14" width="12" height="12" fill="currentColor" aria-hidden="true">
+                <path d="M2.4 1.8 11.6 7l-9.2 5.2V1.8Z" />
+              </svg>
+              重播
+            </button>
+            <label class="fa-check">
+              <input type="checkbox" id="chk-loop" checked />
+              <span>循环播放</span>
+            </label>
+            <label class="fa-scrub">
+              <span class="fa-scrub-label">时间轴</span>
+              <input type="range" id="stage-time" min="0" max="1000" value="0" step="1" />
+              <output id="stage-time-out">0.00s</output>
+            </label>
+            <span class="fa-frame-readout" id="stage-frame-readout">T+0.00s</span>
+            <span class="fa-hint">拖动时间轴可逐帧查看 · 点击下方爆炸关键帧可直接跳转</span>
+          </div>
+          <p class="fa-telemetry" id="stage-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="fa-sec-title">
+          <span class="fa-sec-index">01</span>
+          游戏胜利 · Victory Kit
+          <em>胜利光辉 / 胜利徽记 / 胜利绶带 —— 三层透明底 RGBA 贴图可独立叠加</em>
+        </h3>
+        <section class="fa-asset-grid" id="victory-grid" aria-label="胜利套件贴图"></section>
+
+        <h3 class="fa-sec-title">
+          <span class="fa-sec-index">02</span>
+          基地摧毁爆炸 · 序列帧与焦痕
+          <em>8 帧俯视翻转书 · 4×2 图集 · 0.13s/帧 · 播完后叠加永久焦痕</em>
+        </h3>
+        <section class="fa-explode-grid" aria-label="基地摧毁爆炸贴图">
+          <article class="fa-panel filmstrip-panel">
+            <header class="fa-panel-head">
+              <div>
+                <span class="fa-panel-kicker">EXPLOSION FLIPBOOK · 8 FRAMES</span>
+                <h4>爆炸关键帧 · 点击任意帧跳转时间轴</h4>
+              </div>
+              <span class="fa-pill">4 × 2 · 512 px / 帧</span>
+            </header>
+            <div class="fa-filmstrip" id="explosion-strip" role="group" aria-label="爆炸序列帧"></div>
+            <p class="fa-telemetry" id="explosion-telemetry">等待绘制…</p>
+          </article>
+
+          <article class="fa-panel scorch-panel">
+            <header class="fa-panel-head">
+              <div>
+                <span class="fa-panel-kicker">SCORCH DECAL · AFTERMATH</span>
+                <h4>殉爆焦痕 · 512 × 512</h4>
+              </div>
+              <span class="fa-pill">RGBA</span>
+            </header>
+            <div class="fa-checker fa-scorch-stage" id="scorch-stage">
+              <img src="/assets/finale/base-destroyed-scorch.png" alt="殉爆焦痕贴花 base-destroyed-scorch.png" width="512" height="512" />
+            </div>
+            <dl class="fa-spec-list" id="scorch-meta"></dl>
+            <p class="fa-panel-note" id="scorch-note"></p>
+          </article>
+        </section>
+
+        <h3 class="fa-sec-title">
+          <span class="fa-sec-index">03</span>
+          烘焙产物与色板
+          <em>public/assets/finale/ · 图集元数据见 finale-atlas.json</em>
+        </h3>
+        <section class="fa-meta-grid" aria-label="烘焙产物与色板">
+          <article class="fa-panel">
+            <header class="fa-panel-head">
+              <div>
+                <span class="fa-panel-kicker">BAKED ASSETS</span>
+                <h4>贴图文件清单 · 点击查看原图</h4>
+              </div>
+              <span class="fa-pill">RGBA PNG / JSON</span>
+            </header>
+            <div class="fa-file-grid" id="file-grid"></div>
+          </article>
+
+          <article class="fa-panel">
+            <header class="fa-panel-head">
+              <div>
+                <span class="fa-panel-kicker">PALETTE</span>
+                <h4>终局色板 · FINALE_ART_PALETTE</h4>
+              </div>
+              <span class="fa-pill">精密沙盘同源</span>
+            </header>
+            <div class="fa-palette" id="palette-row"></div>
+            <p class="fa-panel-note">
+              共用材质色（structure / mechanical / ceramic / highlight / seam 等）与底盘、武器、基地完全一致；
+              胜利套件以<strong>胜利金 + 我方天蓝 + 成功翠绿</strong>区分于常规战斗界面，爆炸则用白热 → 琥珀 → 橙红 → 烟尘的暖色梯度在冷色战场底图上形成强对比。
+            </p>
+          </article>
+        </section>
+
+        <footer class="fa-foot">
+          <span>FINALE LAB / 14 · 独立终局美术预览页 · 不修改游戏内界面与既有页面</span>
+          <span>绘制：src/finaleArt/finaleArtTexture.ts · 规格：src/finaleArt/finaleArtModel.ts · 烘焙：npm run bake:finale</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/finaleArt/preview.ts"></script>
+  </body>
+</html>

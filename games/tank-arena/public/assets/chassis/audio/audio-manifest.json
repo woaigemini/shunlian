@@ -1,0 +1,557 @@
+{
+  "meta": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "format": "PCM WAV (little-endian)",
+    "loopRefSpeed": 0.65,
+    "playbackRateRule": "loop 的 playbackRate ≈ max(0.25, abs(speed) / 0.65)，gain 随速度/油门平滑调节；动作音直接单次播放",
+    "liveSynthModule": "src/chassis/chassisAudio.ts（ChassisDriveSynth 实时参数合成，与烘焙同源）",
+    "webAudioWrapper": "src/chassis/chassisAudioPlayer.ts（ChassisAudioEngine）",
+    "corePeaks": [
+      {
+        "index": 1,
+        "x": 0.131045,
+        "power": 0.3
+      },
+      {
+        "index": 2,
+        "x": 0.373329,
+        "power": 0.48
+      },
+      {
+        "index": 3,
+        "x": 0.639538,
+        "power": 0.75
+      },
+      {
+        "index": 4,
+        "x": 0.892355,
+        "power": 0.98
+      }
+    ],
+    "coreResonanceRule": "coreResonanceAt(x) 与底盘贴图四段光环使用同一高斯共振公式；峰上五度/八度纯净，谷底失谐拍频"
+  },
+  "chassisOrder": [
+    "armored-car",
+    "light-tank",
+    "medium-tank",
+    "heavy-tank"
+  ],
+  "chassis": {
+    "armored-car": {
+      "name": "装甲车",
+      "nameEn": "Armored Car",
+      "accent": "#FACC15",
+      "keywords": [
+        "纯净电驱",
+        "高转嗡鸣",
+        "轻快弹性"
+      ],
+      "soundDesign": {
+        "overview": "以高转电驱嗡鸣为主体，干净顺滑、随油门线性升调；只保留很轻的轮胎滚动底噪，没有任何金属敲击与裙甲碰响。",
+        "engine": "电机基频约 105–325 Hz，柔和谐波随负载展开，6 倍频微弱电调哨音，低通约 850–2150 Hz 保持干净不刺耳（无噪声底衬）。",
+        "motion": "四轮胶胎滚动只保留极轻的低频正弦低鸣，随两侧速度平滑升调，无任何随机噪声或周期性敲击。",
+        "core": "A3 (220 Hz) 基音 + 五度/八度泛音，2.2 Hz 轻快脉冲；离峰越远越失谐发虚。"
+      },
+      "acousticParams": {
+        "coreBaseHz": 220,
+        "corePulseHz": 2.2,
+        "rpmResponse": 7.5,
+        "motionRateAtFullSpeed": 24,
+        "referenceTopSpeedPx": 300,
+        "peakCoreSpec": 0.131045,
+        "peakPowerPU": 0.3,
+        "peakResonance": 0.9607,
+        "troughResonanceRef": 0.2776
+      },
+      "files": {
+        "driveLoop": {
+          "file": "armored-car-drive-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.3364,
+            "rms": 0.1458,
+            "stereoCorrelation": 0.8438,
+            "seamJumpRatio": 0.987
+          },
+          "refSpeed": 0.65
+        },
+        "engineLoop": {
+          "file": "armored-car-engine-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.2569,
+            "rms": 0.1412,
+            "stereoCorrelation": 0.8468,
+            "seamJumpRatio": 1.136
+          },
+          "refSpeed": 0.65
+        },
+        "motionLoop": {
+          "file": "armored-car-motion-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.0296,
+            "rms": 0.0168,
+            "stereoCorrelation": 0.0137,
+            "seamJumpRatio": 1.119
+          },
+          "refSpeed": 0.65
+        },
+        "start": {
+          "file": "armored-car-start.wav",
+          "duration": 0.85,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2527,
+            "stereoCorrelation": 0.957,
+            "seamJumpRatio": 0
+          }
+        },
+        "stop": {
+          "file": "armored-car-stop.wav",
+          "duration": 0.75,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.1993,
+            "stereoCorrelation": 0.9964,
+            "seamJumpRatio": 0
+          }
+        },
+        "pivot": {
+          "file": "armored-car-pivot.wav",
+          "duration": 0.75,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3543,
+            "stereoCorrelation": 0.8691,
+            "seamJumpRatio": 0
+          }
+        },
+        "bump": {
+          "file": "armored-car-bump.wav",
+          "duration": 0.55,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.266,
+            "stereoCorrelation": 0.9389,
+            "seamJumpRatio": 0
+          }
+        },
+        "maneuverDemo": {
+          "file": "armored-car-maneuver-demo.wav",
+          "duration": 5.8,
+          "kind": "demo",
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1908,
+            "stereoCorrelation": 0.8508,
+            "seamJumpRatio": 0
+          }
+        }
+      }
+    },
+    "light-tank": {
+      "name": "轻型坦克",
+      "nameEn": "Light Tank",
+      "accent": "#A3E635",
+      "keywords": [
+        "轻快柴油",
+        "干净升调",
+        "顺滑怠速"
+      ],
+      "soundDesign": {
+        "overview": "以高转紧凑柴油机声为主体，点火脉冲干净利落、随负载顺滑升调；行进只剩很轻的滚动底噪，去掉了链节与裙甲金属碎响。",
+        "engine": "点火频率 32–108 Hz，谐波随负载展开，带 5.5 倍频轻微涡轮哨音，低通随负载 750–2100 Hz 移动（无噪声底衬）。",
+        "motion": "窄履带滚动只保留极轻的低频正弦低鸣，随两侧速度独立起伏，无噪声、无链节敲击与金属模态。",
+        "core": "B3 (246.94 Hz) 基音 + 五度/八度泛音，2.0 Hz 脉冲，节奏明快。"
+      },
+      "acousticParams": {
+        "coreBaseHz": 246.94,
+        "corePulseHz": 2,
+        "rpmResponse": 6,
+        "motionRateAtFullSpeed": 34,
+        "referenceTopSpeedPx": 260,
+        "peakCoreSpec": 0.373329,
+        "peakPowerPU": 0.48,
+        "peakResonance": 0.9661,
+        "troughResonanceRef": 0.2776
+      },
+      "files": {
+        "driveLoop": {
+          "file": "light-tank-drive-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.4482,
+            "rms": 0.1478,
+            "stereoCorrelation": 0.7315,
+            "seamJumpRatio": 0.171
+          },
+          "refSpeed": 0.65
+        },
+        "engineLoop": {
+          "file": "light-tank-engine-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.3813,
+            "rms": 0.1419,
+            "stereoCorrelation": 0.7217,
+            "seamJumpRatio": 0.253
+          },
+          "refSpeed": 0.65
+        },
+        "motionLoop": {
+          "file": "light-tank-motion-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.0325,
+            "rms": 0.0182,
+            "stereoCorrelation": 0.1513,
+            "seamJumpRatio": 1.007
+          },
+          "refSpeed": 0.65
+        },
+        "start": {
+          "file": "light-tank-start.wav",
+          "duration": 1.05,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.1811,
+            "stereoCorrelation": 0.825,
+            "seamJumpRatio": 0
+          }
+        },
+        "stop": {
+          "file": "light-tank-stop.wav",
+          "duration": 0.9,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.173,
+            "stereoCorrelation": 0.9937,
+            "seamJumpRatio": 0
+          }
+        },
+        "pivot": {
+          "file": "light-tank-pivot.wav",
+          "duration": 0.85,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2827,
+            "stereoCorrelation": 0.9265,
+            "seamJumpRatio": 0
+          }
+        },
+        "bump": {
+          "file": "light-tank-bump.wav",
+          "duration": 0.62,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2408,
+            "stereoCorrelation": 0.9587,
+            "seamJumpRatio": 0
+          }
+        },
+        "maneuverDemo": {
+          "file": "light-tank-maneuver-demo.wav",
+          "duration": 5.8,
+          "kind": "demo",
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2495,
+            "stereoCorrelation": 0.7285,
+            "seamJumpRatio": 0
+          }
+        }
+      }
+    },
+    "medium-tank": {
+      "name": "中型坦克",
+      "nameEn": "Medium Tank",
+      "accent": "#60A5FA",
+      "keywords": [
+        "均衡柴油",
+        "低频隆隆",
+        "纯净耐听"
+      ],
+      "soundDesign": {
+        "overview": "以中型柴油机为主体，双排气组点火脉冲带半阶低频隆隆，油门推拉时音高与厚度连贯变化；不含履带咔哒与裙甲碰响。",
+        "engine": "点火基频 19–62 Hz，双排气组微失谐叠加，半阶低频隆隆 + 燃烧冲程包络，低通约 420–1040 Hz（无噪声底衬）。",
+        "motion": "标准履带滚动只保留极轻的低频正弦低鸣，随两侧速度差自然展开，无噪声与周期性敲击。",
+        "core": "E3 (164.81 Hz) 基音 + 五度/八度泛音，1.4 Hz 中速呼吸，稳而厚。"
+      },
+      "acousticParams": {
+        "coreBaseHz": 164.81,
+        "corePulseHz": 1.4,
+        "rpmResponse": 3.6,
+        "motionRateAtFullSpeed": 21,
+        "referenceTopSpeedPx": 215,
+        "peakCoreSpec": 0.639538,
+        "peakPowerPU": 0.75,
+        "peakResonance": 0.9718,
+        "troughResonanceRef": 0.2776
+      },
+      "files": {
+        "driveLoop": {
+          "file": "medium-tank-drive-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.5763,
+            "rms": 0.2158,
+            "stereoCorrelation": 0.773,
+            "seamJumpRatio": 0.084
+          },
+          "refSpeed": 0.65
+        },
+        "engineLoop": {
+          "file": "medium-tank-engine-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.5153,
+            "rms": 0.2107,
+            "stereoCorrelation": 0.7771,
+            "seamJumpRatio": 0.037
+          },
+          "refSpeed": 0.65
+        },
+        "motionLoop": {
+          "file": "medium-tank-motion-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.0376,
+            "rms": 0.0206,
+            "stereoCorrelation": 0.0792,
+            "seamJumpRatio": 1.474
+          },
+          "refSpeed": 0.65
+        },
+        "start": {
+          "file": "medium-tank-start.wav",
+          "duration": 1.25,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.197,
+            "stereoCorrelation": 0.6724,
+            "seamJumpRatio": 0
+          }
+        },
+        "stop": {
+          "file": "medium-tank-stop.wav",
+          "duration": 1.15,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.1704,
+            "stereoCorrelation": 0.9853,
+            "seamJumpRatio": 0
+          }
+        },
+        "pivot": {
+          "file": "medium-tank-pivot.wav",
+          "duration": 0.95,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2643,
+            "stereoCorrelation": 0.7024,
+            "seamJumpRatio": 0
+          }
+        },
+        "bump": {
+          "file": "medium-tank-bump.wav",
+          "duration": 0.75,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2683,
+            "stereoCorrelation": 0.7683,
+            "seamJumpRatio": 0
+          }
+        },
+        "maneuverDemo": {
+          "file": "medium-tank-maneuver-demo.wav",
+          "duration": 5.8,
+          "kind": "demo",
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2131,
+            "stereoCorrelation": 0.6265,
+            "seamJumpRatio": 0
+          }
+        }
+      }
+    },
+    "heavy-tank": {
+      "name": "重型坦克",
+      "nameEn": "Heavy Tank",
+      "accent": "#F97316",
+      "keywords": [
+        "重柴油轰鸣",
+        "低频浑厚",
+        "沉稳耐听"
+      ],
+      "soundDesign": {
+        "overview": "以重型柴油机低频轰鸣为主体，半阶「突突」起伏与排气底衬带来厚重胸腔感，油门响应沉稳；去掉了履带重击与裙甲颤响。",
+        "engine": "点火基频 11–38 Hz，强谐波经 250–630 Hz 低通与 520 Hz 排气共振塑形，半阶低频隆隆叠加；油门变化明显滞后于指令（无噪声底衬）。",
+        "motion": "宽履带滚动只保留极轻的低频正弦低鸣，随速度沉稳起伏，无噪声、无链节重击与铸钢模态。",
+        "core": "E2 (82.41 Hz) 低频基音 + 五度/泛音 + 脉动次低频，0.85 Hz 最慢呼吸，峰上沉稳共鸣、谷底浑浊游移。"
+      },
+      "acousticParams": {
+        "coreBaseHz": 82.41,
+        "corePulseHz": 0.85,
+        "rpmResponse": 1.6,
+        "motionRateAtFullSpeed": 11,
+        "referenceTopSpeedPx": 155,
+        "peakCoreSpec": 0.892355,
+        "peakPowerPU": 0.98,
+        "peakResonance": 0.993,
+        "troughResonanceRef": 0.2776
+      },
+      "files": {
+        "driveLoop": {
+          "file": "heavy-tank-drive-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.6577,
+            "rms": 0.2553,
+            "stereoCorrelation": 0.6956,
+            "seamJumpRatio": 0.502
+          },
+          "refSpeed": 0.65
+        },
+        "engineLoop": {
+          "file": "heavy-tank-engine-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.591,
+            "rms": 0.2502,
+            "stereoCorrelation": 0.6941,
+            "seamJumpRatio": 1.368
+          },
+          "refSpeed": 0.65
+        },
+        "motionLoop": {
+          "file": "heavy-tank-motion-loop.wav",
+          "duration": 2,
+          "kind": "loop",
+          "stats": {
+            "peak": 0.0448,
+            "rms": 0.0243,
+            "stereoCorrelation": -0.0211,
+            "seamJumpRatio": 1.442
+          },
+          "refSpeed": 0.65
+        },
+        "start": {
+          "file": "heavy-tank-start.wav",
+          "duration": 1.7,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.241,
+            "stereoCorrelation": 0.5932,
+            "seamJumpRatio": 0
+          }
+        },
+        "stop": {
+          "file": "heavy-tank-stop.wav",
+          "duration": 1.6,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.1728,
+            "stereoCorrelation": 0.9828,
+            "seamJumpRatio": 0
+          }
+        },
+        "pivot": {
+          "file": "heavy-tank-pivot.wav",
+          "duration": 1.15,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.274,
+            "stereoCorrelation": 0.2159,
+            "seamJumpRatio": 0
+          }
+        },
+        "bump": {
+          "file": "heavy-tank-bump.wav",
+          "duration": 1,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3004,
+            "stereoCorrelation": 0.5779,
+            "seamJumpRatio": 0
+          }
+        },
+        "maneuverDemo": {
+          "file": "heavy-tank-maneuver-demo.wav",
+          "duration": 5.8,
+          "kind": "demo",
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2486,
+            "stereoCorrelation": 0.6746,
+            "seamJumpRatio": 0
+          }
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "engineLowBandRatios": [
+      0.3438,
+      0.7646,
+      0.9061,
+      0.9565
+    ],
+    "coreResonancePeakVsTrough": [
+      {
+        "id": "armored-car",
+        "peakRms": 0.0347,
+        "troughRms": 0.0135,
+        "ratio": 2.57
+      },
+      {
+        "id": "light-tank",
+        "peakRms": 0.0396,
+        "troughRms": 0.0138,
+        "ratio": 2.87
+      },
+      {
+        "id": "medium-tank",
+        "peakRms": 0.0469,
+        "troughRms": 0.0134,
+        "ratio": 3.5
+      },
+      {
+        "id": "heavy-tank",
+        "peakRms": 0.0574,
+        "troughRms": 0.0135,
+        "ratio": 4.25
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>底盘行动声音 · 试听实验室</title>
+  </head>
+  <body>
+    <div class="lab-shell">
+      <header class="lab-topbar">
+        <div class="lab-brand">
+          <span class="lab-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M4 14v-4M8 18V6M12 21V3M16 16V8M20 13v-2" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </span>
+          <h1 class="lab-title">坦克对战</h1>
+          <span class="lab-divider" aria-hidden="true"></span>
+          <span class="lab-sub">底盘行动声音</span>
+        </div>
+        <nav class="audio-topnav">
+          <a class="nav-link" href="/chassis-preview.html">贴图预览 →</a>
+          <span class="lab-code" aria-hidden="true">CHASSIS LAB / 03</span>
+        </nav>
+      </header>
+
+      <main class="lab-main">
+        <section class="lab-intro">
+          <div class="intro-copy">
+            <p class="eyebrow">PRECISION SANDBOX / MOVEMENT AUDIO</p>
+            <h2 class="intro-title">四底盘行动声音设计</h2>
+            <p class="intro-desc">
+              纯程序化实时合成（Web Audio），与烘焙 WAV 共用同一内核。四种底盘按「动力源 + 行进机构 + 核心共鸣」三层叠加，支持实时差速转向、四峰共振与装甲重量反馈。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="试听提示">
+            <span class="legend-item"><i class="legend-dot accent"></i>点击页面任意按钮/滑块即可解锁声音（浏览器自动播放策略）</span>
+            <span class="legend-item"><i class="legend-dot halo"></i>建议戴耳机：左右履带独立发声，原地转向可听出差速方向</span>
+          </div>
+        </section>
+
+        <section class="global-panel" aria-label="全局试听参数">
+          <div class="global-row">
+            <div class="global-group core-group">
+              <div class="global-label-row">
+                <span class="global-label">核心规格 x（与四段光环同源）</span>
+                <span id="core-readout" class="core-readout">各自动力峰</span>
+              </div>
+              <div class="core-slider-wrap">
+                <input id="global-core-slider" class="slider core-slider" type="range" min="0" max="1" step="0.001" value="0.6395" aria-label="统一核心规格" />
+                <div id="core-ticks" class="core-ticks" aria-hidden="true"></div>
+              </div>
+              <div class="chip-row" id="core-preset-chips"></div>
+            </div>
+
+            <div class="global-group armor-group">
+              <span class="global-label">装甲加厚层数（越重越暗、裙甲更响）</span>
+              <div class="segmented" id="armor-segmented" role="group" aria-label="装甲层数">
+                <button type="button" class="seg-btn is-active" data-armor="0">0 层 · 轻装</button>
+                <button type="button" class="seg-btn" data-armor="1">1 层 · 中甲</button>
+                <button type="button" class="seg-btn" data-armor="2">2 层 · 重甲</button>
+              </div>
+            </div>
+
+            <div class="global-group volume-group">
+              <div class="global-label-row">
+                <span class="global-label">主音量</span>
+                <span id="volume-val" class="mono-val">80%</span>
+              </div>
+              <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="主音量" />
+              <div class="global-actions">
+                <button id="sequence-btn" type="button" class="btn btn-primary">▶ 依次试听四底盘</button>
+                <button id="stop-all-btn" type="button" class="btn btn-danger">⏹ 全部停止</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="audio-grid" class="chassis-grid audio-grid" aria-label="四种底盘行动声音"></section>
+
+        <footer class="lab-foot">
+          <span>44.1 kHz · 16-bit · 立体声 · 32 个烘焙 WAV 位于 public/assets/chassis/audio/</span>
+          <span>重新烘焙：npm run bake:audio · 实时内核：src/chassis/chassisAudio.ts</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/chassis/audioPreview.ts"></script>
+  </body>
+</html>

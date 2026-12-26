@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>终局音效 · 试听实验室（游戏胜利 + 基地摧毁爆炸）</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
+            <path
+              d="M12 2.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.6 6.6 19.5l1-6.1L3.2 9.1l6.1-.9L12 2.6z"
+              stroke="#FBBF24"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <path d="M12 8.2v5.2M9.4 10.8h5.2" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h1>终局音效实验室</h1>
+        <span class="sub">游戏胜利号角 · 基地摧毁爆炸</span>
+      </div>
+      <nav class="topnav">
+        <a href="/index.html">地图调试 →</a>
+        <a href="/battle-music.html">战斗音乐 →</a>
+        <a href="/base-audio.html">基地防御声音 →</a>
+        <a href="/art-ui.html">美术 UI →</a>
+        <span class="code-tag">OUTCOME AUDIO LAB / 08</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / OUTCOME AUDIO</p>
+          <h2>游戏终局音效设计</h2>
+          <p class="intro-desc">
+            为对局结束的两个关键瞬间补上专属声音，延续「精密沙盘」声学体系——干净、有材质层次、绝不糊成一片噪音：
+            <b>基地摧毁爆炸</b>（6.0s）以点火脆裂 + 72→20Hz 主爆轰开篇，叠加左右去相关的立体声冲击波、
+            五次错落的连锁副爆、反应堆断电滑频、结构垮塌与长尾余震；
+            <b>游戏胜利号角</b>（5.2s，D 大调 120 BPM）以军鼓滚奏引子起势，小号吹出 D–A–D–F# 动机，
+            经 I–IV–V 上行 A–B–C# 推进到全奏终止和弦，并沿用基地火控锁定的 1175 / 1760 / 2349Hz 三连音作战术确认。
+            游戏内基地被毁时保留既有 base-destroyed 终局音并叠加新爆炸；若玩家获胜，延迟 1.25s 进入胜利号角。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>试听方式：</strong><br />
+          1. 点击任意卡片上的「▶ 播放」解锁声音并触发；波形上的竖线是时间线节点。<br />
+          2. 顶部「终局全流程」按游戏内实际混音播放：既有基地终局音 + 新爆炸 → 1.25s → 胜利号角。<br />
+          3. 拖动主音量滑条调节响度；建议戴耳机试听低频下潜与立体声冲击波。
+        </div>
+      </section>
+
+      <section class="global-bar">
+        <div class="global-left">
+          <span class="global-label">主音量</span>
+          <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="主音量" />
+          <span id="volume-val" class="mono" style="font-size: 12px; color: #fbbf24">85%</span>
+          <span style="color: var(--dim); font-size: 12px; margin-left: 8px">点击页面任意按钮解锁声音 · 建议戴耳机</span>
+        </div>
+        <div class="global-right">
+          <button id="demo-btn" type="button" class="btn btn-primary">▶ 终局全流程（爆炸 → 1.25s → 胜利）</button>
+          <button id="stop-all-btn" type="button" class="btn btn-danger">⏹ 全部停止</button>
+        </div>
+      </section>
+
+      <section id="outcome-grid" class="grid" aria-label="终局音效卡片"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/outcome/audio/（3 个 WAV + outcome-audio-manifest.json，重跑 npm run bake:outcome-audio）</span>
+        <span>模块归属：src/outcomeAudio/outcomeAudio.ts · outcomeAudioPlayer.ts（事件来源 src/game/sim.ts）</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/outcomeAudioLab/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 3.2 14.3 9.7 20.8 12l-6.5 2.3L12 20.8 9.7 14.3 3.2 12l6.5-2.3L12 3.2Z' fill='%231b2940' stroke='%23fdba74' stroke-width='1.3'/%3E%3Cpath d='M12 7.6 13.5 10.5 16.4 12l-2.9 1.5L12 16.4 10.5 13.5 7.6 12l2.9-1.5L12 7.6Z' fill='%23fb923c'/%3E%3C/svg%3E"
+    />
+    <title>坦克核心殉爆 · 美术贴图预览</title>
+  </head>
+  <body>
+    <div class="exl-shell">
+      <header class="exl-topbar">
+        <div class="exl-brand">
+          <span class="exl-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M12 2.6 14.4 9.6 21.4 12l-7 2.4L12 21.4 9.6 14.4 2.6 12l7-2.4L12 2.6Z" fill="#1B2940" stroke="#FDBA74" stroke-width="1.3" stroke-linejoin="round" />
+              <path d="M12 7.4 13.6 10.4 16.6 12l-3 1.6L12 16.6 10.4 13.6 7.4 12l3-1.6L12 7.4Z" fill="#FB923C" stroke="#FFF7ED" stroke-width="0.8" />
+            </svg>
+          </span>
+          <h1 class="exl-title">坦克对战</h1>
+          <span class="exl-divider" aria-hidden="true"></span>
+          <span class="exl-sub">坦克核心殉爆 · 美术贴图</span>
+        </div>
+        <span class="exl-code" aria-hidden="true">EXPLOSION LAB / 11</span>
+      </header>
+
+      <main class="exl-main">
+        <section class="exl-intro">
+          <div>
+            <p class="eyebrow">PRECISION SANDBOX / TANK EXPLOSION ASSETS</p>
+            <h2 class="intro-title">坦克核心殉爆贴图 · 8 帧序列 + 焦痕贴花</h2>
+            <p class="intro-desc">
+              依据 <code>src/chassis/coreExplosion.ts</code> 的核心殉爆公式（半径
+              <code>R = 0.8 + 0.032·E + 0.0012·炮伤</code>，单位格），为坦克被击毁 / 驶入致命地形时的核心殉爆设计一套
+              「精密沙盘」爆炸贴图：<strong>8 帧序列</strong>（起爆闪光 → 火球初爆 → 火球盛放 → 冲击波外扩 → 火球碎裂 → 浓烟余烬 →
+              烟尘渐散 → 焦痕余温，总时长 0.95 s，与整合版 explode 事件同口径）与<strong>地面焦痕贴花</strong>。
+              冲击波环完全展开（1.0 倍）时恰好落在玩法爆炸半径上，用四段式阵营色弧环 + 十字刻度表现我方天蓝 / 敌方玫红；
+              火球、烟尘、陶瓷 / 机械残片沿用底盘与基地的通用材质色板。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot player"></i>我方冲击波 #38BDF8</span>
+            <span class="legend-item"><i class="legend-dot enemy"></i>敌方冲击波 #FB7185</span>
+            <span class="legend-item"><i class="legend-dot fire"></i>火球暖色 #FB923C / #FBBF24</span>
+            <span class="legend-item"><i class="legend-dot ceramic"></i>残片沿用陶瓷装甲 #C7D3E4</span>
+          </div>
+        </section>
+
+        <section class="exl-toolbar" aria-label="预览控制">
+          <div class="side-switch" id="side-switch" role="group" aria-label="阵营切换">
+            <button type="button" data-side="player" class="active">我方殉爆</button>
+            <button type="button" data-side="enemy">敌方殉爆</button>
+          </div>
+          <button id="btn-play" type="button" class="exl-btn">暂停</button>
+          <label class="ctrl">
+            <span class="ctrl-label">动画进度</span>
+            <input id="ctrl-progress" type="range" min="0" max="1000" value="0" />
+            <output id="out-progress">0%</output>
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-label">爆炸半径</span>
+            <input id="ctrl-radius" type="range" min="1.5" max="4.5" step="0.05" value="3" />
+            <output id="out-radius">3.00 格</output>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-guides" type="checkbox" checked />
+            <span>半径辅助线</span>
+          </label>
+        </section>
+
+        <section class="stage-card" aria-label="殉爆序列实演">
+          <div class="stage-head">
+            <div class="stage-heading">
+              <span class="stage-index">01</span>
+              <h3>殉爆序列实演</h3>
+              <span class="stage-sub">中型坦克 + 核心殉爆 8 帧序列 · 2× 预览（64 px/格）</span>
+            </div>
+            <span class="stage-badge" id="stage-badge">我方殉爆 · F0 起爆闪光</span>
+          </div>
+          <div class="stage-wrap">
+            <canvas id="stage-main" width="1120" height="560" aria-label="坦克核心殉爆序列实演画布"></canvas>
+          </div>
+          <p class="telemetry" id="main-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="exl-sec">② 8 帧序列一览 · 256 × 256 @2× RGBA（点击帧卡跳转到该帧）</h3>
+        <section class="frame-grid" id="frame-grid" aria-label="爆炸序列帧一览"></section>
+
+        <h3 class="exl-sec">③ 焦痕贴花与尺寸口径</h3>
+        <section class="layer-grid" aria-label="焦痕贴花与尺寸标定">
+          <article class="layer-card">
+            <header class="lc-head">
+              <span class="lc-index scorch">SC</span>
+              <h4>地面焦痕贴花 · explosion-scorch.png</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-scorch" width="300" height="300" aria-label="地面焦痕贴花"></canvas></div>
+            <p class="lc-note" id="note-scorch"></p>
+            <dl class="lc-specs" id="spec-scorch"></dl>
+          </article>
+          <article class="layer-card">
+            <header class="lc-head">
+              <span class="lc-index scale">SZ</span>
+              <h4>尺寸与缩放口径 · 母版 128 × 128</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-scale" width="300" height="300" aria-label="爆炸贴图尺寸与缩放标定"></canvas></div>
+            <p class="lc-note">
+              贴图锚点 = 爆心；冲击波环完全展开（1.0 倍）时半径 = 60 母版 px = 3 格参考爆炸半径。
+              运行时 <code>scale = 爆炸半径(格) × 每格像素 ÷ 60</code>，让冲击波环始终与玩法爆炸半径严格对齐；
+              图中虚线圆为满半径，灰色方框为 128 × 128 母版范围，中央为中型坦克（2.85 格）对照。
+            </p>
+            <dl class="lc-specs" id="spec-scale"></dl>
+          </article>
+        </section>
+
+        <footer class="exl-foot">
+          <span>MASTER 128 × 128 · ANCHOR (64, 64) · MAX RADIUS 60 · OUTPUT 256 × 256 @2× · RGBA</span>
+          <span>paintExplosionFrame / paintExplosion / paintExplosionScorch · 烘焙产物 public/assets/explosions/</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/explosionArt/preview.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
+    />
+    <title>坦克对战 · 地图调试</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="7" y="11" width="7" height="4" rx="1.5" fill="#BAE6FD" />
+              <rect x="3" y="8" width="12" height="10" rx="3" fill="#38BDF8" />
+              <rect x="4.5" y="8.8" width="9" height="2.4" rx="1.2" fill="#E0F2FE" fill-opacity="0.45" />
+              <circle cx="9" cy="13" r="3.5" fill="#081221" />
+              <circle cx="9" cy="13" r="1.5" fill="#38BDF8" />
+            </svg>
+          </span>
+          <h1 class="brand-name">坦克对战</h1>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-sub">地图调试</span>
+        </div>
+        <div class="topbar-right">
+          <nav class="top-nav" aria-label="调试工具切换">
+            <a class="top-nav-link active" href="/index.html" aria-current="page">地图调试</a>
+            <a class="top-nav-link" href="/map-showcase.html">地图展示</a>
+            <a class="top-nav-link" href="/unit-debug.html">底盘与炮塔调试</a>
+            <a class="top-nav-link" href="/control-debug.html">按键操控调试</a>
+            <a class="top-nav-link" href="/chassis-preview.html">贴图预览</a>
+            <a class="top-nav-link" href="/chassis-audio.html">音效实验室</a>
+            <a class="top-nav-link" href="/base-audio.html">基地音效</a>
+            <a class="top-nav-link" href="/map-music.html">地图音乐</a>
+            <a class="top-nav-link" href="/battle-music.html">战斗音乐</a>
+          </nav>
+          <span class="shell-code" aria-hidden="true">MAP EDITOR / 01</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section id="stage" class="stage stage-editor" aria-label="地图调试">
+          <div class="map-editor">
+            <aside class="editor-panel" aria-label="地图编辑工具">
+              <div class="editor-intro">
+                <p class="eyebrow">MAP DESIGN / TERRAIN LAB</p>
+                <h2 class="editor-title">连续地图设计工作台</h2>
+                <p class="editor-desc">连续曲线地形 + 连续墙段（非格子网格）。7 张地图分开独立制作：独立文件、独立 JSON、独立存档。</p>
+              </div>
+
+              <div class="panel-block preset-maps-block">
+                <p class="group-label">独立主题地图（分开制作 · 切换不串档）</p>
+                <div class="preset-map-grid" id="preset-map-list"></div>
+              </div>
+
+              <div class="map-brief" id="map-brief">
+                <div class="map-brief-head">
+                  <span class="map-brief-badge" id="map-brief-badge">主题</span>
+                  <span class="map-brief-dims" id="map-brief-dims">--</span>
+                </div>
+                <h3 class="map-brief-title" id="map-brief-title">--</h3>
+                <p class="map-brief-tagline" id="map-brief-tagline"></p>
+                <ul class="map-brief-list" id="map-brief-list"></ul>
+                <p class="map-brief-rec" id="map-brief-rec"></p>
+                <p class="map-brief-vision" id="map-brief-vision"></p>
+                <p class="map-files-note" id="map-files-note"></p>
+              </div>
+
+              <div class="tool-block">
+                <p class="group-label">绘制笔刷</p>
+                <div class="palette-tabs" role="tablist" aria-label="笔刷分类">
+                  <button type="button" class="palette-tab" data-palette-tab="wall" role="tab" aria-selected="true">墙体</button>
+                  <button type="button" class="palette-tab" data-palette-tab="terrain" role="tab" aria-selected="false">地形</button>
+                  <button type="button" class="palette-tab" data-palette-tab="marker" role="tab" aria-selected="false">标记</button>
+                </div>
+                <div class="brush-grid" id="brush-grid"></div>
+                <div class="brush-detail" id="brush-detail"></div>
+
+                <div class="landmark-panel" id="landmark-panel" hidden>
+                  <label class="lm-field">
+                    <span>区域名称</span>
+                    <input type="text" id="landmark-name" class="lm-input" maxlength="24" value="新地标区域" />
+                  </label>
+                  <label class="lm-field">
+                    <span>区域类型</span>
+                    <select id="landmark-kind" class="lm-select">
+                      <option value="landmark">地标（金色框）</option>
+                      <option value="building-group">建筑组（青框）</option>
+                      <option value="zone">战术区域（紫框）</option>
+                    </select>
+                  </label>
+                  <p class="field-note" style="margin-top:6px">在地标模式下于画布按住左键拖出矩形框。已有标注（点击 × 删除）：</p>
+                  <div class="landmark-list" id="landmark-list"></div>
+                </div>
+              </div>
+
+              <div class="panel-block size-block">
+                <div class="block-head">
+                  <p class="group-label">连续笔刷尺寸与边界</p>
+                  <span class="group-hint" id="size-summary">浮点坐标</span>
+                </div>
+                <div class="brush-size-row">
+                  <label class="brush-size-label" for="wall-thickness">墙厚/墩径</label>
+                  <input type="range" id="wall-thickness" min="0.5" max="3" step="0.1" value="1.1" />
+                  <output class="brush-size-out" id="wall-thickness-val">1.1 格</output>
+                </div>
+                <div class="brush-size-row">
+                  <label class="brush-size-label" for="terrain-width">地形带宽</label>
+                  <input type="range" id="terrain-width" min="2" max="14" step="0.5" value="5" />
+                  <output class="brush-size-out" id="terrain-width-val">5.0 格</output>
+                </div>
+                <p class="field-note" id="map-dims-hint">世界连续边界</p>
+              </div>
+
+              <div class="panel-block actions-block">
+                <p class="group-label">地图操作</p>
+                <div class="action-grid">
+                  <button type="button" class="action-btn" id="undo-btn" title="撤销（Ctrl+Z）" disabled>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M5.2 3.2 2.5 5.8l2.7 2.6M2.8 5.8h6.1a3.3 3.3 0 0 1 0 6.6H5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <span>撤销</span>
+                  </button>
+                  <button type="button" class="action-btn" id="redo-btn" title="重做（Ctrl+Y）" disabled>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M10.8 3.2 13.5 5.8l-2.7 2.6M13.2 5.8H7.1a3.3 3.3 0 0 0 0 6.6h3.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <span>重做</span>
+                  </button>
+                  <button type="button" class="action-btn" id="clear-btn" title="清除内部所有墙体（保留地形与出生点）">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M2.8 4.6h10.4M6.2 4.6V3.2h3.6v1.4M4.3 4.6l.6 8.2h6.2l.6-8.2M6.7 7v3.4M9.3 7v3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <span>清空墙体</span>
+                  </button>
+                  <button type="button" class="action-btn" id="sample-btn" title="恢复当前这张地图的原版连续设计（可撤销）">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="1.3" /><path d="M8 5.2v5.6M5.2 8h5.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+                    <span>恢复原版</span>
+                  </button>
+                  <button type="button" class="action-btn accent" id="export-btn" title="将当前地图导出为 JSON 文件">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 2.6v7.2M5.2 7l2.8 2.8L10.8 7M3 12.8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <span>导出 JSON</span>
+                  </button>
+                  <button type="button" class="action-btn accent" id="import-btn" title="从 JSON 文件导入地图">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 9.8V2.6M5.2 5.4 8 2.6l2.8 2.8M3 12.8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <span>导入 JSON</span>
+                  </button>
+                  <button type="button" class="action-btn accent wide-btn" id="copy-link-btn" title="复制当前这张地图的独立链接（?map=主题）">
+                    <span>复制本图独立链接</span>
+                  </button>
+                </div>
+              </div>
+
+              <details class="legend-box">
+                <summary>颜色与机制图例（地形 / 墙体分类）</summary>
+                <div class="legend-content" id="legend-content"></div>
+              </details>
+
+              <p class="shortcut-strip" aria-hidden="true">
+                <span><kbd>1</kbd>–<kbd>9</kbd> 选笔刷</span>
+                <span><kbd>X</kbd> 擦除</span>
+                <span><kbd>P</kbd>/<kbd>E</kbd> 出生点</span>
+                <span><kbd>V</kbd> 模拟视野</span>
+                <span><kbd>G</kbd> 网格</span>
+                <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销</span>
+                <span><kbd>Del</kbd> 删块 · <kbd>空格</kbd>平移 · <kbd>F</kbd> 适应</span>
+              </p>
+            </aside>
+
+            <section class="editor-board" aria-label="地图画布">
+              <header class="board-head">
+                <div class="board-heading">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <h3 class="board-title">布局画布</h3>
+                  <span class="board-sub" id="board-sub">100 × 72 · 内部 98 × 70</span>
+                </div>
+                <div class="board-tools">
+                  <button type="button" class="chip-btn vision-btn" id="vision-preview" aria-pressed="false" title="以鼠标位置模拟玩家屏幕视野：深雪缩小半径，树灌与墙遮挡视线（V）">
+                    <span>模拟视野</span>
+                    <kbd>V</kbd>
+                  </button>
+                  <div class="zoom-group" role="group" aria-label="视图缩放">
+                    <button type="button" class="zoom-btn" id="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+                    <button type="button" class="zoom-value" id="zoom-reset" title="恢复 100%（0）">100%</button>
+                    <button type="button" class="zoom-btn" id="zoom-in" title="放大（+）" aria-label="放大">+</button>
+                    <button type="button" class="chip-btn fit-btn" id="fit-btn" title="缩放并居中显示整张地图（F）">适应窗口</button>
+                  </div>
+                  <button type="button" class="chip-btn" id="grid-toggle" aria-pressed="false" title="显示 / 隐藏 10 格标尺参考线（非绘制网格）（G）">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <rect x="2.2" y="2.2" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3" />
+                      <rect x="9.4" y="2.2" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3" />
+                      <rect x="2.2" y="9.4" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3" />
+                      <rect x="9.4" y="9.4" width="4.4" height="4.4" rx="1" stroke="currentColor" stroke-width="1.3" />
+                    </svg>
+                    <span>标尺</span>
+                    <kbd>G</kbd>
+                  </button>
+                  <div class="music-group" role="group" aria-label="当前地图环境音乐">
+                    <button type="button" class="music-btn" id="music-ambient" aria-pressed="false" title="播放当前地图的环境音乐（无缝循环）">♪ 环境</button>
+                    <button type="button" class="music-btn" id="music-off" aria-pressed="true" title="停止地图音乐">■ 关</button>
+                  </div>
+                </div>
+              </header>
+
+              <div class="board-stage-wrap">
+                <div class="board-viewport" id="board-viewport">
+                  <div class="viewport-content">
+                    <div class="canvas-shell" id="canvas-shell">
+                      <canvas id="map-canvas" width="3200" height="2304" aria-label="地图编辑画布">当前浏览器不支持 Canvas。</canvas>
+                    </div>
+                  </div>
+                </div>
+                <div class="minimap" id="minimap" title="小地图：点击或拖动快速移动视野">
+                  <div class="minimap-head"><span>小地图</span><span>点击跳转</span></div>
+                  <canvas id="minimap-canvas" width="176" height="126" aria-label="地图全景小地图"></canvas>
+                </div>
+                <div class="pan-hint" aria-hidden="true">滚轮滚动 · 右键 / 空格拖动平移 · Ctrl+滚轮缩放</div>
+              </div>
+
+              <footer class="board-foot">
+                <div class="status-line" id="status-line" data-tone="ok" role="status" aria-live="polite">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="status-text">准备就绪</span>
+                </div>
+                <div class="board-stats">
+                  <span class="stat"><i class="legend-swatch wall-solid" aria-hidden="true"></i>不可摧毁 <b id="solid-wall-count">0</b></span>
+                  <span class="stat"><i class="legend-swatch wall-break" aria-hidden="true"></i>可摧毁 <b id="wall-count">0</b></span>
+                  <span class="stat"><i class="legend-swatch spawn-p" aria-hidden="true"></i>我方 <b id="player-state">已放置</b></span>
+                  <span class="stat"><i class="legend-swatch spawn-e" aria-hidden="true"></i>敌方 <b id="enemy-state">已放置</b></span>
+                  <span class="coord-readout" id="coord-readout">X -- · Y --</span>
+                </div>
+              </footer>
+            </section>
+          </div>
+
+          <input type="file" id="import-file" accept="application/json,.json" hidden />
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,183 @@
+{
+  "meta": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "format": "PCM WAV (little-endian)",
+    "turretReloadAudioModule": "src/turret/turretReloadAudio.ts（装弹机/供弹系统换弹纯合成内核）",
+    "turretAudioPlayerModule": "src/turret/turretAudioPlayer.ts（Web Audio 实时播放：方向机转动与换弹叠加）",
+    "moduleBoundaryNote": "炮台声音模块只归属 src/turret/，不引用底盘/武器/桥接目录；方向机所需功率以纯数值 powerPU 传入；方向机转动素材沿用 public/assets/weapons/audio/ 下已烘焙的 <武器>-traverse-loop/cycle.wav",
+    "reloadRule": "reload wav 时长严格等于 reloadTime，装填开始时播放，闭锁声落在结束前一刻，声尽即装填就绪",
+    "referencePowerPU": 0.6,
+    "previewPage": "/turret-audio.html"
+  },
+  "loaderOrder": [
+    "single",
+    "magazine",
+    "belt"
+  ],
+  "loaders": {
+    "single": {
+      "name": "单发装填",
+      "loaderType": "single",
+      "source": "标准炮挂载炮塔（buildTurretLoadoutFromWeapon(标准炮, baseMass 1.0)，单发装填 1.7s）",
+      "params": {
+        "mass": 3.2,
+        "inertiaFactor": 1,
+        "fireInterval": 1.9,
+        "reloadTime": 1.9,
+        "magazineSize": 1,
+        "duration": 1.9
+      },
+      "spec": {
+        "id": "standard-cannon",
+        "name": "标准炮",
+        "mass": 3.2,
+        "inertiaFactor": 1,
+        "traverseEfficiency": 1,
+        "traverseFactor": 1,
+        "mountType": "universal",
+        "fireInterval": 1.9,
+        "reloadTime": 1.9,
+        "magazineSize": 1,
+        "spreadDeg": 0.2
+      },
+      "files": {
+        "reload": {
+          "file": "single-reload.wav",
+          "kind": "reload",
+          "duration": 1.9,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.135,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9998
+          },
+          "readyAtSec": 1.9
+        },
+        "demo": {
+          "file": "single-demo.wav",
+          "kind": "demo",
+          "duration": 4.6,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2248,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9998
+          },
+          "reloadStartSec": 0,
+          "reloadReadySec": 1.9
+        }
+      }
+    },
+    "magazine": {
+      "name": "弹匣/自动装弹机",
+      "loaderType": "magazine",
+      "source": "中型标准炮塔预设 standard-mb（默认火力控制 10 发 / 1.5s）",
+      "params": {
+        "mass": 3.5,
+        "inertiaFactor": 1,
+        "fireInterval": 1,
+        "reloadTime": 1.5,
+        "magazineSize": 10,
+        "duration": 1.5
+      },
+      "spec": {
+        "id": "standard-mb",
+        "name": "中型标准炮塔",
+        "mass": 3.5,
+        "inertiaFactor": 1,
+        "traverseEfficiency": 1,
+        "traverseFactor": 1,
+        "mountType": "universal",
+        "fireInterval": 1,
+        "reloadTime": 1.5,
+        "magazineSize": 10,
+        "spreadDeg": 1
+      },
+      "files": {
+        "reload": {
+          "file": "magazine-reload.wav",
+          "kind": "reload",
+          "duration": 1.5,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.165,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9991
+          },
+          "readyAtSec": 1.5
+        },
+        "demo": {
+          "file": "magazine-demo.wav",
+          "kind": "demo",
+          "duration": 4.6,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.25,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9998
+          },
+          "reloadStartSec": 0,
+          "reloadReadySec": 1.5
+        }
+      }
+    },
+    "belt": {
+      "name": "弹链供弹",
+      "loaderType": "belt",
+      "source": "机枪挂载炮塔（buildTurretLoadoutFromWeapon(机枪, baseMass 1.0)，60 发弹链 2.5s）",
+      "params": {
+        "mass": 1.35,
+        "inertiaFactor": 0.85,
+        "fireInterval": 0.1,
+        "reloadTime": 2.5,
+        "magazineSize": 60,
+        "duration": 2.5
+      },
+      "spec": {
+        "id": "machine-gun",
+        "name": "机枪",
+        "mass": 1.35,
+        "inertiaFactor": 0.85,
+        "traverseEfficiency": 1,
+        "traverseFactor": 1,
+        "mountType": "universal",
+        "fireInterval": 0.1,
+        "reloadTime": 2.5,
+        "magazineSize": 60,
+        "spreadDeg": 2.4
+      },
+      "files": {
+        "reload": {
+          "file": "belt-reload.wav",
+          "kind": "reload",
+          "duration": 2.5,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.1375,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9996
+          },
+          "readyAtSec": 2.5
+        },
+        "demo": {
+          "file": "belt-demo.wav",
+          "kind": "demo",
+          "duration": 4.9,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2115,
+            "seamJumpRatio": 0,
+            "stereoCorrelation": 0.9971
+          },
+          "reloadStartSec": 0,
+          "reloadReadySec": 2.5
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "reloadDurationMatchAllOk": true
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "meta": {
+    "image": "minimap-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 768,
+      "h": 768
+    },
+    "cols": 3,
+    "rows": 3,
+    "frameSize": 256,
+    "masterSize": 128,
+    "textureSize": 256,
+    "scale": 2,
+    "anchor": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 64,
+      "y": 64
+    },
+    "anchorNote": "车体 / 基地 / 回波环 / 准星锚点居中 (128,128)；frame-corner 与 grid 锚点为左上 (0,0)。",
+    "sweep": {
+      "file": "minimap-sweep.png",
+      "size": 512,
+      "center": {
+        "x": 256,
+        "y": 256
+      },
+      "effectiveRadius": 252,
+      "trailSpan": 0.95,
+      "beamWidth": 3.2,
+      "slices": 64,
+      "facing": "+X（rotation = 0），余晖位于扫描线逆时针一侧（-trailSpan..0）",
+      "usage": "运行时以玩家位置为圆心、按当前扫描角旋转绘制；绘制半径按 effectiveRadius 换算。"
+    },
+    "grid": {
+      "file": "minimap-grid.png",
+      "tileSize": 128,
+      "textureSize": 256,
+      "lineWidth": 8,
+      "nodeSize": 16,
+      "seamless": true,
+      "note": "左 / 上边线 + 交点节点 + 边中点刻度；运行时按世界网格步长平铺，四边无缝。"
+    },
+    "runtimeIconSizes": {
+      "player": 24,
+      "enemy": 22,
+      "base": 24,
+      "reticle": 28,
+      "frameCorner": 20,
+      "pingStartRadius": 5,
+      "pingEndRadius": 18
+    },
+    "palette": {
+      "void": "#050B15",
+      "panel": "#0A1626",
+      "structure": "#0B1424",
+      "mechanical": "#1B2940",
+      "mechanicalHi": "#2E4364",
+      "seam": "#07101E",
+      "highlight": "#EDF3FB",
+      "ceramic": "#C7D3E4",
+      "gridLine": "#38BDF8",
+      "gridMajor": "#22D3EE",
+      "sweep": "#22D3EE",
+      "sweepLight": "#A5F3FC",
+      "sweepDeep": "#0E7490",
+      "player": "#38BDF8",
+      "playerLight": "#BAE6FD",
+      "playerDeep": "#0C4A6E",
+      "enemy": "#FB7185",
+      "enemyLight": "#FECDD3",
+      "enemyDeep": "#881337",
+      "neutral": "#8EA0BA",
+      "neutralLight": "#C7D3E4",
+      "wallNeutral": "#64748B",
+      "wallPlayer": "#0EA5E9",
+      "wallEnemy": "#F43F5E",
+      "terrain": "#94A3B8",
+      "river": "#38BDF8",
+      "lava": "#FB923C",
+      "hazard": "#F97316",
+      "aim": "#FDE047"
+    },
+    "usage": "运行时由 src/minimapArt 程序化生成同一套贴图（createMinimapArtTextures）供 src/game/minimap.ts 直接 drawImage；public/assets/minimap/ 为烘焙产物（预览 / 美术归档 / 自动化校验）。",
+    "compose": "深海军蓝底 + 雷达风格地形 / 墙体（深缝包边 + 主色 + 亮芯，致命地形斜纹警示）+ 世界对齐网格贴图 + 旋转扫描扇面 + 准星 + 基地 / 敌方 / 我方贴图 + 回波扩散环 + 边框角标；不绘制炮弹轨迹。",
+    "radarMock": {
+      "width": 520,
+      "height": 310
+    }
+  },
+  "frames": {
+    "player": {
+      "file": "minimap-player.png",
+      "label": "我方车体标记",
+      "note": "天蓝切角箭头（尖端朝 +X）+ 深缝外框 + 内侧倒角高光 + 回转轴环 + 外发光；随车体航向旋转，炮塔瞄准线由运行时叠加。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "follows-hull",
+      "atlasFrame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "enemy": {
+      "file": "minimap-enemy.png",
+      "label": "敌方车体标记",
+      "note": "玫红裂菱（尖端朝 +X，中央留裂缝）+ 核心轴点 + 外发光；随车体航向旋转，回波越亮整体越清晰。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "follows-hull",
+      "atlasFrame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "base-player": {
+      "file": "minimap-base-player.png",
+      "label": "我方基地标记",
+      "note": "圆角方形信标座 + 四角锚固钉 + 双箭头徽记（与基地美术徽记同源）+ 天蓝外发光；基地耐久条由运行时叠加。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "base-enemy": {
+      "file": "minimap-base-enemy.png",
+      "label": "敌方基地标记",
+      "note": "圆角方形信标座 + 四角锚固钉 + 裂菱徽记（与基地美术徽记同源）+ 玫红外发光；基地耐久条由运行时叠加。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "ping-player": {
+      "file": "minimap-ping-player.png",
+      "label": "我方回波扩散环",
+      "note": "天蓝双环 + 8 向刻度 + 外发光；运行时按回波扩散进度缩放并淡出。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "ping-enemy": {
+      "file": "minimap-ping-enemy.png",
+      "label": "敌方回波扩散环",
+      "note": "玫红双环 + 8 向刻度 + 外发光；运行时按回波扩散进度缩放并淡出。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 512,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "reticle": {
+      "file": "minimap-reticle.png",
+      "label": "雷达原点准星",
+      "note": "青色虚线刻度环 + 四向准星 + 中心轴点，叠加在玩家位置作为雷达原点参考。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 0,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "frame-corner": {
+      "file": "minimap-frame-corner.png",
+      "label": "边框角标",
+      "note": "左上角 L 形角标（深缝包边 + 亮芯 + 内侧高光）；运行时按 0° / 90° / 180° / 270° 旋转贴到小地图四角。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 256,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      }
+    },
+    "grid": {
+      "file": "minimap-grid.png",
+      "label": "网格平铺块",
+      "note": "128×128 可无缝平铺：左 / 上边线 + 交点节点 + 边中点细刻度；运行时按世界网格步长平铺并与世界格对齐。",
+      "textureSize": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "rotation": "fixed",
+      "atlasFrame": {
+        "x": 512,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>墙体受击与摧毁音效 · 试听实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
+            <rect x="3.2" y="6" width="17.6" height="4.2" rx="1" stroke="#7DD3FC" stroke-width="1.4" />
+            <rect x="3.2" y="10.2" width="17.6" height="4.2" rx="1" stroke="#7DD3FC" stroke-width="1.4" />
+            <rect x="3.2" y="14.4" width="17.6" height="4.2" rx="1" stroke="#7DD3FC" stroke-width="1.4" />
+            <path d="M7 6.2v3.8M12 10.4v3.8M17 14.6v3.8" stroke="#7DD3FC" stroke-width="1.2" />
+          </svg>
+        </span>
+        <h1>墙体音效实验室</h1>
+        <span class="sub">7 种材质受击 · 塌毁音效</span>
+      </div>
+      <nav class="topnav">
+        <a href="/base-audio.html">基地防御音效 →</a>
+        <a href="/turret-audio.html">炮塔声音 →</a>
+        <a href="/weapon-audio.html">武器声音 →</a>
+        <a href="/chassis-audio.html">底盘声音 →</a>
+        <span class="code-tag">WALL AUDIO LAB / 08</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / WALL IMPACT &amp; COLLAPSE AUDIO</p>
+          <h2>墙体受击与摧毁音效设计</h2>
+          <p class="intro-desc">
+            以 src/mapTerrain.ts 的墙体数值为唯一依据：7 种墙体全部可破坏、无免疫，4 种武器对每种墙体都能打出 &gt;0 伤害。
+            受击声由「材质层 + 武器口径层」叠加：木板空腔、玻璃质冰晶、软体沙袋、砖砌脆裂、金属板模态、粗粝岩石、重型混凝土各有独立质感；
+            摧毁声按材质呈现塌毁形态与耐久重量——从木箱哗啦、碎冰瀑布、沙袋倾泻，到碎砖滚落、钢板撕裂、山崩余震与承重结构的内爆垮塌。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>交互玩法：</strong><br />
+          1. 点击任意按钮解锁声音：每张卡片对应一种墙体材质，4 个武器按钮可单独试听受击声并实时扣除耐久（按真实 evaluateHit 结算）。<br />
+          2. 耐久归零即触发摧毁声并显示塌毁动画；也可点「摧毁」直接试听塌毁音，点「重置」恢复墙体。<br />
+          3. 顶部「依次试听全部 7 种墙体」按 木 → 冰 → 沙袋 → 砖 → 钢 → 岩 → 堡垒 顺序各打一发标准炮再摧毁。
+        </div>
+      </section>
+
+      <section class="global-bar">
+        <div class="global-left">
+          <span class="global-label">主音量</span>
+          <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="主音量" />
+          <span id="volume-val" class="mono" style="font-size: 12px; color: #7dd3fc">85%</span>
+          <span style="color: var(--dim); font-size: 12px; margin-left: 8px">点击任意按钮解锁声音 · 建议戴耳机</span>
+        </div>
+        <div class="global-right">
+          <button id="all-demo-btn" type="button" class="btn btn-primary">▶ 依次试听全部 7 种墙体（受击 → 摧毁）</button>
+          <button id="stop-all-btn" type="button" class="btn btn-danger">⏹ 全部停止</button>
+        </div>
+      </section>
+
+      <section id="wall-grid" class="grid" aria-label="墙体受击与摧毁音效卡片"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/wall/audio/（7 材质 × 4 武器受击 + 7 摧毁 = 35 个 WAV + wall-audio-manifest.json，重跑 npm run bake:wall-audio）</span>
+        <span>模块归属：src/wallAudio/wallAudio.ts · wallAudioPlayer.ts（规格来源 src/mapTerrain.ts · WALL_SPECS）</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/wallAudioLab/main.ts"></script>
+  </body>
+</html>

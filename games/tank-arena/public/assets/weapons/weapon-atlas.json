@@ -1,0 +1,202 @@
+{
+  "meta": {
+    "image": "weapon-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 512,
+      "h": 512
+    },
+    "scale": 2,
+    "masterSize": 128,
+    "frameSize": 256,
+    "anchor": {
+      "x": 112,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 56,
+      "y": 64
+    },
+    "anchorDescription": "座圈旋转枢轴在精灵贴图中的像素位置（非画布几何中心 128,128，而是 112,128）",
+    "facing": "+X (right, rotation = 0)",
+    "bakedRecoil": 0
+  },
+  "frames": {
+    "machine-gun": {
+      "file": "machine-gun.png",
+      "name": "机枪",
+      "nameEn": "HEAVY MACHINE GUN 12.7",
+      "caliberMm": 12.7,
+      "mass": 0.35,
+      "damage": 20,
+      "penetration": 85,
+      "recoilImpulse": 0.015,
+      "seatRingDiameter": 22,
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 112,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.4375,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "muzzle": {
+        "x": 212,
+        "y": 128,
+        "localX": 50,
+        "localY": 0,
+        "offsetX": 100,
+        "offsetY": 0,
+        "fullRecoilLocalX": 48.4
+      },
+      "boreDiameter": 2,
+      "boreDiameterPx": 4,
+      "recoilTravel": 1.6,
+      "recoilTravelPx": 3.2,
+      "mantletLocalX": [
+        -1.5,
+        4.5
+      ]
+    },
+    "light-cannon": {
+      "file": "light-cannon.png",
+      "name": "轻炮",
+      "nameEn": "LIGHT CANNON 25MM",
+      "caliberMm": 25,
+      "mass": 0.9,
+      "damage": 95,
+      "penetration": 130,
+      "recoilImpulse": 0.25,
+      "seatRingDiameter": 26,
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 112,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.4375,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "muzzle": {
+        "x": 216,
+        "y": 128,
+        "localX": 52,
+        "localY": 0,
+        "offsetX": 104,
+        "offsetY": 0,
+        "fullRecoilLocalX": 49
+      },
+      "boreDiameter": 2.8,
+      "boreDiameterPx": 5.6,
+      "recoilTravel": 3,
+      "recoilTravelPx": 6,
+      "mantletLocalX": [
+        -4,
+        11
+      ]
+    },
+    "standard-cannon": {
+      "file": "standard-cannon.png",
+      "name": "标准炮",
+      "nameEn": "STANDARD GUN 75MM",
+      "caliberMm": 75,
+      "mass": 2.2,
+      "damage": 240,
+      "penetration": 205,
+      "recoilImpulse": 0.9,
+      "seatRingDiameter": 32,
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 112,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.4375,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "muzzle": {
+        "x": 242,
+        "y": 128,
+        "localX": 65,
+        "localY": 0,
+        "offsetX": 130,
+        "offsetY": 0,
+        "fullRecoilLocalX": 60.8
+      },
+      "boreDiameter": 3.4,
+      "boreDiameterPx": 6.8,
+      "recoilTravel": 4.2,
+      "recoilTravelPx": 8.4,
+      "mantletLocalX": [
+        -6,
+        14
+      ]
+    },
+    "heavy-cannon": {
+      "file": "heavy-cannon.png",
+      "name": "重炮",
+      "nameEn": "HEAVY CANNON 128MM",
+      "caliberMm": 128,
+      "mass": 5.5,
+      "damage": 520,
+      "penetration": 330,
+      "recoilImpulse": 3.2,
+      "seatRingDiameter": 38,
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 112,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.4375,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "muzzle": {
+        "x": 228,
+        "y": 128,
+        "localX": 58,
+        "localY": 0,
+        "offsetX": 116,
+        "offsetY": 0,
+        "fullRecoilLocalX": 53
+      },
+      "boreDiameter": 6.4,
+      "boreDiameterPx": 12.8,
+      "recoilTravel": 5,
+      "recoilTravelPx": 10,
+      "mantletLocalX": [
+        -6,
+        13
+      ]
+    }
+  }
+}

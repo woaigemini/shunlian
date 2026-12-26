@@ -1,0 +1,362 @@
+{
+  "meta": {
+    "image": "base-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 1024,
+      "h": 1536
+    },
+    "masterSize": 256,
+    "frameSize": 512,
+    "scale": 2,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "anchorMaster": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorDescription": "基地核心中心（= 炮塔回转枢轴）在精灵贴图中的像素位置；母版 256×256 的几何中心",
+    "pxPerCell": 40,
+    "pxPerCellAtScale": 80,
+    "facing": "+X (right, rotation = 0)",
+    "compose": "静态底座 deck（平台 + 核心，已含投影）+ 独立炮塔 turret（绕锚点旋转，无投影）；敌方基地整体旋转 π；wreck 为已毁残骸（不含炮塔）；受损档位 0–3 由 damageLevel 实时绘制，不单独烘焙。",
+    "spec": {
+      "maxHp": 3000,
+      "defense": 300,
+      "coreRadius": 1.5,
+      "footprintRadius": 2.4,
+      "spawnApronDistance": 2.6,
+      "respawnDelay": 4,
+      "coreRadiusPx": 60,
+      "footprintRadiusPx": 96,
+      "apronDistancePx": 104,
+      "muzzleOffsetPx": 64
+    },
+    "turret": {
+      "id": "base-defense-turret",
+      "name": "固定式标准炮塔",
+      "weaponId": "standard-cannon",
+      "engagementRange": 16,
+      "traverseSpeedDegPerSec": 55,
+      "acquireTime": 0.6,
+      "fireToleranceDeg": 2,
+      "muzzleOffset": 1.6,
+      "reloadTime": 2.4,
+      "damage": 240,
+      "penetration": 178,
+      "weaponScale": 0.9846153846153847,
+      "recoilTravel": 4.135384615384615,
+      "recoilTravelPx": 8.27076923076923,
+      "muzzleLocal": {
+        "x": 64,
+        "y": 0
+      },
+      "muzzleLocalAtScale": {
+        "x": 128,
+        "y": 0
+      },
+      "shadowIncluded": false
+    },
+    "factions": {
+      "player": {
+        "side": "player",
+        "name": "我方基地",
+        "nameEn": "ALLIED BASE",
+        "accent": "#38BDF8",
+        "accentLight": "#7DD3FC",
+        "accentDeep": "#0C4A6E",
+        "emblem": "double-chevron",
+        "designNote": "天蓝识别色 + 双箭头徽记：警戒环斜纹、反应堆光环、平台方位灯与炮塔识别条统一使用 #38BDF8。"
+      },
+      "enemy": {
+        "side": "enemy",
+        "name": "敌方基地",
+        "nameEn": "HOSTILE BASE",
+        "accent": "#FB7185",
+        "accentLight": "#FDA4AF",
+        "accentDeep": "#881337",
+        "emblem": "split-diamond",
+        "designNote": "玫红识别色 + 裂菱徽记：警戒环斜纹、反应堆光环、平台方位灯与炮塔识别条统一使用 #FB7185。"
+      }
+    },
+    "damageStates": [
+      {
+        "level": 0,
+        "key": "intact",
+        "label": "完好",
+        "hpRange": [
+          2101,
+          3000
+        ],
+        "cracks": 0,
+        "scorch": 0,
+        "missingChunks": 0,
+        "glow": 1,
+        "smoke": 0,
+        "embers": 0
+      },
+      {
+        "level": 1,
+        "key": "damaged",
+        "label": "受损",
+        "hpRange": [
+          1201,
+          2100
+        ],
+        "cracks": 3,
+        "scorch": 2,
+        "missingChunks": 0,
+        "glow": 0.78,
+        "smoke": 0.18,
+        "embers": 2
+      },
+      {
+        "level": 2,
+        "key": "crippled",
+        "label": "重创",
+        "hpRange": [
+          451,
+          1200
+        ],
+        "cracks": 6,
+        "scorch": 4,
+        "missingChunks": 2,
+        "glow": 0.52,
+        "smoke": 0.45,
+        "embers": 5
+      },
+      {
+        "level": 3,
+        "key": "critical",
+        "label": "濒毁",
+        "hpRange": [
+          1,
+          450
+        ],
+        "cracks": 10,
+        "scorch": 7,
+        "missingChunks": 4,
+        "glow": 0.28,
+        "smoke": 0.78,
+        "embers": 9
+      },
+      {
+        "level": 4,
+        "key": "destroyed",
+        "label": "已毁",
+        "hpRange": [
+          0,
+          0
+        ],
+        "cracks": 14,
+        "scorch": 10,
+        "missingChunks": 6,
+        "glow": 0,
+        "smoke": 1,
+        "embers": 14
+      }
+    ]
+  },
+  "frames": {
+    "player-deck": {
+      "file": "base-player-deck.png",
+      "side": "player",
+      "layer": "deck",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "apron": {
+        "x": 464,
+        "y": 256,
+        "offsetX": 208,
+        "offsetY": 0,
+        "distancePx": 208
+      },
+      "footprintRadiusPx": 192,
+      "coreRadiusPx": 120
+    },
+    "player-turret": {
+      "file": "base-player-turret.png",
+      "side": "player",
+      "layer": "turret",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": false,
+      "muzzle": {
+        "x": 384,
+        "y": 256,
+        "localX": 64,
+        "localY": 0,
+        "offsetX": 128,
+        "offsetY": 0,
+        "fullRecoilLocalX": 59.864615384615384
+      },
+      "weaponScale": 0.9846153846153847,
+      "recoilTravel": 4.135384615384615,
+      "recoilTravelPx": 8.27076923076923
+    },
+    "enemy-deck": {
+      "file": "base-enemy-deck.png",
+      "side": "enemy",
+      "layer": "deck",
+      "frame": {
+        "x": 0,
+        "y": 512,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "apron": {
+        "x": 464,
+        "y": 256,
+        "offsetX": 208,
+        "offsetY": 0,
+        "distancePx": 208
+      },
+      "footprintRadiusPx": 192,
+      "coreRadiusPx": 120
+    },
+    "enemy-turret": {
+      "file": "base-enemy-turret.png",
+      "side": "enemy",
+      "layer": "turret",
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": false,
+      "muzzle": {
+        "x": 384,
+        "y": 256,
+        "localX": 64,
+        "localY": 0,
+        "offsetX": 128,
+        "offsetY": 0,
+        "fullRecoilLocalX": 59.864615384615384
+      },
+      "weaponScale": 0.9846153846153847,
+      "recoilTravel": 4.135384615384615,
+      "recoilTravelPx": 8.27076923076923
+    },
+    "player-wreck": {
+      "file": "base-player-wreck.png",
+      "side": "player",
+      "layer": "wreck",
+      "frame": {
+        "x": 0,
+        "y": 1024,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "apron": {
+        "x": 464,
+        "y": 256,
+        "offsetX": 208,
+        "offsetY": 0,
+        "distancePx": 208
+      },
+      "footprintRadiusPx": 192,
+      "coreRadiusPx": 120
+    },
+    "enemy-wreck": {
+      "file": "base-enemy-wreck.png",
+      "side": "enemy",
+      "layer": "wreck",
+      "frame": {
+        "x": 512,
+        "y": 1024,
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "apron": {
+        "x": 464,
+        "y": 256,
+        "offsetX": 208,
+        "offsetY": 0,
+        "distancePx": 208
+      },
+      "footprintRadiusPx": 192,
+      "coreRadiusPx": 120
+    }
+  }
+}

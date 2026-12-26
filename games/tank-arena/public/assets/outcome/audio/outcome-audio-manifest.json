@@ -1,0 +1,214 @@
+{
+  "meta": {
+    "title": "终局音效（游戏胜利号角 + 基地摧毁爆炸）",
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "previewPage": "/outcome-audio.html",
+    "designSource": "src/game/sim.ts（baseDestroyed / victory 事件）· src/base/spec.ts（基地被毁立即判负）",
+    "synthKernel": "src/outcomeAudio/outcomeAudio.ts",
+    "player": "src/outcomeAudio/outcomeAudioPlayer.ts",
+    "bakeScript": "scripts/bake-outcome-audio.mjs",
+    "style": "精密沙盘 (Precision Sandbox)：干净、有材质层次、绝不糊成一片噪音"
+  },
+  "brief": {
+    "victory": {
+      "duration": 5.2,
+      "key": "D 大调",
+      "bpm": 120,
+      "motif": "D–A–D–F# → A–B–C# → D",
+      "confirmTonesHz": [
+        1174.66,
+        1760,
+        2349.32
+      ]
+    },
+    "baseExplosion": {
+      "duration": 6,
+      "primarySubSweepHz": [
+        72,
+        20
+      ],
+      "chainSecondaryTimes": [
+        0.22,
+        0.48,
+        0.82,
+        1.18,
+        1.62
+      ],
+      "reactorPowerDownHz": [
+        720,
+        32
+      ]
+    },
+    "demo": {
+      "duration": 6.45,
+      "victoryDelaySec": 1.25
+    },
+    "gameMix": {
+      "masterVolume": 0.85,
+      "baseDestroyedGain": 0.85,
+      "explosionGain": 0.8,
+      "victoryGain": 0.9
+    }
+  },
+  "order": [
+    "base-explosion",
+    "victory",
+    "demo"
+  ],
+  "timelines": {
+    "base-explosion": [
+      {
+        "t": 0,
+        "label": "点火 · 主爆轰",
+        "detail": "3.4kHz 点火脆裂 + 72→20Hz 次低频下潜 + 145/430Hz 燃气冲击 + 结构模态"
+      },
+      {
+        "t": 0.05,
+        "label": "冲击波",
+        "detail": "左右去相关下扫带通，从 1050/1250Hz 压到 130/150Hz"
+      },
+      {
+        "t": 0.22,
+        "label": "连锁副爆 ×5",
+        "detail": "0.22 / 0.48 / 0.82 / 1.18 / 1.62s 左右错落的弹药与能源单元殉爆"
+      },
+      {
+        "t": 0.95,
+        "label": "反应堆断电",
+        "detail": "720→32Hz 滑频渐熄"
+      },
+      {
+        "t": 1.05,
+        "label": "结构垮塌",
+        "detail": "92Hz 低频轰鸣 + 175Hz 金属应力刮擦 + 残骸坠落清响"
+      },
+      {
+        "t": 2.3,
+        "label": "余震尾音",
+        "detail": "40→20Hz 次低频余震，6.0s 前渐隐收束"
+      }
+    ],
+    "victory": [
+      {
+        "t": 0,
+        "label": "引子",
+        "detail": "军鼓 32 分滚奏渐强 + 低鼓推进 + 低铜管渐强 + 镲片反冲"
+      },
+      {
+        "t": 0.5,
+        "label": "D–A–D–F#",
+        "detail": "D 大调主和弦落点，小号抛出 D–A–D–F# 号角动机"
+      },
+      {
+        "t": 2,
+        "label": "A–B–C#",
+        "detail": "I–IV–V（D–G–A）上行推进，2.75s 军鼓过门"
+      },
+      {
+        "t": 3,
+        "label": "全奏终止",
+        "detail": "D 大调全编制长音 + 合唱铺底 + 1175/1760/2349Hz 战术确认三连音"
+      },
+      {
+        "t": 4.2,
+        "label": "收束落槌",
+        "detail": "D 大调短促重音 + 低音余振，5.2s 渐隐"
+      }
+    ],
+    "demo": [
+      {
+        "t": 0,
+        "label": "基地被毁",
+        "detail": "既有 base-destroyed 终局音 + 新基地摧毁爆炸同时触发"
+      },
+      {
+        "t": 1.25,
+        "label": "胜利号角进入",
+        "detail": "玩家胜利，延迟 1.25s 进入 D 大调终局号角"
+      },
+      {
+        "t": 6.45,
+        "label": "结束",
+        "detail": "胜利号角尾音收束"
+      }
+    ]
+  },
+  "clips": {
+    "base-explosion": {
+      "kind": "base-explosion",
+      "label": "基地摧毁爆炸",
+      "file": "base-destroyed-explosion.wav",
+      "loop": false,
+      "drivenBy": "基地 HP 归零 → baseDestroyed 事件",
+      "note": "点火脆裂 + 72→20Hz 主爆轰 + 立体声冲击波 + 五次连锁副爆 + 断电滑频 + 结构垮塌 + 长尾余震",
+      "duration": 6,
+      "renderMs": 243,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.0822,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9209,
+        "lowRatio": 0.6979,
+        "spectralCentroidHz": 2934.5
+      }
+    },
+    "victory": {
+      "kind": "victory",
+      "label": "游戏胜利 · 终局号角",
+      "file": "victory-fanfare.wav",
+      "loop": false,
+      "drivenBy": "victory.winner === player（敌方基地被毁）",
+      "note": "D 大调 120 BPM 军乐号角：D–A–D–F# 动机 → A–B–C# 上行 → D 大调全奏 + 1175/1760/2349Hz 战术确认三连音",
+      "duration": 5.2,
+      "renderMs": 653,
+      "stats": {
+        "peak": 0.9,
+        "rms": 0.1576,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9248,
+        "lowRatio": 0.469,
+        "spectralCentroidHz": 4200.8
+      }
+    },
+    "demo": {
+      "kind": "demo",
+      "label": "终局演示 · 爆炸 + 胜利",
+      "file": "finale-demo.wav",
+      "loop": false,
+      "drivenBy": "baseDestroyed → 1.25s → victory（游戏内实际混音）",
+      "note": "既有基地终局音 + 新基地摧毁爆炸 + 延迟 1.25s 进入的胜利号角，还原游戏内终局听感",
+      "duration": 6.45,
+      "renderMs": 1393,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.1601,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9344,
+        "lowRatio": 0.5634,
+        "spectralCentroidHz": 3786.7
+      }
+    }
+  },
+  "diagnostics": {
+    "explosion": {
+      "blastPeak": 0.92,
+      "earlyRms": 0.1678,
+      "midRms": 0.0484,
+      "tailRms": 0.0058
+    },
+    "victory": {
+      "introRms": 0.0723,
+      "downbeatRms": 0.2291,
+      "finalRms": 0.1925,
+      "tailRms": 0.0109
+    },
+    "demo": {
+      "preVictoryRms": 0.0816,
+      "victoryRms": 0.2268
+    },
+    "gameLayerPeak": 0.9848,
+    "failures": []
+  }
+}

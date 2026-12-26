@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>武器开火与炮塔转动声音 · 试听实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
+            <circle cx="10" cy="12" r="6.5" stroke="#7DD3FC" stroke-width="1.5" />
+            <rect x="10" y="10" width="12" height="4" rx="1" fill="#7DD3FC" />
+            <path d="M4 5l1.5 1.5M2 12h2M4 19l1.5-1.5" stroke="#7DD3FC" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h1>武器声音实验室</h1>
+        <span class="sub">四种武器 · 开火与炮塔转动</span>
+      </div>
+      <nav class="topnav">
+        <a href="/unit-debug.html">单位组装调试 →</a>
+        <a href="/chassis-audio.html">底盘行动声音 →</a>
+        <span class="code-tag">WEAPON LAB / 04</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / WEAPON FIRE &amp; TRAVERSE AUDIO</p>
+          <h2>四种武器开火与转动声音设计</h2>
+          <p class="intro-desc">
+            开火声由武器自身口径、后坐冲量、射速与装填参数驱动；转动声由炮塔挂载质量、惯量系数、传动效率与方向机功率（PU）经 traverse 物理公式积分驱动。二者可在转向瞄准与射击装填中同时叠加。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>交互玩法：</strong><br />
+          1. 鼠标移入沙盘移动光标，炮塔会按真实方向机动力学生机械转向声跟随。<br />
+          2. 在沙盘上按住左键连续开火（弹丸直线匀速飞行、撞墙即消散）；也可点击「鼠标瞄准 / 手动转向」后拖动滑块定速旋转听电机声。
+        </div>
+      </section>
+
+      <section class="global-bar">
+        <div class="global-left">
+          <span class="global-label">主音量</span>
+          <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="主音量" />
+          <span id="volume-val" class="mono" style="font-size: 12px; color: #7dd3fc;">85%</span>
+          <span style="color: var(--dim); font-size: 12px; margin-left: 8px;">点击页面任意按钮解锁声音 · 建议戴耳机</span>
+        </div>
+        <div class="global-right">
+          <button id="all-demo-btn" type="button" class="btn btn-primary">▶ 依次试听四武器综合演示</button>
+          <button id="stop-all-btn" type="button" class="btn btn-danger">⏹ 全部停止</button>
+        </div>
+      </section>
+
+      <section id="weapon-grid" class="grid" aria-label="四种武器开火与转动声音"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/weapons/audio/（24 个 WAV + weapon-audio-manifest.json，重跑 npm run bake:weapon-audio）</span>
+        <span>模块归属：开火 src/weapons/weaponAudio.ts · 转动 src/turret/turretAudio.ts</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/weaponAudioLab/main.ts"></script>
+  </body>
+</html>

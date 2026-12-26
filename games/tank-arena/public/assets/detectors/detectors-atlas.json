@@ -1,0 +1,375 @@
+{
+  "meta": {
+    "image": "detectors-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 512,
+      "h": 256
+    },
+    "masterSize": 64,
+    "frameSize": 256,
+    "scale": 4,
+    "anchor": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 32,
+      "y": 32
+    },
+    "anchorDescription": "探测器安装中心（回转枢轴）在精灵贴图中的像素位置；母版 64×64 的几何中心",
+    "facing": "+X (right, rotation = 0)",
+    "compose": "探测器固定在坦克共用炮台转盘正前方盘缘（转盘局部 +X 方向），随转盘一起回转；绘制时以锚点对齐「转盘中心 + 旋转(platformRotation)·mountOffset」，与底盘母版 1:1 同尺度（1 母版 px = 1 底盘母版 px）。",
+    "deviceSize": "infrared 15.2×15.0 母版 px（0.08t）/ radar 17.6×18.2 母版 px（0.20t）"
+  },
+  "devices": {
+    "infrared": {
+      "id": "infrared-detector",
+      "name": "红外探测器",
+      "kind": "infrared",
+      "accent": "#FF7A2F",
+      "nameEn": "INFRARED SCANNER",
+      "mass": 0.08,
+      "inertiaFactor": 1,
+      "powerDraw": 0.01,
+      "mountType": "universal",
+      "range": 80,
+      "halfAngleDeg": 30,
+      "sweepSpeed": 300000000,
+      "contactHold": 0.5,
+      "hasIff": false,
+      "footprint": {
+        "minX": -7.6,
+        "maxX": 7.6,
+        "minY": -7.5,
+        "maxY": 7.5
+      },
+      "sweptRadius": 10.677546534667972,
+      "designNote": "轻量陶瓷扫描头：45° 切角陶瓷外壳 + 琥珀橙红外镜头（同心镜头环 + 高热芯）+ 尾部 5 片散热鳍片 + 底座前端 ±30° 扇扫刻线（角度取自 halfAngleDeg）；体量明显小于雷达，对应 0.08t / 0.010 PU。"
+    },
+    "radar": {
+      "id": "radar-detector",
+      "name": "雷达探测器",
+      "kind": "radar",
+      "accent": "#22D3EE",
+      "nameEn": "RADAR ARRAY",
+      "mass": 0.2,
+      "inertiaFactor": 1.05,
+      "powerDraw": 0.025,
+      "mountType": "universal",
+      "range": 60,
+      "pulseInterval": 1,
+      "waveSpeed": 300000000,
+      "rangeStep": 4,
+      "azimuthStepDeg": 5,
+      "contactHold": 2,
+      "hasIff": true,
+      "footprint": {
+        "minX": -8.8,
+        "maxX": 8.8,
+        "minY": -9.1,
+        "maxY": 9.1
+      },
+      "sweptRadius": 12.658988901172163,
+      "designNote": "厚重全向阵列：更大八角底座 + 8 段陶瓷外环（每段 41°、留 4° 缝）+ 机械内盘 8 向阵元刻度 + 十字馈线 + 四段式青辉光环 + 中央发射穹顶 + 尾部馈电 / IFF 应答机舱；体量大于红外，对应 0.20t / 0.025 PU 与 360° 圆波。"
+    }
+  },
+  "mounts": {
+    "armored-car": {
+      "chassisId": "armored-car",
+      "platformCenter": [
+        0,
+        0
+      ],
+      "platformRadius": 14.950000000000001,
+      "rimExtra": 0,
+      "offset": [
+        17.950000000000003,
+        0
+      ],
+      "radiusFromPlatformCenter": 17.950000000000003,
+      "innerEdgeRadius": 9.150000000000002,
+      "innerClearance": 0.15000000000000213
+    },
+    "light-tank": {
+      "chassisId": "light-tank",
+      "platformCenter": [
+        0,
+        0
+      ],
+      "platformRadius": 17.55,
+      "rimExtra": 0,
+      "offset": [
+        20.55,
+        0
+      ],
+      "radiusFromPlatformCenter": 20.55,
+      "innerEdgeRadius": 11.75,
+      "innerClearance": 0.75
+    },
+    "medium-tank": {
+      "chassisId": "medium-tank",
+      "platformCenter": [
+        0,
+        0
+      ],
+      "platformRadius": 27.28,
+      "rimExtra": 0,
+      "offset": [
+        30.28,
+        0
+      ],
+      "radiusFromPlatformCenter": 30.28,
+      "innerEdgeRadius": 21.48,
+      "innerClearance": 9.48
+    },
+    "heavy-tank": {
+      "chassisId": "heavy-tank",
+      "platformCenter": [
+        0,
+        0
+      ],
+      "platformRadius": 29.92,
+      "rimExtra": 2.75,
+      "offset": [
+        35.67,
+        0
+      ],
+      "radiusFromPlatformCenter": 35.67,
+      "innerEdgeRadius": 26.87,
+      "innerClearance": 12.870000000000001
+    }
+  },
+  "frames": {
+    "infrared": {
+      "file": "detector-infrared.png",
+      "kind": "infrared",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "accent": "#FF7A2F",
+      "footprint": {
+        "minX": -7.6,
+        "maxX": 7.6,
+        "minY": -7.5,
+        "maxY": 7.5
+      },
+      "footprintPx": {
+        "minX": 97.6,
+        "minY": 98,
+        "maxX": 158.4,
+        "maxY": 158
+      },
+      "sweptRadius": 10.677546534667972,
+      "sweptRadiusPx": 42.71018613867189,
+      "platformMounts": {
+        "armored-car": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 14.950000000000001,
+          "rimExtra": 0,
+          "offset": {
+            "x": 17.950000000000003,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 17.950000000000003,
+          "innerEdgeRadius": 9.150000000000002,
+          "innerClearance": 0.15000000000000213,
+          "offsetAtScale": {
+            "x": 71.80000000000001,
+            "y": 0
+          }
+        },
+        "light-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 17.55,
+          "rimExtra": 0,
+          "offset": {
+            "x": 20.55,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 20.55,
+          "innerEdgeRadius": 11.75,
+          "innerClearance": 0.75,
+          "offsetAtScale": {
+            "x": 82.2,
+            "y": 0
+          }
+        },
+        "medium-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 27.28,
+          "rimExtra": 0,
+          "offset": {
+            "x": 30.28,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 30.28,
+          "innerEdgeRadius": 21.48,
+          "innerClearance": 9.48,
+          "offsetAtScale": {
+            "x": 121.12,
+            "y": 0
+          }
+        },
+        "heavy-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 29.92,
+          "rimExtra": 2.75,
+          "offset": {
+            "x": 35.67,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 35.67,
+          "innerEdgeRadius": 26.87,
+          "innerClearance": 12.870000000000001,
+          "offsetAtScale": {
+            "x": 142.68,
+            "y": 0
+          }
+        }
+      }
+    },
+    "radar": {
+      "file": "detector-radar.png",
+      "kind": "radar",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "+X (right, rotation = 0)",
+      "shadowIncluded": true,
+      "accent": "#22D3EE",
+      "footprint": {
+        "minX": -8.8,
+        "maxX": 8.8,
+        "minY": -9.1,
+        "maxY": 9.1
+      },
+      "footprintPx": {
+        "minX": 92.8,
+        "minY": 91.6,
+        "maxX": 163.2,
+        "maxY": 164.4
+      },
+      "sweptRadius": 12.658988901172163,
+      "sweptRadiusPx": 50.635955604688654,
+      "platformMounts": {
+        "armored-car": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 14.950000000000001,
+          "rimExtra": 0,
+          "offset": {
+            "x": 17.950000000000003,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 17.950000000000003,
+          "innerEdgeRadius": 9.150000000000002,
+          "innerClearance": 0.15000000000000213,
+          "offsetAtScale": {
+            "x": 71.80000000000001,
+            "y": 0
+          }
+        },
+        "light-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 17.55,
+          "rimExtra": 0,
+          "offset": {
+            "x": 20.55,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 20.55,
+          "innerEdgeRadius": 11.75,
+          "innerClearance": 0.75,
+          "offsetAtScale": {
+            "x": 82.2,
+            "y": 0
+          }
+        },
+        "medium-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 27.28,
+          "rimExtra": 0,
+          "offset": {
+            "x": 30.28,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 30.28,
+          "innerEdgeRadius": 21.48,
+          "innerClearance": 9.48,
+          "offsetAtScale": {
+            "x": 121.12,
+            "y": 0
+          }
+        },
+        "heavy-tank": {
+          "platformCenter": {
+            "x": 0,
+            "y": 0
+          },
+          "platformRadius": 29.92,
+          "rimExtra": 2.75,
+          "offset": {
+            "x": 35.67,
+            "y": 0
+          },
+          "radiusFromPlatformCenter": 35.67,
+          "innerEdgeRadius": 26.87,
+          "innerClearance": 12.870000000000001,
+          "offsetAtScale": {
+            "x": 142.68,
+            "y": 0
+          }
+        }
+      }
+    }
+  }
+}

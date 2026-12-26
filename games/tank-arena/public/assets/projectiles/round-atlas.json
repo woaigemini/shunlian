@@ -1,0 +1,122 @@
+{
+  "meta": {
+    "image": "round-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 512,
+      "h": 512
+    },
+    "frameSize": 256,
+    "scale": 2,
+    "masterSize": 128,
+    "origin": {
+      "x": 44,
+      "y": 128
+    },
+    "originDescription": "弹底端面中心在精灵中的像素位置；弹体水平轴线 y = 128",
+    "facing": "+X (right, rotation = 0)",
+    "view": "side-profile (side view for ammo UI)"
+  },
+  "frames": {
+    "machine-gun": {
+      "file": "round-machine-gun.png",
+      "name": "机枪弹",
+      "ammoName": "12.7mm 曳光重机枪弹",
+      "caliberMm": 12.7,
+      "accentColor": "#a3e635",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "origin": {
+        "x": 44,
+        "y": 128
+      },
+      "center": {
+        "x": 120,
+        "y": 128
+      },
+      "totalLengthPx": 152,
+      "maxDiameterPx": 24,
+      "damage": 20,
+      "penetration": 85
+    },
+    "light-cannon": {
+      "file": "round-light-cannon.png",
+      "name": "轻炮弹",
+      "ammoName": "25mm 机炮穿甲爆破弹",
+      "caliberMm": 25,
+      "accentColor": "#34d399",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "origin": {
+        "x": 44,
+        "y": 128
+      },
+      "center": {
+        "x": 114,
+        "y": 128
+      },
+      "totalLengthPx": 140,
+      "maxDiameterPx": 34,
+      "damage": 95,
+      "penetration": 130
+    },
+    "standard-cannon": {
+      "file": "round-standard-cannon.png",
+      "name": "标准炮弹",
+      "ammoName": "75mm 尾翼稳定脱壳穿甲弹",
+      "caliberMm": 75,
+      "accentColor": "#38bdf8",
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "origin": {
+        "x": 44,
+        "y": 128
+      },
+      "center": {
+        "x": 134,
+        "y": 128
+      },
+      "totalLengthPx": 180,
+      "maxDiameterPx": 36,
+      "damage": 240,
+      "penetration": 205
+    },
+    "heavy-cannon": {
+      "file": "round-heavy-cannon.png",
+      "name": "重炮弹",
+      "ammoName": "128mm 攻坚高爆榴弹",
+      "caliberMm": 128,
+      "accentColor": "#fb923c",
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "origin": {
+        "x": 44,
+        "y": 128
+      },
+      "center": {
+        "x": 128,
+        "y": 128
+      },
+      "totalLengthPx": 168,
+      "maxDiameterPx": 52,
+      "damage": 520,
+      "penetration": 330
+    }
+  }
+}

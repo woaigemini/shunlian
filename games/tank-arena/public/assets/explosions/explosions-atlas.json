@@ -1,0 +1,776 @@
+{
+  "meta": {
+    "image": "explosions-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 1024,
+      "h": 1280
+    },
+    "masterSize": 128,
+    "frameSize": 256,
+    "scale": 2,
+    "anchor": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 64,
+      "y": 64
+    },
+    "anchorDescription": "爆心（冲击波环 / 火球 / 焦痕同心）在精灵贴图中的像素位置；母版 128×128 的几何中心",
+    "maxRadiusMaster": 60,
+    "maxRadiusPx": 120,
+    "pxPerCell": 20,
+    "pxPerCellAtScale": 40,
+    "referenceRadiusCells": 3,
+    "duration": 0.95,
+    "frameCount": 8,
+    "facing": "正交俯视 · 放射对称（rotation = 0 时 0° 十字刻度朝 +X）",
+    "compose": "以锚点对齐爆心；scale = 爆炸半径(格) × 每格像素 ÷ 60（explosionArtScaleForRadius）；progress = age / 0.95 经 explosionFrameAt 选帧；爆炸结束后由焦痕贴花接管。"
+  },
+  "factions": {
+    "player": {
+      "name": "我方殉爆",
+      "nameEn": "ALLIED DETONATION",
+      "accent": "#38BDF8",
+      "accentLight": "#7DD3FC",
+      "accentDeep": "#0C4A6E",
+      "designNote": "我方坦克核心殉爆：四段式冲击波环与十字刻度使用天蓝 #38BDF8 / #7DD3FC，与基地阵营识别同口径。"
+    },
+    "enemy": {
+      "name": "敌方殉爆",
+      "nameEn": "HOSTILE DETONATION",
+      "accent": "#FB7185",
+      "accentLight": "#FDA4AF",
+      "accentDeep": "#881337",
+      "designNote": "敌方坦克核心殉爆：四段式冲击波环与十字刻度使用玫红 #FB7185 / #FDA4AF，与基地阵营识别同口径。"
+    }
+  },
+  "timeline": {
+    "duration": 0.95,
+    "frameCount": 8,
+    "frames": [
+      {
+        "index": 0,
+        "key": "flash",
+        "label": "起爆闪光",
+        "nameEn": "DETONATION FLASH",
+        "start": 0,
+        "end": 0.1,
+        "shockRadius": 0.3,
+        "shockAlpha": 0.95,
+        "fireballRadius": 0.22,
+        "fireballHeat": 1,
+        "smoke": 0,
+        "smokeAlpha": 0,
+        "embers": 10,
+        "debris": 0
+      },
+      {
+        "index": 1,
+        "key": "burst",
+        "label": "火球初爆",
+        "nameEn": "FIREBALL BURST",
+        "start": 0.1,
+        "end": 0.22,
+        "shockRadius": 0.42,
+        "shockAlpha": 0.92,
+        "fireballRadius": 0.36,
+        "fireballHeat": 0.96,
+        "smoke": 0,
+        "smokeAlpha": 0,
+        "embers": 16,
+        "debris": 6
+      },
+      {
+        "index": 2,
+        "key": "bloom",
+        "label": "火球盛放",
+        "nameEn": "FIREBALL BLOOM",
+        "start": 0.22,
+        "end": 0.36,
+        "shockRadius": 0.56,
+        "shockAlpha": 0.88,
+        "fireballRadius": 0.5,
+        "fireballHeat": 0.88,
+        "smoke": 2,
+        "smokeAlpha": 0.2,
+        "embers": 20,
+        "debris": 10
+      },
+      {
+        "index": 3,
+        "key": "shockwave",
+        "label": "冲击波外扩",
+        "nameEn": "SHOCKWAVE EXPANSION",
+        "start": 0.36,
+        "end": 0.5,
+        "shockRadius": 0.72,
+        "shockAlpha": 0.8,
+        "fireballRadius": 0.52,
+        "fireballHeat": 0.76,
+        "smoke": 4,
+        "smokeAlpha": 0.34,
+        "embers": 22,
+        "debris": 14
+      },
+      {
+        "index": 4,
+        "key": "breakup",
+        "label": "火球碎裂",
+        "nameEn": "FIREBALL BREAKUP",
+        "start": 0.5,
+        "end": 0.64,
+        "shockRadius": 0.86,
+        "shockAlpha": 0.62,
+        "fireballRadius": 0.44,
+        "fireballHeat": 0.58,
+        "smoke": 6,
+        "smokeAlpha": 0.48,
+        "embers": 20,
+        "debris": 16
+      },
+      {
+        "index": 5,
+        "key": "smoke",
+        "label": "浓烟余烬",
+        "nameEn": "SMOKE & EMBERS",
+        "start": 0.64,
+        "end": 0.78,
+        "shockRadius": 1,
+        "shockAlpha": 0.4,
+        "fireballRadius": 0.3,
+        "fireballHeat": 0.38,
+        "smoke": 8,
+        "smokeAlpha": 0.64,
+        "embers": 16,
+        "debris": 14
+      },
+      {
+        "index": 6,
+        "key": "embers",
+        "label": "烟尘渐散",
+        "nameEn": "EMBER DRIFT",
+        "start": 0.78,
+        "end": 0.9,
+        "shockRadius": 1,
+        "shockAlpha": 0.22,
+        "fireballRadius": 0.16,
+        "fireballHeat": 0.22,
+        "smoke": 7,
+        "smokeAlpha": 0.58,
+        "embers": 10,
+        "debris": 10
+      },
+      {
+        "index": 7,
+        "key": "residue",
+        "label": "焦痕余温",
+        "nameEn": "SCORCH RESIDUE",
+        "start": 0.9,
+        "end": 1,
+        "shockRadius": 1,
+        "shockAlpha": 0,
+        "fireballRadius": 0,
+        "fireballHeat": 0,
+        "smoke": 4,
+        "smokeAlpha": 0.36,
+        "embers": 5,
+        "debris": 6
+      }
+    ]
+  },
+  "scorch": {
+    "file": "explosion-scorch.png",
+    "label": "地面焦痕贴花",
+    "nameEn": "SCORCH DECAL",
+    "radiusMaster": 54,
+    "radiusPx": 108,
+    "sootRays": 11,
+    "cracks": 6,
+    "debrisBits": 8,
+    "embers": 5,
+    "note": "爆炸熄灭后残留在地面的焦黑烧灼斑：中心焦坑 + 放射状烟熏条纹 + 分叉裂纹 + 陶瓷 / 机械残片 + 余烬微光；运行时以爆炸半径等比缩放并随存活时间淡出。"
+  },
+  "blast": {
+    "radiusBase": 0.8,
+    "radiusPerEnergy": 0.032,
+    "radiusPerTurretDamage": 0.0012,
+    "samples": [
+      {
+        "coreSpec": 0.25,
+        "coreEnergy": 40,
+        "coreOnlyRadius": 2.08
+      },
+      {
+        "coreSpec": 0.5,
+        "coreEnergy": 60,
+        "coreOnlyRadius": 2.7199999999999998
+      },
+      {
+        "coreSpec": 0.75,
+        "coreEnergy": 80,
+        "coreOnlyRadius": 3.3600000000000003
+      },
+      {
+        "coreSpec": 1,
+        "coreEnergy": 100,
+        "coreOnlyRadius": 4
+      }
+    ]
+  },
+  "frames": {
+    "player-f0": {
+      "file": "explosion-player-f0.png",
+      "side": "player",
+      "index": 0,
+      "key": "flash",
+      "label": "起爆闪光",
+      "nameEn": "DETONATION FLASH",
+      "start": 0,
+      "end": 0.1,
+      "timeStart": 0,
+      "timeEnd": 0.095,
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.3,
+      "fireballRadiusPct": 0.22,
+      "shockRadiusPx": 36,
+      "fireballRadiusPx": 26.4
+    },
+    "player-f1": {
+      "file": "explosion-player-f1.png",
+      "side": "player",
+      "index": 1,
+      "key": "burst",
+      "label": "火球初爆",
+      "nameEn": "FIREBALL BURST",
+      "start": 0.1,
+      "end": 0.22,
+      "timeStart": 0.095,
+      "timeEnd": 0.209,
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.42,
+      "fireballRadiusPct": 0.36,
+      "shockRadiusPx": 50.4,
+      "fireballRadiusPx": 43.199999999999996
+    },
+    "player-f2": {
+      "file": "explosion-player-f2.png",
+      "side": "player",
+      "index": 2,
+      "key": "bloom",
+      "label": "火球盛放",
+      "nameEn": "FIREBALL BLOOM",
+      "start": 0.22,
+      "end": 0.36,
+      "timeStart": 0.209,
+      "timeEnd": 0.342,
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.56,
+      "fireballRadiusPct": 0.5,
+      "shockRadiusPx": 67.2,
+      "fireballRadiusPx": 60
+    },
+    "player-f3": {
+      "file": "explosion-player-f3.png",
+      "side": "player",
+      "index": 3,
+      "key": "shockwave",
+      "label": "冲击波外扩",
+      "nameEn": "SHOCKWAVE EXPANSION",
+      "start": 0.36,
+      "end": 0.5,
+      "timeStart": 0.342,
+      "timeEnd": 0.475,
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.72,
+      "fireballRadiusPct": 0.52,
+      "shockRadiusPx": 86.39999999999999,
+      "fireballRadiusPx": 62.400000000000006
+    },
+    "player-f4": {
+      "file": "explosion-player-f4.png",
+      "side": "player",
+      "index": 4,
+      "key": "breakup",
+      "label": "火球碎裂",
+      "nameEn": "FIREBALL BREAKUP",
+      "start": 0.5,
+      "end": 0.64,
+      "timeStart": 0.475,
+      "timeEnd": 0.608,
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.86,
+      "fireballRadiusPct": 0.44,
+      "shockRadiusPx": 103.2,
+      "fireballRadiusPx": 52.8
+    },
+    "player-f5": {
+      "file": "explosion-player-f5.png",
+      "side": "player",
+      "index": 5,
+      "key": "smoke",
+      "label": "浓烟余烬",
+      "nameEn": "SMOKE & EMBERS",
+      "start": 0.64,
+      "end": 0.78,
+      "timeStart": 0.608,
+      "timeEnd": 0.741,
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0.3,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 36
+    },
+    "player-f6": {
+      "file": "explosion-player-f6.png",
+      "side": "player",
+      "index": 6,
+      "key": "embers",
+      "label": "烟尘渐散",
+      "nameEn": "EMBER DRIFT",
+      "start": 0.78,
+      "end": 0.9,
+      "timeStart": 0.741,
+      "timeEnd": 0.855,
+      "frame": {
+        "x": 512,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0.16,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 19.2
+    },
+    "player-f7": {
+      "file": "explosion-player-f7.png",
+      "side": "player",
+      "index": 7,
+      "key": "residue",
+      "label": "焦痕余温",
+      "nameEn": "SCORCH RESIDUE",
+      "start": 0.9,
+      "end": 1,
+      "timeStart": 0.855,
+      "timeEnd": 0.95,
+      "frame": {
+        "x": 768,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 0
+    },
+    "enemy-f0": {
+      "file": "explosion-enemy-f0.png",
+      "side": "enemy",
+      "index": 0,
+      "key": "flash",
+      "label": "起爆闪光",
+      "nameEn": "DETONATION FLASH",
+      "start": 0,
+      "end": 0.1,
+      "timeStart": 0,
+      "timeEnd": 0.095,
+      "frame": {
+        "x": 0,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.3,
+      "fireballRadiusPct": 0.22,
+      "shockRadiusPx": 36,
+      "fireballRadiusPx": 26.4
+    },
+    "enemy-f1": {
+      "file": "explosion-enemy-f1.png",
+      "side": "enemy",
+      "index": 1,
+      "key": "burst",
+      "label": "火球初爆",
+      "nameEn": "FIREBALL BURST",
+      "start": 0.1,
+      "end": 0.22,
+      "timeStart": 0.095,
+      "timeEnd": 0.209,
+      "frame": {
+        "x": 256,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.42,
+      "fireballRadiusPct": 0.36,
+      "shockRadiusPx": 50.4,
+      "fireballRadiusPx": 43.199999999999996
+    },
+    "enemy-f2": {
+      "file": "explosion-enemy-f2.png",
+      "side": "enemy",
+      "index": 2,
+      "key": "bloom",
+      "label": "火球盛放",
+      "nameEn": "FIREBALL BLOOM",
+      "start": 0.22,
+      "end": 0.36,
+      "timeStart": 0.209,
+      "timeEnd": 0.342,
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.56,
+      "fireballRadiusPct": 0.5,
+      "shockRadiusPx": 67.2,
+      "fireballRadiusPx": 60
+    },
+    "enemy-f3": {
+      "file": "explosion-enemy-f3.png",
+      "side": "enemy",
+      "index": 3,
+      "key": "shockwave",
+      "label": "冲击波外扩",
+      "nameEn": "SHOCKWAVE EXPANSION",
+      "start": 0.36,
+      "end": 0.5,
+      "timeStart": 0.342,
+      "timeEnd": 0.475,
+      "frame": {
+        "x": 768,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.72,
+      "fireballRadiusPct": 0.52,
+      "shockRadiusPx": 86.39999999999999,
+      "fireballRadiusPx": 62.400000000000006
+    },
+    "enemy-f4": {
+      "file": "explosion-enemy-f4.png",
+      "side": "enemy",
+      "index": 4,
+      "key": "breakup",
+      "label": "火球碎裂",
+      "nameEn": "FIREBALL BREAKUP",
+      "start": 0.5,
+      "end": 0.64,
+      "timeStart": 0.475,
+      "timeEnd": 0.608,
+      "frame": {
+        "x": 0,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 0.86,
+      "fireballRadiusPct": 0.44,
+      "shockRadiusPx": 103.2,
+      "fireballRadiusPx": 52.8
+    },
+    "enemy-f5": {
+      "file": "explosion-enemy-f5.png",
+      "side": "enemy",
+      "index": 5,
+      "key": "smoke",
+      "label": "浓烟余烬",
+      "nameEn": "SMOKE & EMBERS",
+      "start": 0.64,
+      "end": 0.78,
+      "timeStart": 0.608,
+      "timeEnd": 0.741,
+      "frame": {
+        "x": 256,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0.3,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 36
+    },
+    "enemy-f6": {
+      "file": "explosion-enemy-f6.png",
+      "side": "enemy",
+      "index": 6,
+      "key": "embers",
+      "label": "烟尘渐散",
+      "nameEn": "EMBER DRIFT",
+      "start": 0.78,
+      "end": 0.9,
+      "timeStart": 0.741,
+      "timeEnd": 0.855,
+      "frame": {
+        "x": 512,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0.16,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 19.2
+    },
+    "enemy-f7": {
+      "file": "explosion-enemy-f7.png",
+      "side": "enemy",
+      "index": 7,
+      "key": "residue",
+      "label": "焦痕余温",
+      "nameEn": "SCORCH RESIDUE",
+      "start": 0.9,
+      "end": 1,
+      "timeStart": 0.855,
+      "timeEnd": 0.95,
+      "frame": {
+        "x": 768,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "facing": "radial (orthogonal top-down; rotation = 0)",
+      "shockRadiusPct": 1,
+      "fireballRadiusPct": 0,
+      "shockRadiusPx": 120,
+      "fireballRadiusPx": 0
+    },
+    "scorch": {
+      "file": "explosion-scorch.png",
+      "layer": "scorch",
+      "label": "地面焦痕贴花",
+      "nameEn": "SCORCH DECAL",
+      "frame": {
+        "x": 0,
+        "y": 1024,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "radiusMaster": 54,
+      "radiusPx": 108
+    }
+  }
+}

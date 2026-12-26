@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 3 20 6.8v7L12 20.6 4 13.8v-7L12 3Z' fill='%230e1a2e' stroke='%2338bdf8' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='11.6' r='3.4' fill='%231b2940' stroke='%237dd3fc' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='11.6' r='1.2' fill='%23edf3fb'/%3E%3C/svg%3E"
+    />
+    <title>基地建模与贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="blab-shell">
+      <header class="blab-topbar">
+        <div class="blab-brand">
+          <span class="blab-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M12 2.6 19.8 6.1v7.2L12 21.4 4.2 13.3V6.1L12 2.6Z" fill="#0E1A2E" stroke="#38BDF8" stroke-width="1.5" />
+              <circle cx="12" cy="12" r="4.2" fill="#1B2940" stroke="#7DD3FC" stroke-width="1.4" />
+              <circle cx="12" cy="12" r="1.6" fill="#EDF3FB" />
+              <path d="M12 9.8V4.8" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <h1 class="blab-title">坦克对战</h1>
+          <span class="blab-divider" aria-hidden="true"></span>
+          <span class="blab-sub">基地建模与贴图</span>
+        </div>
+        <span class="blab-code" aria-hidden="true">BASE LAB / 07</span>
+      </header>
+
+      <main class="blab-main">
+        <section class="blab-intro">
+          <div>
+            <p class="eyebrow">PRECISION SANDBOX / BASE ASSETS</p>
+            <h2 class="intro-title">基地建模与贴图</h2>
+            <p class="intro-desc">
+              依据 <code>src/base/spec.ts</code> 的基地规格，为每方基地建立三层可拆分的美术模型：
+              <strong>平台层</strong>（半径 2.4 格 · 八角警戒基座，不阻挡坦克）、
+              <strong>核心堡垒层</strong>（半径 1.5 格 · 实体障碍，HP 6000 / DEF 300，8 片陶瓷装甲瓣 + 四段式反应堆光环）、
+              <strong>防御炮塔层</strong>（与核心同轴、独立回转的固定式标准炮塔，炮口偏移 1.6 格，复用标准炮美术）。
+              按 HP 比例分为完好 / 受损 / 重创 / 濒毁四档，并附带已毁残骸；我方天蓝双箭头、敌方玫红裂菱两套阵营识别。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot ceramic"></i>陶瓷装甲 + 机械蓝灰沿用精密沙盘色板</span>
+            <span class="legend-item"><i class="legend-dot player"></i>我方 #38BDF8 · 双箭头徽记</span>
+            <span class="legend-item"><i class="legend-dot enemy"></i>敌方 #FB7185 · 裂菱徽记</span>
+          </div>
+        </section>
+
+        <section class="blab-toolbar" aria-label="预览控制">
+          <div class="side-switch" id="side-switch" role="group" aria-label="阵营切换">
+            <button type="button" data-side="player" class="active">我方基地</button>
+            <button type="button" data-side="enemy">敌方基地</button>
+          </div>
+          <label class="ctrl">
+            <span class="ctrl-label">炮塔朝向</span>
+            <input id="ctrl-turret" type="range" min="0" max="360" value="0" />
+            <output id="out-turret">0°</output>
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-label">受损档位</span>
+            <select id="ctrl-damage">
+              <option value="0" selected>完好 · HP 4201–6000</option>
+              <option value="1">受损 · HP 2401–4200</option>
+              <option value="2">重创 · HP 901–2400</option>
+              <option value="3">濒毁 · HP 1–900</option>
+              <option value="4">已毁 · HP 0</option>
+            </select>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-guides" type="checkbox" checked />
+            <span>尺寸辅助线</span>
+          </label>
+          <div class="ctrl-actions">
+            <button id="btn-auto" type="button" class="secondary">自动回转 + 开火</button>
+            <button id="btn-fire" type="button">单发试射</button>
+          </div>
+        </section>
+
+        <section class="stage-card" aria-label="基地总装预览">
+          <div class="stage-head">
+            <div class="stage-heading">
+              <span class="stage-index">01</span>
+              <h3>基地总装预览</h3>
+              <span class="stage-sub">静态底座（平台 + 核心）+ 独立回转炮塔</span>
+            </div>
+            <span class="stage-badge" id="stage-badge">我方基地 · 完好</span>
+          </div>
+          <div class="stage-wrap">
+            <canvas id="stage-canvas" width="1120" height="640" aria-label="基地总装预览画布"></canvas>
+          </div>
+          <p class="telemetry" id="stage-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="blab-sec">② 建模分层 · 平台层 / 核心堡垒层 / 防御炮塔层（独立绘制）</h3>
+        <section class="layer-grid" aria-label="基地建模分层">
+          <article class="layer-card" data-layer="platform">
+            <header class="lc-head">
+              <span class="lc-index">L1</span>
+              <h4>平台层 · 八角警戒基座</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-platform" width="360" height="360" aria-label="平台层"></canvas></div>
+            <p class="lc-note">
+              外缘半径 2.4 格（96 px）：结构暗部八角基座 + 机械蓝灰甲板 + 阵营色斜纹警戒环（82.5–90.5）+ 8 颗顶点锚固块 + 24 格回转刻度轴承环。
+              正面方位标记、背面供电电容舱、两翼接线盒与四角检修盖板；外沿 8 颗方位灯，前方 2.6 格处为停机坪出生准星。平台不参与碰撞。
+            </p>
+            <dl class="lc-specs">
+              <div><dt>平台半径</dt><dd>2.4 格 · 96 px</dd></div>
+              <div><dt>停机坪</dt><dd>2.6 格 · 104 px</dd></div>
+              <div><dt>碰撞</dt><dd>不阻挡坦克</dd></div>
+            </dl>
+          </article>
+
+          <article class="layer-card" data-layer="core">
+            <header class="lc-head">
+              <span class="lc-index">L2</span>
+              <h4>核心堡垒层 · 陶瓷装甲 + 反应堆</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-core" width="360" height="360" aria-label="核心堡垒层"></canvas></div>
+            <p class="lc-note">
+              半径 1.5 格（60 px）实体核心：8 片陶瓷 / 陶瓷暗面装甲瓣（46.5–58.2）构成受击面，内圈八角陶瓷领环压住 4 条正交能量导管；
+              24–32 环形反应堆槽内嵌四段式阵营色光环与四角卡箍，中心 24 半径插口承托炮塔；已毁后插口塌陷为焦黑反应堆坑。
+            </p>
+            <dl class="lc-specs">
+              <div><dt>核心半径</dt><dd>1.5 格 · 60 px</dd></div>
+              <div><dt>耐久 / 防御</dt><dd>HP 6000 · DEF 300</dd></div>
+              <div><dt>命中判定</dt><dd>半径 1.5 格圆</dd></div>
+            </dl>
+          </article>
+
+          <article class="layer-card" data-layer="turret">
+            <header class="lc-head">
+              <span class="lc-index">L3</span>
+              <h4>防御炮塔层 · 固定式标准炮塔</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-turret" width="360" height="360" aria-label="防御炮塔层"></canvas></div>
+            <p class="lc-note">
+              独立回转图层，枢轴 = 核心中心：齿环基座 + 50×42 八角切面炮房 + 尾部配重电源舱 + 左右侧挂缓冲鼓 + 左前光学火控探头 / 右前散热格栅。
+              武器复用标准炮美术并按 0.985 缩放，炮口恰好落在 1.6 格（64 px）；满后坐回退约 4.14 px；不含炮管的回转半径 37.3 &lt; 装甲瓣内径 46.5。
+            </p>
+            <dl class="lc-specs">
+              <div><dt>炮口偏移</dt><dd>1.6 格 · 64 px</dd></div>
+              <div><dt>武器缩放</dt><dd>0.9846 × 标准炮</dd></div>
+              <div><dt>装填 / 射界</dt><dd>2.4 s · 18 格</dd></div>
+            </dl>
+          </article>
+        </section>
+
+        <h3 class="blab-sec">③ 受损档位 · 由基地 HP 比例实时换算（完好 / 受损 / 重创 / 濒毁 / 已毁残骸）</h3>
+        <section class="damage-grid" id="damage-grid" aria-label="基地受损档位"></section>
+
+        <h3 class="blab-sec">④ 尺寸与机制示意 · 母版 256 × 256 · 1 格 = 40 px</h3>
+        <section class="spec-layout" aria-label="尺寸与机制示意">
+          <div class="spec-stage">
+            <canvas id="spec-canvas" width="520" height="520" aria-label="基地尺寸与射界示意画布"></canvas>
+          </div>
+          <div class="spec-panel">
+            <div class="spec-grid" id="spec-list"></div>
+            <p class="spec-note">
+              示意图以 <code>src/base/spec.ts</code> 的标定为准：炮塔 18 格射界小于标准炮 22 格有效射程，形成 18–22 格远程反制窗口；
+              大于重炮 13 格满伤区，重炮想打满伤害必须压进射界。基地核心向底线后退 2.6 格让出原出生点作为前方停机坪。
+            </p>
+          </div>
+        </section>
+
+        <h3 class="blab-sec">⑤ 双阵营对阵 · 我方（西侧正面朝东） / 敌方（东侧正面朝西）</h3>
+        <section class="vs-card" aria-label="双阵营对阵">
+          <canvas id="vs-canvas" width="1120" height="360" aria-label="双阵营基地对阵画布"></canvas>
+        </section>
+
+        <footer class="blab-foot">
+          <span>MASTER 256 × 256 · ANCHOR (128, 128) · 40 px/格 · OUTPUT 512 × 512 @2× · RGBA</span>
+          <span>paintBaseDeck（平台 + 核心）+ paintBaseTurret（独立回转） · paintBase 总装 · 烘焙产物 public/assets/base/</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/baseArt/preview.ts"></script>
+  </body>
+</html>

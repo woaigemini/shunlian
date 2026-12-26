@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 3.4 14.2 9.8 20.6 12l-6.4 2.2L12 20.6 9.8 14.2 3.4 12l6.4-2.2L12 3.4Z' fill='%231b2940' stroke='%2393c5fd' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23fde047'/%3E%3C/svg%3E"
+    />
+    <title>坦克受击贴图与反馈 · 预览</title>
+  </head>
+  <body>
+    <div class="htl-shell">
+      <header class="htl-topbar">
+        <div class="htl-brand">
+          <span class="htl-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M12 3 14.3 9.7 21 12l-6.7 2.3L12 21 9.7 14.3 3 12l6.7-2.3L12 3Z" fill="#1B2940" stroke="#93C5FD" stroke-width="1.2" stroke-linejoin="round" />
+              <circle cx="12" cy="12" r="2.6" fill="#FDE047" stroke="#FFF7ED" stroke-width="0.7" />
+              <path d="M12 6.4v2.2M12 15.4v2.2M6.4 12h2.2M15.4 12h2.2" stroke="#FDBA74" stroke-width="1.2" stroke-linecap="round" />
+            </svg>
+          </span>
+          <h1 class="htl-title">坦克对战</h1>
+          <span class="htl-divider" aria-hidden="true"></span>
+          <span class="htl-sub">坦克受击贴图与反馈 · 美术贴图</span>
+        </div>
+        <span class="htl-code" aria-hidden="true">HIT LAB / 12</span>
+      </header>
+
+      <main class="htl-main">
+        <section class="htl-intro">
+          <div>
+            <p class="eyebrow">PRECISION SANDBOX / HIT IMPACT &amp; FEEDBACK</p>
+            <h2 class="intro-title">坦克受击贴图与反馈 · 爆点 / 命中标记 / 方向指示</h2>
+            <p class="intro-desc">
+              对应整合版受击事件（<code>hitTank</code> / <code>hitWall</code> / <code>hitDetector</code> / <code>hitTurret</code> /
+              <code>hitBase</code>）与 <code>src/weapons/formulas.ts</code> 的穿透结算等级，为坦克受击设计三类
+              <strong>受击爆点贴图</strong>（<strong>击穿</strong>暖色 / <strong>未击穿跳弹</strong>冷色 / <strong>墙体命中</strong>中性灰）、
+              三种<strong>准星命中标记</strong>（击穿琥珀 / 未击穿冷灰 / 击毁玫红）、一张<strong>受击方向指示</strong>贴图，
+              以及一整套可测试的<strong>受击反馈规则</strong>：坦克受击闪白、镜头震动、屏幕受击红晕、受击方向弧段。
+              爆点与标记均为 64 × 64 母版 → 256 × 256 @4× RGBA，与探测器母版同尺度。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot penetrate"></i>击穿 · 暖色 #FB923C / #FDE047</span>
+            <span class="legend-item"><i class="legend-dot deflect"></i>未击穿 / 跳弹 · 冷色 #93C5FD</span>
+            <span class="legend-item"><i class="legend-dot wall"></i>墙体命中 · 中性灰 #CBD5E1</span>
+            <span class="legend-item"><i class="legend-dot direction"></i>受击方向 / 红晕 #FB7185</span>
+          </div>
+        </section>
+
+        <section class="htl-toolbar" aria-label="受击演示控制">
+          <div class="hit-actions">
+            <button type="button" class="htl-btn enemy-pen" data-hit="enemy-penetrate">敌方被击穿</button>
+            <button type="button" class="htl-btn enemy-def" data-hit="enemy-deflect">敌方未击穿</button>
+            <button type="button" class="htl-btn enemy-kill" data-hit="enemy-kill">敌方被击毁</button>
+            <button type="button" class="htl-btn player-pen" data-hit="player-penetrate">我方被击穿</button>
+            <button type="button" class="htl-btn player-def" data-hit="player-deflect">我方被弹开</button>
+            <button type="button" class="htl-btn wall-hit" data-hit="wall">墙体命中</button>
+          </div>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-guides" type="checkbox" checked />
+            <span>受击点与安全半径辅助线</span>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-auto" type="checkbox" />
+            <span>自动连发（交替演示）</span>
+          </label>
+        </section>
+
+        <section class="stage-card" aria-label="受击反馈实演">
+          <div class="stage-head">
+            <div class="stage-heading">
+              <span class="stage-index">01</span>
+              <h3>受击反馈实演</h3>
+              <span class="stage-sub">受击爆点 + 坦克闪白 + 准星命中标记 + 受击方向指示 + 屏幕红晕 + 镜头震动（2× 预览 64 px/格）</span>
+            </div>
+            <span class="stage-badge" id="stage-badge">待触发 · 点击上方按钮演示受击反馈</span>
+          </div>
+          <div class="stage-wrap">
+            <canvas id="stage-main" width="1120" height="560" aria-label="坦克受击反馈实演画布"></canvas>
+          </div>
+          <p class="telemetry" id="main-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="htl-sec">② 受击爆点贴图 · 256 × 256 @4× RGBA（击穿 / 未击穿 / 墙体）</h3>
+        <section class="impact-grid" id="impact-grid" aria-label="受击爆点贴图对照"></section>
+
+        <h3 class="htl-sec">③ 反馈组件 · 准星命中标记 / 受击方向指示 / 坦克闪白 / 屏幕红晕</h3>
+        <section class="comp-grid" id="comp-grid" aria-label="受击反馈组件"></section>
+
+        <section class="rules-card" aria-label="受击反馈规则">
+          <div class="stage-head">
+            <div class="stage-heading">
+              <span class="stage-index">04</span>
+              <h3>受击反馈规则 · HIT_FEEDBACK</h3>
+              <span class="stage-sub">纯数据规则，供 GameApp 渲染层直接读取</span>
+            </div>
+          </div>
+          <dl class="rules-grid" id="rules-grid"></dl>
+        </section>
+
+        <footer class="htl-foot">
+          <span>MASTER 64 × 64 · ANCHOR (32, 32) · SAFE RADIUS 30 · OUTPUT 256 × 256 @4× · RGBA</span>
+          <span>paintHitImpact / paintHitMarker / paintHitDirection / paintTankHitFlash / paintDamageVignette · 烘焙产物 public/assets/hits/</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/hitArt/preview.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+/* 炮塔声音实验室：复用武器声音实验室的通用实验室版式（同属外部界面/组装层），仅补充炮塔专属样式 */
+@import '../weaponAudioLab/lab.css';
+
+.slider-rows .slider-row {
+  grid-template-columns: 112px 1fr 68px;
+}
+
+.spec-box .tur-omega,
+.spec-box .tur-loader {
+  color: #7dd3fc;
+  font-weight: 600;
+}

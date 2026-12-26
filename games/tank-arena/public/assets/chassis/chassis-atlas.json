@@ -1,0 +1,393 @@
+{
+  "meta": {
+    "image": "chassis-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 512,
+      "h": 512
+    },
+    "scale": 2,
+    "masterSize": 128,
+    "frameSize": 256,
+    "anchor": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 64,
+      "y": 64
+    },
+    "facing": "+X (right, rotation = 0)",
+    "bakedCoreSpec": "each chassis peak x",
+    "bakedArmorLevel": 0,
+    "bakedMountType": "universal",
+    "turretInterfaceRule": "装甲车/轻坦 1 主大接口；中坦/重坦 主大接口(sizeScale=1, 左-Y) + 副小接口(sizeScale=0.72, 右+Y) 紧凑共用同一块转动平台",
+    "platformLayerRule": "转动平台为独立图层：<id>-platform.png 与底盘同锚点，可绕 platform 中心单独旋转；车体层用 paintChassis(includePlatform:false)"
+  },
+  "frames": {
+    "armored-car": {
+      "file": "armored-car.png",
+      "name": "装甲车",
+      "nameEn": "ARMORED CAR",
+      "accent": "#FACC15",
+      "size": {
+        "length": 82,
+        "width": 46
+      },
+      "coreSpec": 0.131045,
+      "armorLevel": 0,
+      "peak": {
+        "peakIndex": 1,
+        "power": 0.3
+      },
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "core": {
+        "x": 80,
+        "y": 128,
+        "localX": -24,
+        "localY": 0,
+        "offsetX": -48,
+        "offsetY": 0,
+        "diameter": 14.965675,
+        "diameterPx": 29.93135
+      },
+      "mount": {
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "diameter": 18,
+        "diameterPx": 36,
+        "bolts": 8
+      },
+      "interfaces": [
+        {
+          "slotIndex": 0,
+          "label": "主炮接口",
+          "interfaceSize": "large",
+          "sizeScale": 1,
+          "x": 128,
+          "y": 128,
+          "localX": 0,
+          "localY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "diameter": 18,
+          "diameterPx": 36,
+          "bolts": 8,
+          "armoredCollar": false
+        }
+      ],
+      "platform": {
+        "layerSprite": "armored-car-platform.png",
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "radius": 14.950000000000001,
+        "radiusPx": 29.900000000000002,
+        "armoredRim": false
+      }
+    },
+    "light-tank": {
+      "file": "light-tank.png",
+      "name": "轻型坦克",
+      "nameEn": "LIGHT TANK",
+      "accent": "#A3E635",
+      "size": {
+        "length": 92,
+        "width": 54
+      },
+      "coreSpec": 0.373329,
+      "armorLevel": 0,
+      "peak": {
+        "peakIndex": 2,
+        "power": 0.48
+      },
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "core": {
+        "x": 71.6,
+        "y": 128,
+        "localX": -28.2,
+        "localY": 0,
+        "offsetX": -56.4,
+        "offsetY": 0,
+        "diameter": 18.599935000000002,
+        "diameterPx": 37.199870000000004
+      },
+      "mount": {
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "diameter": 22,
+        "diameterPx": 44,
+        "bolts": 8
+      },
+      "interfaces": [
+        {
+          "slotIndex": 0,
+          "label": "主炮接口",
+          "interfaceSize": "large",
+          "sizeScale": 1,
+          "x": 128,
+          "y": 128,
+          "localX": 0,
+          "localY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "diameter": 22,
+          "diameterPx": 44,
+          "bolts": 8,
+          "armoredCollar": false
+        }
+      ],
+      "platform": {
+        "layerSprite": "light-tank-platform.png",
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "radius": 17.55,
+        "radiusPx": 35.1,
+        "armoredRim": false
+      }
+    },
+    "medium-tank": {
+      "file": "medium-tank.png",
+      "name": "中型坦克",
+      "nameEn": "MEDIUM TANK",
+      "accent": "#60A5FA",
+      "size": {
+        "length": 120,
+        "width": 62
+      },
+      "coreSpec": 0.639538,
+      "armorLevel": 0,
+      "peak": {
+        "peakIndex": 3,
+        "power": 0.75
+      },
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "core": {
+        "x": 53,
+        "y": 128,
+        "localX": -37.5,
+        "localY": 0,
+        "offsetX": -75,
+        "offsetY": 0,
+        "diameter": 22.59307,
+        "diameterPx": 45.18614
+      },
+      "mount": {
+        "x": 128,
+        "y": 105.06,
+        "localX": 0,
+        "localY": -11.47,
+        "offsetX": 0,
+        "offsetY": -22.94,
+        "diameter": 24,
+        "diameterPx": 48,
+        "bolts": 8
+      },
+      "interfaces": [
+        {
+          "slotIndex": 0,
+          "label": "主炮接口",
+          "interfaceSize": "large",
+          "sizeScale": 1,
+          "x": 128,
+          "y": 105.06,
+          "localX": 0,
+          "localY": -11.47,
+          "offsetX": 0,
+          "offsetY": -22.94,
+          "diameter": 24,
+          "diameterPx": 48,
+          "bolts": 8,
+          "armoredCollar": false
+        },
+        {
+          "slotIndex": 1,
+          "label": "副炮接口",
+          "interfaceSize": "small",
+          "sizeScale": 0.72,
+          "x": 128,
+          "y": 157.76,
+          "localX": 0,
+          "localY": 14.879999999999999,
+          "offsetX": 0,
+          "offsetY": 29.759999999999998,
+          "diameter": 17.28,
+          "diameterPx": 34.56,
+          "bolts": 6,
+          "armoredCollar": false
+        }
+      ],
+      "platform": {
+        "layerSprite": "medium-tank-platform.png",
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "radius": 27.28,
+        "radiusPx": 54.56,
+        "armoredRim": false
+      }
+    },
+    "heavy-tank": {
+      "file": "heavy-tank.png",
+      "name": "重型坦克",
+      "nameEn": "HEAVY TANK",
+      "accent": "#F97316",
+      "size": {
+        "length": 122,
+        "width": 68
+      },
+      "coreSpec": 0.892355,
+      "armorLevel": 0,
+      "peak": {
+        "peakIndex": 4,
+        "power": 0.98
+      },
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "core": {
+        "x": 44,
+        "y": 128,
+        "localX": -42,
+        "localY": 0,
+        "offsetX": -84,
+        "offsetY": 0,
+        "diameter": 26.385325,
+        "diameterPx": 52.77065
+      },
+      "mount": {
+        "x": 128,
+        "y": 102.84,
+        "localX": 0,
+        "localY": -12.58,
+        "offsetX": 0,
+        "offsetY": -25.16,
+        "diameter": 28,
+        "diameterPx": 56,
+        "bolts": 8
+      },
+      "interfaces": [
+        {
+          "slotIndex": 0,
+          "label": "主炮接口",
+          "interfaceSize": "large",
+          "sizeScale": 1,
+          "x": 128,
+          "y": 102.84,
+          "localX": 0,
+          "localY": -12.58,
+          "offsetX": 0,
+          "offsetY": -25.16,
+          "diameter": 28,
+          "diameterPx": 56,
+          "bolts": 8,
+          "armoredCollar": false
+        },
+        {
+          "slotIndex": 1,
+          "label": "副炮接口",
+          "interfaceSize": "small",
+          "sizeScale": 0.72,
+          "x": 128,
+          "y": 160.64,
+          "localX": 0,
+          "localY": 16.32,
+          "offsetX": 0,
+          "offsetY": 32.64,
+          "diameter": 20.16,
+          "diameterPx": 40.32,
+          "bolts": 6,
+          "armoredCollar": false
+        }
+      ],
+      "platform": {
+        "layerSprite": "heavy-tank-platform.png",
+        "x": 128,
+        "y": 128,
+        "localX": 0,
+        "localY": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "radius": 29.92,
+        "radiusPx": 59.84,
+        "armoredRim": true
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "tank-arena-debug",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "bake:chassis": "node scripts/bake-chassis.mjs",
+    "bake:audio": "node scripts/bake-chassis-audio.mjs",
+    "bake:weapons": "node scripts/bake-weapons.mjs",
+    "bake:weapon-audio": "node scripts/bake-weapon-audio.mjs",
+    "bake:turret-audio": "node scripts/bake-turret-reload-audio.mjs",
+    "bake:map-music": "node scripts/bake-map-music.mjs",
+    "bake:battle-music": "node scripts/bake-battle-music.mjs",
+    "bake:base-audio": "node scripts/bake-base-audio.mjs",
+    "bake:wall-audio": "node scripts/bake-wall-audio.mjs",
+    "bake:outcome-audio": "node scripts/bake-outcome-audio.mjs",
+    "bake:tank-combat-audio": "node scripts/bake-tank-combat-audio.mjs",
+    "bake:projectiles": "node scripts/bake-projectiles.mjs",
+    "bake:maps": "node scripts/bake-maps.mjs",
+    "bake:base": "node scripts/bake-base.mjs",
+    "bake:base-fx": "node scripts/bake-base-fx.mjs",
+    "bake:minimap-art": "node scripts/bake-minimap-art.mjs",
+    "bake:detectors": "node scripts/bake-detectors.mjs",
+    "bake:menu-audio": "node scripts/bake-menu-audio.mjs",
+    "bake:finale": "node scripts/bake-finale-art.mjs",
+    "bake:spawn": "node scripts/bake-spawn-art.mjs",
+    "bake:explosions": "node scripts/bake-explosions.mjs",
+    "bake:hits": "node scripts/bake-hits.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "save:debug-defaults": "node scripts/debug-defaults-save-server.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

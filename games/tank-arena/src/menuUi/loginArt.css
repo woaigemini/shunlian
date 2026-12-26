@@ -1,0 +1,1190 @@
+/* 登录界面美术层（menu.html · data-screen="login"）
+ * 与主菜单同一套「精密沙盘」美术规范：深海军蓝底 + 工程网格 + 45° 方盒切角 + 陶瓷 / 机械蓝灰材质。
+ * 本文件只负责视觉：背景场景画布（loginArt.ts 实时绘制）、品牌徽记、登录卡片皮肤、输入框 / 按钮 / 状态动效。
+ * 布局结构与交互流程由设计侧决定，可直接复用这里的 mn-login-* 类名与状态类（is-loading / is-error / is-success）。
+ */
+
+/* ───────────────────────── 登录态外壳：隐藏常规导航与顶栏 ───────────────────────── */
+
+body[data-screen='login'] .mn-topbar,
+body[data-screen='login'] .mn-rail {
+  display: none;
+}
+
+body[data-screen='login'] .mn-stage::before,
+body[data-screen='login'] .mn-stage::after {
+  display: none;
+}
+
+body[data-screen='login'] .mn-screen[data-screen='login'] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: none;
+}
+
+/* ───────────────────────── 登录屏幕容器 ───────────────────────── */
+
+.mn-login {
+  position: relative;
+  background: #060b15;
+}
+
+.mn-login-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 560px at 22% 24%, rgba(56, 189, 248, 0.14), transparent 64%),
+    radial-gradient(760px 480px at 88% 86%, rgba(251, 113, 133, 0.08), transparent 66%),
+    linear-gradient(180deg, #081120 0%, #060b15 62%, #050912 100%);
+}
+
+.mn-login-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 扫描线 + 缓慢下移的扫描光带 */
+.mn-login-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.02) 0,
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.6;
+}
+
+.mn-login-scan::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -220px;
+  height: 220px;
+  background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.07) 55%, rgba(186, 230, 253, 0.12) 92%, transparent);
+  animation: mn-login-scan-move 8.5s linear infinite;
+}
+
+.mn-login-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 82% 78% at 50% 46%, transparent 42%, rgba(3, 7, 14, 0.72) 100%),
+    linear-gradient(180deg, rgba(4, 8, 16, 0.35) 0%, transparent 16%, transparent 82%, rgba(4, 8, 16, 0.6) 100%);
+}
+
+/* 四角角标（与基地 / 小地图角标同语言） */
+.mn-login-corner {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.35));
+}
+
+.mn-login-corner.tl {
+  left: 20px;
+  top: 20px;
+  border-top: 2px solid rgba(125, 211, 252, 0.8);
+  border-left: 2px solid rgba(125, 211, 252, 0.8);
+  border-top-left-radius: 6px;
+}
+
+.mn-login-corner.tr {
+  right: 20px;
+  top: 20px;
+  border-top: 2px solid rgba(125, 211, 252, 0.8);
+  border-right: 2px solid rgba(125, 211, 252, 0.8);
+  border-top-right-radius: 6px;
+}
+
+.mn-login-corner.bl {
+  left: 20px;
+  bottom: 20px;
+  border-bottom: 2px solid rgba(125, 211, 252, 0.55);
+  border-left: 2px solid rgba(125, 211, 252, 0.55);
+  border-bottom-left-radius: 6px;
+}
+
+.mn-login-corner.br {
+  right: 20px;
+  bottom: 20px;
+  border-bottom: 2px solid rgba(125, 211, 252, 0.55);
+  border-right: 2px solid rgba(125, 211, 252, 0.55);
+  border-bottom-right-radius: 6px;
+}
+
+.mn-login-hud {
+  position: absolute;
+  font-family: var(--mn-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: rgba(148, 163, 184, 0.62);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mn-login-hud.tl {
+  left: 62px;
+  top: 26px;
+}
+
+.mn-login-hud.tr {
+  right: 62px;
+  top: 26px;
+  color: rgba(125, 211, 252, 0.72);
+}
+
+.mn-login-hud.bl {
+  left: 62px;
+  bottom: 26px;
+}
+
+.mn-login-hud.br {
+  right: 62px;
+  bottom: 26px;
+}
+
+/* ───────────────────────── 主布局：左品牌 / 右登录卡 ───────────────────────── */
+
+.mn-login-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 40px;
+  width: 100%;
+  max-width: 1360px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 44px 56px;
+}
+
+.mn-login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding-bottom: 10px;
+}
+
+.mn-login-emblem {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 18px;
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.4));
+}
+
+.mn-login-emblem::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(56, 189, 248, 0.3);
+  animation: mn-login-spin 26s linear infinite;
+}
+
+.mn-login-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mn-login-eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--mn-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #7cb8dd;
+}
+
+.mn-login-title {
+  margin: 0 0 6px;
+  font-family: var(--mn-display);
+  font-size: clamp(46px, 5.4vw, 76px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.02;
+  color: #f4faff;
+  background: linear-gradient(180deg, #ffffff 10%, #a8dcf9 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.38));
+}
+
+.mn-login-sub {
+  margin: 0 0 16px;
+  font-family: var(--mn-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  color: rgba(125, 211, 252, 0.78);
+}
+
+.mn-login-tagline {
+  margin: 0 0 20px;
+  max-width: 440px;
+  font-size: 14px;
+  line-height: 1.85;
+  color: #a9b8ce;
+}
+
+.mn-login-points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #9fb6d4;
+}
+
+.mn-login-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mn-login-points i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--mn-cyan);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+}
+
+/* ───────────────────────── 登录卡片 ───────────────────────── */
+
+.mn-login-card {
+  position: relative;
+  justify-self: end;
+  width: min(430px, 100%);
+  min-width: 0;
+  padding: 26px 26px 18px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(12, 22, 40, 0.94) 0%, rgba(7, 13, 25, 0.9) 100%);
+  box-shadow:
+    0 36px 90px -36px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(56, 189, 248, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* 卡片左上 / 右下切角装饰 */
+.mn-login-card::before,
+.mn-login-card::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.mn-login-card::before {
+  left: -1px;
+  top: -1px;
+  border-top: 2px solid rgba(125, 211, 252, 0.85);
+  border-left: 2px solid rgba(125, 211, 252, 0.85);
+  border-top-left-radius: 12px;
+}
+
+.mn-login-card::after {
+  right: -1px;
+  bottom: -1px;
+  border-right: 2px solid rgba(125, 211, 252, 0.6);
+  border-bottom: 2px solid rgba(125, 211, 252, 0.6);
+  border-bottom-right-radius: 12px;
+}
+
+.mn-login-card-glow {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.95), transparent);
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9));
+  pointer-events: none;
+}
+
+.mn-login-card.is-error {
+  border-color: rgba(251, 113, 133, 0.62);
+  animation: mn-login-shake 0.42s ease;
+}
+
+.mn-login-card.is-success {
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow:
+    0 36px 90px -36px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(52, 211, 153, 0.28),
+    0 22px 60px -26px rgba(52, 211, 153, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.mn-login-card-head {
+  margin-bottom: 18px;
+}
+
+.mn-login-card-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-family: var(--mn-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #7cb8dd;
+}
+
+.mn-login-card-kicker::before {
+  content: '';
+  width: 14px;
+  height: 1px;
+  background: currentColor;
+}
+
+.mn-login-card-head h3 {
+  margin: 0 0 4px;
+  font-family: var(--mn-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f0f6ff;
+}
+
+.mn-login-card-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mn-dim);
+}
+
+.mn-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+/* 输入框 */
+.mn-login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mn-login-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #9fb6d4;
+}
+
+.mn-login-input-wrap {
+  --cut: 7px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 44px;
+  border: none;
+  background: linear-gradient(180deg, rgba(16, 28, 49, 0.95), rgba(9, 17, 32, 0.95));
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.28);
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.mn-login-input-wrap:hover {
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.46);
+}
+
+.mn-login-field:focus-within .mn-login-input-wrap {
+  background: linear-gradient(180deg, rgba(18, 36, 62, 0.98), rgba(10, 20, 38, 0.98));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.85);
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
+}
+
+.mn-login-field.is-invalid .mn-login-input-wrap {
+  background: linear-gradient(180deg, rgba(48, 18, 28, 0.92), rgba(26, 10, 18, 0.94));
+  box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.8);
+}
+
+.mn-login-input-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: #7f97b8;
+  transition: color 0.15s ease;
+}
+
+.mn-login-field:focus-within .mn-login-input-icon {
+  color: var(--mn-cyan-light);
+}
+
+.mn-login-field.is-invalid .mn-login-input-icon {
+  color: #fb7185;
+}
+
+.mn-login-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #eef5ff;
+  font-family: var(--mn-sans);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  outline: none;
+}
+
+.mn-login-input-wrap input::placeholder {
+  color: rgba(98, 119, 151, 0.85);
+}
+
+.mn-login-input-wrap input:-webkit-autofill,
+.mn-login-input-wrap input:-webkit-autofill:hover,
+.mn-login-input-wrap input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #eef5ff;
+  -webkit-box-shadow: 0 0 0 1000px #0c182c inset;
+  transition: background-color 9999s ease-out;
+}
+
+/* 输入框底部聚焦光条 */
+.mn-login-input-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0), rgba(125, 211, 252, 0.95), rgba(56, 189, 248, 0));
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s ease;
+  pointer-events: none;
+}
+
+.mn-login-field:focus-within .mn-login-input-line {
+  transform: scaleX(1);
+}
+
+.mn-login-field.is-invalid .mn-login-input-line {
+  background: linear-gradient(90deg, rgba(251, 113, 133, 0), rgba(253, 164, 175, 0.95), rgba(251, 113, 133, 0));
+  transform: scaleX(1);
+}
+
+.mn-login-eye {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #7f97b8;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.mn-login-eye:hover {
+  color: var(--mn-cyan-light);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mn-login-eye:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 1px;
+}
+
+.mn-login-eye .mn-login-eye-off {
+  display: none;
+}
+
+.mn-login-eye.is-visible .mn-login-eye-off {
+  display: block;
+}
+
+.mn-login-eye.is-visible .mn-login-eye-on {
+  display: none;
+}
+
+/* 记住账号 + 忘记密码 */
+.mn-login-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -2px;
+}
+
+.mn-login-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #b9cbe4;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mn-login-check input {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--mn-line-strong);
+  border-radius: 4px;
+  background: rgba(8, 15, 28, 0.9);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.mn-login-check input:checked {
+  border-color: rgba(56, 189, 248, 0.8);
+  background: linear-gradient(180deg, #7dd3fc, #0ea5e9);
+}
+
+.mn-login-check input:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #04111f;
+  border-bottom: 2px solid #04111f;
+  transform: rotate(40deg);
+}
+
+.mn-login-check input:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 2px;
+}
+
+.mn-login-link {
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: #7cb8dd;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.mn-login-link:hover {
+  color: var(--mn-cyan-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mn-login-link:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* 状态提示行 */
+.mn-login-msg {
+  --c: #38bdf8;
+  margin: 0;
+  min-height: 18px;
+  padding: 5px 9px;
+  border-left: 2px solid var(--c);
+  border-radius: 0 6px 6px 0;
+  background: rgba(7, 13, 25, 0.62);
+  font-size: 11px;
+  line-height: 1.55;
+  color: #b9cbe4;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.mn-login-msg[data-tone='info'] {
+  --c: #38bdf8;
+}
+
+.mn-login-msg[data-tone='ok'] {
+  --c: #34d399;
+  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.mn-login-msg[data-tone='warn'] {
+  --c: #fb7185;
+  color: #fecdd3;
+  background: rgba(251, 113, 133, 0.1);
+}
+
+/* 主提交按钮（方盒切角 + 高光扫过 + 底部进度条） */
+.mn-login-submit {
+  --cut: 10px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 2px;
+  padding: 10px 20px 12px;
+  overflow: hidden;
+  border: none;
+  color: #04111f;
+  text-align: left;
+  cursor: pointer;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  background: linear-gradient(135deg, #d8f3ff 0%, #38bdf8 42%, #0284c7 100%);
+  transition:
+    filter 0.15s ease,
+    transform 0.1s ease,
+    background 0.25s ease;
+}
+
+.mn-login-submit::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -70%;
+  width: 46%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  animation: mn-login-shine 4.6s ease-in-out infinite;
+}
+
+.mn-login-submit:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.mn-login-submit:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+.mn-login-submit:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9));
+}
+
+.mn-login-submit:disabled {
+  cursor: progress;
+}
+
+.mn-login-submit-main {
+  font-family: var(--mn-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+}
+
+.mn-login-submit-sub {
+  font-family: var(--mn-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  opacity: 0.72;
+}
+
+.mn-login-submit-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(4, 17, 31, 0.22);
+  pointer-events: none;
+}
+
+.mn-login-submit-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #04111f;
+  transition: width 0.08s linear;
+}
+
+.mn-login-submit.is-loading {
+  background: linear-gradient(135deg, #9fd8f5 0%, #2b9fd6 45%, #0b6ea8 100%);
+}
+
+.mn-login-submit.is-loading::after {
+  animation-duration: 1.1s;
+}
+
+.mn-login-submit.is-success {
+  background: linear-gradient(135deg, #a7f3d0 0%, #34d399 44%, #047857 100%);
+  color: #03231a;
+}
+
+.mn-login-submit.is-success .mn-login-submit-bar i {
+  background: #03231a;
+}
+
+/* 分隔线与游客登录 */
+.mn-login-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 12px;
+  font-family: var(--mn-mono);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  color: var(--mn-dim);
+}
+
+.mn-login-or::before,
+.mn-login-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.28));
+}
+
+.mn-login-or::after {
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.28), transparent);
+}
+
+.mn-login-guest {
+  --cut: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  color: #cfe0f5;
+  font-family: var(--mn-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  background: linear-gradient(180deg, rgba(46, 67, 100, 0.72), rgba(27, 41, 64, 0.72));
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.32);
+  transition:
+    filter 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.mn-login-guest:hover {
+  color: #eaf7ff;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(27, 41, 64, 0.8));
+  filter: brightness(1.08);
+}
+
+.mn-login-guest:active {
+  transform: translateY(1px);
+}
+
+.mn-login-guest:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.85));
+}
+
+.mn-login-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.16);
+  font-family: var(--mn-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--mn-dim);
+}
+
+.mn-login-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9fb6d4;
+  white-space: nowrap;
+}
+
+.mn-login-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mn-emerald);
+  box-shadow: 0 0 8px var(--mn-emerald);
+  animation: mn-pulse 1.8s ease-in-out infinite;
+}
+
+/* 顶栏「退出登录」按钮（进入主菜单后出现在玩家卡片右侧） */
+.mn-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--mn-line);
+  border-radius: 999px;
+  background: rgba(8, 15, 28, 0.72);
+  color: #9fb6d4;
+  font-family: var(--mn-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.mn-logout-btn:hover {
+  color: #fecdd3;
+  border-color: rgba(251, 113, 133, 0.6);
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.mn-logout-btn:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 2px;
+}
+
+/* 登录页「返回游戏库」入口（从瞬连平台进入时显示） */
+.mn-login-back {
+  position: fixed;
+  top: 72px;
+  right: 28px;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  background: rgba(6, 14, 26, 0.82);
+  color: #bae6fd;
+  font-family: var(--mn-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.mn-login-back:hover {
+  color: #ffffff;
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mn-login-back[hidden],
+.mn-back-library[hidden] {
+  display: none !important;
+}
+
+.mn-body:not([data-screen="login"]) .mn-login-back {
+  display: none !important;
+}
+
+/* ───────────────────────── 动效 ───────────────────────── */
+
+@keyframes mn-login-scan-move {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(100vh + 440px));
+  }
+}
+
+@keyframes mn-login-shine {
+  0%,
+  58% {
+    left: -70%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+@keyframes mn-login-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-7px);
+  }
+  36% {
+    transform: translateX(6px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+  88% {
+    transform: translateX(-1.5px);
+  }
+}
+
+@keyframes mn-login-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ───────────────────────── 响应式 ───────────────────────── */
+
+@media (max-width: 1180px) {
+  .mn-login-grid {
+    gap: 28px;
+    padding: 36px 40px;
+  }
+
+  .mn-login-title {
+    font-size: clamp(42px, 5vw, 60px);
+  }
+}
+
+@media (max-width: 980px) {
+  body[data-screen='login'] .mn-screen[data-screen='login'] {
+    position: static;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 100vh;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .mn-login-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+    max-width: 560px;
+    padding: 34px 22px 40px;
+  }
+
+  .mn-login-brand {
+    padding-bottom: 0;
+  }
+
+  .mn-login-emblem {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 12px;
+  }
+
+  .mn-login-title {
+    font-size: 44px;
+  }
+
+  .mn-login-points {
+    display: none;
+  }
+
+  .mn-login-card {
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .mn-login-hud {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .mn-login-grid {
+    padding: 26px 14px 32px;
+  }
+
+  .mn-login-card {
+    padding: 20px 16px 14px;
+  }
+
+  .mn-login-title {
+    font-size: 38px;
+  }
+
+  .mn-login-corner {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mn-login-corner.tl,
+  .mn-login-corner.bl {
+    left: 10px;
+  }
+
+  .mn-login-corner.tr,
+  .mn-login-corner.br {
+    right: 10px;
+  }
+}
+
+/* ───────────────────────── 账号系统：登录 / 注册页签与提示 ───────────────────────── */
+
+.mn-login-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 12px;
+  background: rgba(6, 12, 24, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.mn-login-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #8fa0ba;
+  font-family: var(--mn-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.mn-login-tab:hover {
+  color: #e8effa;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.mn-login-tab.active {
+  color: #eaf7ff;
+  border-color: rgba(56, 189, 248, 0.5);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.26), rgba(56, 189, 248, 0.08));
+  box-shadow:
+    0 8px 22px -12px rgba(56, 189, 248, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.mn-login-tab:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 1px;
+}
+
+/* 隐藏字段（如注册模式的确认密码）不被 .mn-login-field 的 display:flex 覆盖 */
+.mn-login-field[hidden] {
+  display: none;
+}
+
+.mn-login-hint {
+  display: block;
+  margin: 6px 2px 0;
+  font-family: var(--mn-mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: #7f92ad;
+}
+
+.mn-login-hint[hidden] {
+  display: none;
+}
+
+.mn-login-hint[data-tone='warn'] {
+  color: #fbbf24;
+}
+
+.mn-login-hint[data-tone='ok'] {
+  color: #34d399;
+}
+
+.mn-login-link[hidden] {
+  display: none;
+}

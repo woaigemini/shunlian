@@ -1,0 +1,216 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>2D 坦克 1v1 / 2v2 / 3v3 平衡性实测报告</title>
+<style>
+  :root{--bg:#070c17;--panel:#0e1729;--panel2:#121e35;--line:#243352;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--good:#34d399;--bad:#fb7185;--warn:#fbbf24}
+  *{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#12213c 0,var(--bg) 55%);color:var(--text);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.5px}h2{font-size:19px;margin:34px 0 12px;padding-left:10px;border-left:3px solid var(--accent)}
+  h3{font-size:15px;margin:20px 0 8px;color:#cbd5e1}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:16px 0}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card .k{color:var(--muted);font-size:12px}.card .v{font-size:22px;font-weight:700;margin-top:2px}.card .d{color:var(--muted);font-size:12px;margin-top:2px}
+  table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+  th{background:#16233d;color:#cbd5e1;font-weight:600}
+  td.l,th.l{text-align:left}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  .cell{font-weight:700;color:#06101f;border-radius:4px;padding:3px 5px;display:inline-block;min-width:70px}
+  .muted{color:var(--muted)} .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
+  .tag.bad{color:#fecdd3;border-color:#7f1d3a;background:#3b1224}.tag.ok{color:#a7f3d0;border-color:#065f46;background:#0b2e25}
+  .bars{display:flex;flex-direction:column;gap:5px}
+  .bar{display:grid;grid-template-columns:150px 1fr 64px;align-items:center;gap:8px;font-size:12px}
+  .bar .track{height:12px;background:#16233d;border-radius:6px;overflow:hidden}.bar .fill{height:100%;border-radius:6px}
+  .note{background:#101b30;border:1px solid var(--line);border-left:3px solid var(--warn);padding:10px 14px;border-radius:8px;margin:10px 0;font-size:13px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:980px){.grid2{grid-template-columns:1fr}}
+  .small{font-size:12px;color:var(--muted)} ul{margin:6px 0 10px;padding-left:20px} li{margin:3px 0}
+  code{background:#0b1424;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12px;color:#7dd3fc}
+  a{color:#7dd3fc}
+  </style></head><body><div class="wrap">
+<h1>2D 坦克 1v1 / 2v2 / 3v3 平衡性实测报告</h1>
+<div class="sub">生成 2026-12-26T12:59:09.588Z · 完整模式 · 实测 358 场 · 模拟耗时 56.1s · 游戏已按上一轮建议实施平衡修改（见 9.0），本轮为复测 + 新建议（见 9.5） · 全部数值来自游戏真实公式模块</div>
+<div class="cards">
+<div class="card"><div class="k">3v3 最强车库（竞技场）</div><div class="v">远程标准炮车库</div><div class="d">得分率 75% · 场均击杀 17.8</div></div>
+<div class="card"><div class="k">1v1 最强车库（竞技场）</div><div class="v">出厂默认车库</div><div class="d">得分率 88% · 场均击杀 5.9</div></div>
+<div class="card"><div class="k">极限拉满车库（漏洞）</div><div class="v" style="color:var(--bad)">0 胜 24 负 0 平</div><div class="d">得分率 0% · 对 4 个合法车库</div></div>
+<div class="card"><div class="k">基地被摧毁率（基地模式）</div><div class="v" style="color:var(--warn)">97%</div><div class="d">116 场中 112 场 · 超时 0 场</div></div>
+</div>
+<h2>1. 规则与口径</h2><div class="note"><b>对局规则：</b>每名玩家一个 6 车车库（3 轻/装甲 + 2 中 + 1 重），一场战斗中一次只上一辆，阵亡 4s 后补下一辆；1v1 / 2v2 / 3v3 每方分别 1 / 2 / 3 名玩家（每方共 6 / 12 / 18 辆）。竞技场无基地（一方车库耗尽判负）；基地模式为真实地图 + 基地（基地被毁或车库耗尽）。</div>
+<div class="note"><b>建模假设：</b>双方机器人使用同一套执行代码与瞄准/走位参数，仅车库构筑与战术脚本不同；机器人打一阶提前量并绕圈走位；所有随机来自可复现种子；基地炮塔按游戏原逻辑不提前量。2v2/3v3 由 balance-lab 独立模拟器编排真实底层模块（游戏内 sim.ts 目前只有 1v1）。</div>
+<h2>2. 车库对抗矩阵（竞技场，纯坦克车库淘汰）</h2>
+<div class="note"><b>镜像自检：</b>同车库同战术对打（交换左右侧 + 多种子）——竞技场 24 场：A 方 10 胜 / B 方 10 胜 / 平 4（超时 4）；基地模式 4 场全部超时平局。左右侧无系统性偏差；基地模式镜像全平说明基地在 300s 内打不掉。</div>
+<h3>1v1 车库排名（30 场）</h3>
+<div class="grid2"><div>
+<table><tr><th>车库</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均伤害</th></tr>
+<tr><td class="l">出厂默认车库</td><td><span class="cell" style="background:rgb(99,208,137)">88%</span></td><td>7/1/0</td><td>5.9</td><td>5.1</td><td>6591</td></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(192,203,106)">63%</span></td><td>5/3/0</td><td>5.6</td><td>5.3</td><td>6607</td></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(192,203,106)">63%</span></td><td>5/3/0</td><td>5.5</td><td>5.4</td><td>6135</td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,134,79)">25%</span></td><td>2/6/0</td><td>5.3</td><td>5.8</td><td>6112</td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(239,101,74)">13%</span></td><td>1/7/0</td><td>5.1</td><td>5.9</td><td>6128</td></tr>
+</table></div><div>
+<table><tr><th>A \ B</th><th>出厂默认车库</th><th>远程标准炮车库</th><th>重炮突击车库</th><th>近战速射车库</th><th>混编均衡车库</th></tr>
+<tr><td class="l">出厂默认车库</td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td></tr>
+</table></div></div>
+<h3>2v2 车库排名（30 场）</h3>
+<div class="grid2"><div>
+<table><tr><th>车库</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均伤害</th></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(99,208,137)">88%</span></td><td>7/1/0</td><td>11.6</td><td>10.8</td><td>13039</td></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td>6/2/0</td><td>11.6</td><td>9.9</td><td>13150</td></tr>
+<tr><td class="l">出厂默认车库</td><td><span class="cell" style="background:rgb(239,167,85)">38%</span></td><td>3/5/0</td><td>11.0</td><td>11.6</td><td>12356</td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,134,79)">25%</span></td><td>2/6/0</td><td>10.8</td><td>11.6</td><td>12245</td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(239,134,79)">25%</span></td><td>2/6/0</td><td>10.6</td><td>11.8</td><td>12013</td></tr>
+</table></div><div>
+<table><tr><th>A \ B</th><th>出厂默认车库</th><th>远程标准炮车库</th><th>重炮突击车库</th><th>近战速射车库</th><th>混编均衡车库</th></tr>
+<tr><td class="l">出厂默认车库</td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td class="muted">镜像</td></tr>
+</table></div></div>
+<h3>3v3 车库排名（30 场）</h3>
+<div class="grid2"><div>
+<table><tr><th>车库</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均伤害</th></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td>6/2/0</td><td>17.8</td><td>16.0</td><td>19818</td></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>4/4/0</td><td>16.8</td><td>17.0</td><td>18837</td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/2</td><td>16.3</td><td>16.6</td><td>17973</td></tr>
+<tr><td class="l">出厂默认车库</td><td><span class="cell" style="background:rgb(239,184,87)">44%</span></td><td>3/4/1</td><td>16.4</td><td>16.8</td><td>18237</td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>2/5/1</td><td>16.3</td><td>17.0</td><td>18103</td></tr>
+</table></div><div>
+<table><tr><th>A \ B</th><th>出厂默认车库</th><th>远程标准炮车库</th><th>重炮突击车库</th><th>近战速射车库</th><th>混编均衡车库</th></tr>
+<tr><td class="l">出厂默认车库</td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(239,134,79)">25%</span></td></tr>
+<tr><td class="l">远程标准炮车库</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td></tr>
+<tr><td class="l">重炮突击车库</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td></tr>
+<tr><td class="l">近战速射车库</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td class="muted">镜像</td><td><span class="cell" style="background:rgb(239,134,79)">25%</span></td></tr>
+<tr><td class="l">混编均衡车库</td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td class="muted">镜像</td></tr>
+</table></div></div>
+<h2>3. 战术脚本对抗</h2>
+<h3>3.1 竞技场（无基地，默认出厂车库）</h3>
+<div class="small" style="margin-top:6px">1v1</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th></tr>
+<tr><td class="l">绕侧游击</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td>8/0/0</td><td>6.0</td><td>5.0</td></tr>
+<tr><td class="l">近战贴脸</td><td><span class="cell" style="background:rgb(216,201,98)">56%</span></td><td>3/2/3</td><td>5.8</td><td>5.6</td></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>2/5/1</td><td>5.4</td><td>5.8</td></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>2/5/1</td><td>5.4</td><td>5.8</td></tr>
+<tr><td class="l">集火残血</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>2/5/1</td><td>5.4</td><td>5.8</td></tr>
+</table>
+<div class="small" style="margin-top:6px">2v2</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th></tr>
+<tr><td class="l">绕侧游击</td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td>5/1/2</td><td>11.4</td><td>10.3</td></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(192,203,106)">63%</span></td><td>4/2/2</td><td>10.9</td><td>10.8</td></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(192,203,106)">63%</span></td><td>4/2/2</td><td>10.9</td><td>10.4</td></tr>
+<tr><td class="l">集火残血</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>1/4/3</td><td>10.5</td><td>11.4</td></tr>
+<tr><td class="l">近战贴脸</td><td><span class="cell" style="background:rgb(239,118,76)">19%</span></td><td>1/6/1</td><td>10.6</td><td>11.5</td></tr>
+</table>
+<div class="small" style="margin-top:6px">3v3</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(146,206,122)">75%</span></td><td>4/0/4</td><td>17.4</td><td>15.3</td></tr>
+<tr><td class="l">集火残血</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/2</td><td>16.6</td><td>17.0</td></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>2/2/4</td><td>16.3</td><td>16.5</td></tr>
+<tr><td class="l">绕侧游击</td><td><span class="cell" style="background:rgb(239,184,87)">44%</span></td><td>2/3/3</td><td>16.6</td><td>16.6</td></tr>
+<tr><td class="l">近战贴脸</td><td><span class="cell" style="background:rgb(239,151,82)">31%</span></td><td>0/3/5</td><td>15.8</td><td>17.3</td></tr>
+</table>
+<h3>3.2 基地模式（真实地图 plains，默认出厂车库）</h3>
+<div class="note">基地模式大量对局 300s 超时，得分率普遍停在 50%，请重点看<b>场均击杀 / 场均损失 / 场均基地伤害</b>。</div>
+<div class="small" style="margin-top:6px">1v1 · 20 场 · 基地摧毁 20 · 超时 0</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均基地伤害</th></tr>
+<tr><td class="l">直冲基地</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td>6/0/0</td><td>1.3</td><td>2.0</td><td>407</td></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/0</td><td>1.7</td><td>2.3</td><td>270</td></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/0</td><td>1.7</td><td>2.3</td><td>270</td></tr>
+<tr><td class="l">守家防守</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td>0/6/0</td><td>2.0</td><td>0.0</td><td>0</td></tr>
+</table>
+<div class="small" style="margin-top:6px">2v2 · 20 场 · 基地摧毁 20 · 超时 0</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均基地伤害</th></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(83,209,143)">92%</span></td><td>5/0/1</td><td>4.8</td><td>6.7</td><td>58</td></tr>
+<tr><td class="l">直冲基地</td><td><span class="cell" style="background:rgb(177,204,111)">67%</span></td><td>3/1/2</td><td>4.8</td><td>7.0</td><td>28</td></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(239,178,86)">42%</span></td><td>2/3/1</td><td>5.3</td><td>6.3</td><td>18</td></tr>
+<tr><td class="l">守家防守</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td>0/6/0</td><td>5.5</td><td>0.5</td><td>0</td></tr>
+</table>
+<div class="small" style="margin-top:6px">3v3 · 20 场 · 基地摧毁 20 · 超时 0</div>
+<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均基地伤害</th></tr>
+<tr><td class="l">猎杀坦克</td><td><span class="cell" style="background:rgb(52,211,153)">100%</span></td><td>6/0/0</td><td>9.0</td><td>9.7</td><td>17</td></tr>
+<tr><td class="l">均衡推进</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/0</td><td>8.7</td><td>10.2</td><td>17</td></tr>
+<tr><td class="l">直冲基地</td><td><span class="cell" style="background:rgb(239,200,90)">50%</span></td><td>3/3/0</td><td>7.2</td><td>10.7</td><td>28</td></tr>
+<tr><td class="l">守家防守</td><td><span class="cell" style="background:rgb(239,68,68)">0%</span></td><td>0/6/0</td><td>6.7</td><td>1.0</td><td>0</td></tr>
+</table>
+<h2>4. 基地模式与漏洞构筑专项</h2>
+<table><tr><th class="l">套件</th><th>场次</th><th>基地摧毁</th><th>车库耗尽</th><th>超时</th><th>A 场均基地伤害</th><th>B 场均基地伤害</th></tr>
+<tr><td class="l"><code>garage-base</code></td><td>36</td><td>36</td><td>0</td><td>0</td><td>66</td><td>46</td></tr>
+<tr><td class="l"><code>base-rush-defend</code></td><td>4</td><td>4</td><td>0</td><td>0</td><td>1964</td><td>0</td></tr>
+<tr><td class="l"><code>base-rush-balanced</code></td><td>4</td><td>4</td><td>0</td><td>0</td><td>29</td><td>0</td></tr>
+<tr><td class="l"><code>exploit-base</code></td><td>4</td><td>0</td><td>4</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td class="l"><code>map-plains</code></td><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>33</td></tr>
+<tr><td class="l"><code>map-city</code></td><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td class="l"><code>order-arena</code></td><td>6</td><td>0</td><td>6</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td class="l"><code>order-base</code></td><td>4</td><td>4</td><td>0</td><td>0</td><td>208</td><td>150</td></tr>
+</table>
+<div class="note"><b>漏洞构筑：</b>极限拉满车库（裸重 1t / 60° 免费倾角 / 0.1s 极限射速 / 超位双重重炮 / 全能重坦）在竞技场 24 场中 <b>0 胜 24 负 0 平</b>。按新对战规则其蓝图均不合规（compatible=false），对战入口硬校验直接拒绝入场。</div>
+<h2>5. 车库构成（每人 6 车：3 轻/装甲 + 2 中 + 1 重）</h2>
+<table><tr><th class="l">车库</th><th class="l">说明</th><th class="l">6 车（按出场顺序）</th></tr>
+<tr><td class="l">出厂默认车库</td><td class="l small">轻坦轻炮×2 + 装甲车机枪 + 中坦标准炮/机枪×2 + 重坦重炮/轻炮。</td><td class="l small">1. 轻坦（默认·轻炮） <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>2. 装甲车（默认·机枪） <span class="muted">HP800/DEF72/9.5t/4.4格·s</span><br/>3. 轻坦（默认·轻炮） <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>4. 中坦（默认·标准炮+机枪） <span class="muted">HP1200/DEF144/24.6t/4.1格·s</span><br/>5. 中坦（默认·标准炮+机枪） <span class="muted">HP1200/DEF144/24.6t/4.1格·s</span><br/>6. 重坦（默认·重炮+轻炮） <span class="muted">HP1500/DEF198/40.2t/3.5格·s</span></td></tr>
+<tr><td class="l">远程标准炮车库</td><td class="l small">3 轻/装甲全部换装标准炮（合法最重挂载），2 中坦标准炮+轻炮，重坦标准炮+轻炮；主打远距精准与拆塔。</td><td class="l small">1. 装甲车·标准炮 <span class="muted">HP800/DEF72/11.4t/3.9格·s</span><br/>2. 轻坦·标准炮 <span class="muted">HP1000/DEF108/16.3t/4.0格·s</span><br/>3. 装甲车·标准炮 <span class="muted">HP800/DEF72/11.4t/3.9格·s</span><br/>4. 中坦·标准炮+轻炮 <span class="muted">HP1200/DEF144/25.1t/4.0格·s</span><br/>5. 中坦·标准炮+轻炮 <span class="muted">HP1200/DEF144/25.1t/4.0格·s</span><br/>6. 重坦·标准炮+轻炮 <span class="muted">HP1500/DEF198/36.9t/3.7格·s</span></td></tr>
+<tr><td class="l">重炮突击车库</td><td class="l small">轻坦重炮×2 + 装甲车标准炮，中坦重炮+轻炮×2，重坦重炮+轻炮；主打单发爆发与近中距攻坚。</td><td class="l small">1. 轻坦·重炮 <span class="muted">HP1000/DEF108/19.6t/3.5格·s</span><br/>2. 轻坦·重炮 <span class="muted">HP1000/DEF108/19.6t/3.5格·s</span><br/>3. 装甲车·标准炮 <span class="muted">HP800/DEF72/11.4t/3.9格·s</span><br/>4. 中坦·重炮+轻炮 <span class="muted">HP1200/DEF144/28.4t/3.7格·s</span><br/>5. 中坦·重炮+轻炮 <span class="muted">HP1200/DEF144/28.4t/3.7格·s</span><br/>6. 重坦·重炮+轻炮 <span class="muted">HP1500/DEF198/40.2t/3.5格·s</span></td></tr>
+<tr><td class="l">近战速射车库</td><td class="l small">轻坦轻炮×2 + 装甲车机枪，中坦轻炮+机枪 + 重炮机枪，重坦重炮轻炮；主打贴脸压制与薄甲收割（9.5 P2-1：将 1 辆双机枪中坦换成轻炮+机枪中坦，避免全队对重甲无解）。</td><td class="l small">1. 轻坦·轻炮 <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>2. 装甲车·机枪 <span class="muted">HP800/DEF72/9.5t/4.4格·s</span><br/>3. 轻坦·轻炮 <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>4. 中坦·轻炮+机枪 <span class="muted">HP1200/DEF144/23.3t/4.3格·s</span><br/>5. 中坦·重炮+机枪 <span class="muted">HP1200/DEF144/27.9t/3.8格·s</span><br/>6. 重坦·重炮+轻炮 <span class="muted">HP1500/DEF198/40.2t/3.5格·s</span></td></tr>
+<tr><td class="l">混编均衡车库</td><td class="l small">装甲车标准炮 + 轻坦轻炮 + 轻坦重炮，中坦重炮+轻炮 + 默认中坦，重坦标准炮+轻炮；远近搭配。</td><td class="l small">1. 装甲车·标准炮 <span class="muted">HP800/DEF72/11.4t/3.9格·s</span><br/>2. 轻坦·轻炮 <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>3. 轻坦·重炮 <span class="muted">HP1000/DEF108/19.6t/3.5格·s</span><br/>4. 中坦·重炮+轻炮 <span class="muted">HP1200/DEF144/28.4t/3.7格·s</span><br/>5. 中坦·标准炮+机枪 <span class="muted">HP1200/DEF144/24.6t/4.1格·s</span><br/>6. 重坦·标准炮+轻炮 <span class="muted">HP1500/DEF198/36.9t/3.7格·s</span></td></tr>
+<tr><td class="l">重坦先发车库（出厂配置换序）</td><td class="l small">与出厂默认车库相同的 6 辆车，但重坦第一个出场、轻/装甲最后补位，用于测试出场顺序。</td><td class="l small">1. 重坦·重炮+轻炮 <span class="muted">HP1500/DEF198/40.2t/3.5格·s</span><br/>2. 中坦·标准炮+机枪 <span class="muted">HP1200/DEF144/24.6t/4.1格·s</span><br/>3. 中坦·标准炮+机枪 <span class="muted">HP1200/DEF144/24.6t/4.1格·s</span><br/>4. 轻坦·轻炮 <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span><br/>5. 装甲车·机枪 <span class="muted">HP800/DEF72/9.5t/4.4格·s</span><br/>6. 轻坦·轻炮 <span class="muted">HP1000/DEF108/15.0t/4.2格·s</span></td></tr>
+<tr><td class="l">极限拉满车库（自由滑条/违规，已禁止入场） <span class="tag bad">漏洞</span></td><td class="l small">利用调试台自由滑条与违规挂载：裸重 1t、60° 免费倾角、0.1s 极限射速、超位双重重炮等；按新对战规则这些蓝图均不合规，对战入口硬校验会直接拒绝入场。</td><td class="l small">1. 装甲车·60°倾角标准炮 <span class="muted">HP800/DEF144/7.0t/5.4格·s</span><br/>2. 轻坦·60°倾角重炮 <span class="muted">HP1000/DEF216/13.1t/4.6格·s</span><br/>3. 装甲车·超位双重重炮 <span class="muted">HP800/DEF72/21.2t/2.5格·s</span><br/>4. 中坦·1t/60°倾角双标准炮 <span class="muted">HP1200/DEF288/16.9t/5.2格·s</span><br/>5. 中坦·极限射速双标准炮 <span class="muted">HP1200/DEF144/26.4t/3.9格·s</span><br/>6. 重坦·全能拉满 <span class="muted">HP1500/DEF720/54.5t/2.8格·s</span></td></tr>
+</table>
+<h2>6. 平衡性修改、复测与建议</h2>
+<h3>9.0 已实施的平衡修改（三轮：P0/P1 规则与数值 + 武器/挂载生态与基地节奏再设计 + 9.5 武器 / 基地第三轮）</h3>
+<p class="small">**第一轮（P0 规则硬校验 + P1 武器 / 基地数值）**</p>
+<ul>
+<li><b>P0 对战入口硬校验</b>：<code>createTankRuntime</code>（<code>GameSim</code> 构造函数 / <code>setPlayerBlueprint</code> 均经此入口）对 <code>assembleUnit(bp).compatible !== true</code> 的蓝图直接抛错拒绝入场；沙盒（试车场）保留自由滑条试驾，但面板明确提示“仅试车场可试驾，不能进入对战”。</li>
+<li><b>P0 滑条锁定</b>（<code>src/unit/assembly.ts</code> 的 <code>validateBlueprintRules</code>）：裸重必须等于底盘预设；装甲厚度不超过底盘上限（装甲车 80 / 轻坦 100 / 中坦 130 / 重坦 160mm）；倾角 ≤ 25°；面积系数不可改写；火力控制四参数必须等于所选武器基准；炮塔座质量 / 配重 / 惯量 / 方向机效率 / 方向机功率倍率 / 全局转速倍率 / 功率分配锁定基准值。</li>
+<li><b>P0 副炮位限制</b>：副炮位（索引 ≥ 1 的小座圈）只允许机枪 / 轻炮 / 空置，标准炮与重炮仅限主炮位；对战面板（<code>beta.html</code>）选择违规配装会被拦截并提示原因，初始蓝图不合规时自动回退默认配装。</li>
+<li><b>P1 武器数值</b>（<code>src/weapons/catalog.ts</code>）：标准炮穿深 205 → 178（对 120mm 重坦 DEF198 从满穿变为约 83% 部分穿透）；轻炮穿深 130 → 150、装填 1.0s → 0.85s；机枪穿深 85 → 105；重炮装填 3.5s → 3.0s、弹速 20 → 24 格/s。</li>
+<li><b>P1 基地数值</b>（<code>src/base/spec.ts</code>）：基地 HP 6000 → 3000（当前游戏本体为 1v1 单挑）；主炮塔交战半径 18 → 16 格（标准炮 16–22 格安全反制窗口）；新增攻城穿深加成：标准炮 / 重炮对基地等效防御按 0.75 折算（DEF 300 → 225；标准炮 156.44 伤害/发、20 发≈32s 打爆；重炮 6 发≈15s）；轻炮 15.83/发（190 发）仍几乎无攻城能力，机枪 0 伤害。</li>
+<li><b>同步重标定</b>：7 种墙体 DEF / HP / shotsToBreak（<code>src/mapTerrain.ts</code>）及地图图集、墙体音频、基地美术 / 音频素材与清单已重新烘焙，相关测试同步更新。</li>
+</ul>
+<p class="small">**第二轮（本轮再设计：所有武器与底盘保持自由搭配；平衡只通过核心动力公式/曲线与基地节奏机制实现）**</p>
+<ul>
+<li><b>核心动力曲线再设计</b>（<code>src/chassis/corePower.ts</code>）：不限制座圈与武器挂载（轻坦 7t / 中坦 9t / 重坦 16t 座圈上限保持原样，装甲车扛标准炮、轻坦扛重炮均合法）；四峰峰位 x 不变（0.131 / 0.373 / 0.640 / 0.892，仍依次对应四类底盘的默认核心规格），峰功率由 0.370 / 0.543 / 0.733 / 0.928 调整为 <b>0.300 / 0.480 / 0.750 / 0.980</b>：轻底盘峰功率压低（装甲车 −19%、轻坦 −12%），中/重底盘抬高（+2% / +6%）。核心动力同时驱动整车机动（p = η·KP·P/m）与方向机功率（P·share），因此「小车扛大炮」推重比与炮塔转速同步吃紧：装甲车·标准炮极速 5.04→3.91 格/s（已慢于中坦·标准炮 4.04）、轻坦·重炮 3.53（慢于中坦·重炮 3.76）；装甲车·机枪 4.40 / 轻坦·轻炮 4.23 仍是全场最快，保留轻底盘高速游击生态位。默认底盘极速基准 5.04 / 4.59 / 4.04 / 3.34 → 4.40 / 4.23 / 4.10 / 3.47 格/s（地图穿越约 60s → 68s），已同步重烘焙底盘贴图与底盘音频（<code>npm run bake:chassis</code> / <code>npm run bake:audio</code>）并更新相关测试基准。</li>
+<li><b>基地模式节奏再设计</b>（<code>src/base/spec.ts</code> / <code>battle.ts</code> / <code>src/game/sim.ts</code> / <code>GameApp.ts</code>）：1) <b>按模式缩放基地 HP</b>：1v1 3000（与游戏本体 <code>BASE_SPEC</code> 一致）/ 2v2 4200 / 3v3 5400（<code>baseSpecForMode</code>）；2) <b>总攻阶段（基地过载）</b>：对局 150s 起双方基地进入过载——全部防御炮塔停机、重型火炮攻城等效防御再折算 0.5（标准炮 156.44→240/发、重炮 520/发）、双方存活基地每秒熔毁 1.25% 最大 HP（满血 80s，最迟 230s 基地爆炸，早于 240s / 300s 对局上限）；同一帧双方基地同时熔毁时，累计基地伤害更高（自身基地承伤更少）的一方获胜，累计伤害完全相同才判平局（<code>winner = null</code>）；3) 机器人侧：总攻阶段除守家战术外，携带标准炮 / 重炮的机器人切换基地优先，边向攻城位推进边交战、进入射界与视线即优先轰基地；4) 整合版新增 <code>baseOverload</code> 事件、「总攻阶段 · 基地过载」提示与平局结算文案，<code>base.test.ts</code> 补充总攻阶段 / 按模式缩放测试。</li>
+</ul>
+<p class="small">**第三轮（根据 9.5 的 P1-1 / P1-2 / P2-1 实施）**</p>
+<ul>
+<li><b>标准炮</b>（<code>src/weapons/catalog.ts</code>）：有效射程 22 → 19 格（仍大于基地主炮塔 16 格，保留反制窗口）、装填 1.7 → 1.9s（满穿持续 DPS 141 → 126）。</li>
+<li><b>轻炮 / 重炮</b>（<code>src/weapons/catalog.ts</code>）：轻炮穿深 150 → 160（对 120mm 重甲 DEF198 伤害效率约 60% → 68%）；重炮装填 3.0 → 2.7s（满穿持续 DPS 173 → 193）。</li>
+<li><b>基地总攻熔毁调速与第二判定</b>（<code>src/base/spec.ts</code> / <code>battle.ts</code>）：固定 1.25%/s 改为按累计基地伤害差调速——领先方 1.0%/s、落后方 1.5%/s、累计伤害完全相同双方 1.25%/s；3v3 基地 HP 5400 → 4800（9.5 P1-2 条件项）；同帧双毁且累计伤害完全相同时，由 <code>tieBreakStrength</code> 比较双方剩余战力（GameSim 用剩余坦克 HP、balance-lab 用存活车库 HP 总和），战力更高者胜、仍相同才判平局。</li>
+</ul>
+<h3>9.1 P0 复测：漏洞构筑已被拒绝入场</h3>
+<ul>
+<li><b>实测证据</b>：利用调试台自由滑条 / 违规挂载的「极限拉满车库」在竞技场 24 场对合法车库 <b>0 胜 24 负 0 平</b>（得分率 0%）。其全部蓝图 <code>compatible=false</code>，按新对战规则被入口硬校验直接拒绝入场（模拟中视为不能出场）。</li>
+</ul>
+<h3>9.2 武器 / 挂载生态复测：自由搭配下的车库强度</h3>
+<ul>
+<li><b>实测（3v3 竞技场）</b>：远程标准炮车库 75% / 重炮突击车库 50% / 混编均衡车库 50% / 出厂默认车库 44% / 近战速射车库 31%。</li>
+<li><b>实测（1v1 竞技场）</b>：出厂默认车库 88% / 远程标准炮车库 63% / 重炮突击车库 63% / 近战速射车库 25% / 混编均衡车库 13%。</li>
+<li><b>观察</b>：1v1 中「远程标准炮车库」得分率 63%（出厂默认车库 88%），轻底盘扛标准炮不再兼具机动与火力优势；2v2 75%、3v3 75%，远程标准炮在多人模式仍居首——其 6 辆车全部挂载标准炮，依靠 19 格射程 3 车集火在对手进入自身射程前逐辆点名，属于武器射程 / 集火机制的组合问题而非座圈限制（按用户确认不再收紧任何挂载规则）。具体建议见 9.5。</li>
+</ul>
+<h3>9.3 基地模式节奏复测：总攻阶段过载</h3>
+<ul>
+<li><b>实测证据</b>：116 场基地对局中基地被摧毁 <b>112 场</b>，超时 <b>0 场（0%）</b>（再设计前：80 场仅 4 场摧毁、68 场超时 85%；更早：0 场摧毁、83% 超时）。</li>
+<li><b>节奏</b>：基地对局场均耗时 215.4s（超时上限 240 / 300s）；150s 前以对线消耗与拆炮塔 / 打基地为主，150s 起炮塔停机 + 核心熔毁，对局稳定以基地爆炸收尾（先积累基地伤害的一方先熔毁对方基地）。</li>
+<li><b>观察</b>：3v3 车库对攻中防守方在基地停机坪复活、进攻方补车需横穿整张地图（约 300 格 / 68s），纯靠直冲难以在 300s 内破门，总攻阶段的过载熔毁让双方前期积累的基地伤害直接决定爆炸顺序；多数 3v3 均衡对局双方基地同帧熔毁判平局（说明 3v3 下双方均无法突破补给线，基地模式退化为对线消耗 + 总攻熔毁，若要让 3v3 基地战更具进攻性需要出生点 / 地图层面的改动）。</li>
+</ul>
+<h3>9.4 P2：战术与阵容深度（balance-lab 模拟层，未改动游戏内容）</h3>
+<ul>
+<li><b>竞技场 1v1 战术</b>：绕侧游击 100% / 近战贴脸 56% / 均衡推进 31% / 猎杀坦克 31% / 集火残血 31%。</li>
+<li><b>竞技场 2v2 战术</b>：绕侧游击 75% / 均衡推进 63% / 猎杀坦克 63% / 集火残血 31% / 近战贴脸 19%。</li>
+<li><b>竞技场 3v3 战术</b>：均衡推进 75% / 集火残血 50% / 猎杀坦克 50% / 绕侧游击 44% / 近战贴脸 31%。</li>
+<li><b>说明</b>：出场顺序、6 车车库制、战术脚本与 1v1/3v3 分模式平衡属于 balance-lab 的模拟层；当前游戏本体为 1v1 单挑（无车库制与战术脚本），故本轮未在游戏内容中实施这些 P2 项。若后续在游戏内实现团队/车库模式，再按模式分别调参。</li>
+</ul>
+<h3>9.5 本轮平衡建议（按优先级）</h3>
+<ul>
+<li><b>P0（无新增）</b>：入口硬校验无回归——极限拉满车库 24 场 0 胜 24 负 0 平；保持每轮回归该用例。</li>
+<li><b>P1-1 标准炮（本轮已实施，目标达成）</b>：3v3 最强「远程标准炮车库」75%、2v2 最强「重炮突击车库」88%、1v1 63%。已实施有效射程 22 → 19 格、装填 1.7 → 1.9s（满穿 DPS 141 → 126）；3v3 已进入 65–75 目标上沿、1v1 落入 50–65 目标，2v2 明显回落。标准炮数值调整本轮收口，不再继续全局下调（否则 1v1 会跌破下限）；若后续实装 3v3，再按模式单独缩放或增加多车集火惩罚。</li>
+<li><b>P1-2 基地平局（本轮已实施并明显改善）</b>：116 场基地对局平局 13 场（11%），其中 3v3 车库 12 场平 0 场（0%）。已实施伤害差调速（领先 1.0%/s、落后 1.5%/s、对等 1.25%/s）+ 3v3 基地 HP 5400 → 4800 + 同帧同伤害时按“剩余战力”第二判定；平局率由上一轮 65% 降至 11%，3v3 车库基地由 12/12 平降至 0/12。剩余平局来自双方伤害与剩余战力完全相同，属于真平局，暂无需继续改动。</li>
+<li><b>P2-1 重炮 / 近战（本轮已实施，近战结构性改善）</b>：3v3 重炮突击 50%、近战速射 31%；1v1 近战速射 25%。已实施重炮装填 2.7s、轻炮穿深 160（对 120mm 重甲 DEF198 伤害效率约 68%），并将 balance-lab 近战车库的 1 辆双机枪中坦替换为轻炮+机枪中坦（双轻炮方案曾把 1v1 推至 81%，已否决）。3v3 近战由 6% 回升至 31%，不再是全队对重甲无解；但仍低于 50% 中位，后续可继续观察轻炮对重甲 DPS 或给机枪增加对重甲穿深补偿。</li>
+<li><b>P2-2 战术脚本收益差（模拟层）</b>：3v3 竞技场「均衡推进」75% vs 最低「近战贴脸」31%。战术收益差已较上一轮 88% vs 19% 明显收敛，本轮暂不建议继续调参；1v1 近战贴脸等极端值仍需更多种子复核，避免针对单一种子调参。</li>
+<li><b>P3 统计功效与校准</b>：当前每个无序对仅 2 场、seed=1，1v1 最强 88% vs 最弱 13%（差 75 个百分点）在 8 场/车库样本下 95% 置信区间很宽。建议关键结论每对提升到 4–6 个种子并标注 Wilson 95% 置信区间，再决定是否动数值；机器人一阶提前量瞄准与绕圈走位会系统性放大远程 / 绕侧优势，后续应用人类 replay 校准。</li>
+</ul>
+<h2>7. 复现</h2><div class="small">在项目根目录运行 <code>node balance-lab/run.mjs</code>（完整）或 <code>node balance-lab/run.mjs --quick</code>（快速）；只重渲染：<code>node balance-lab/run.mjs --render</code>。原始数据见 <a href="./report.json">report.json</a>，文字报告见 <a href="./REPORT.md">REPORT.md</a>，其他 agent 说明见 <a href="./README.md">README.md</a>。</div>
+</div></body></html>

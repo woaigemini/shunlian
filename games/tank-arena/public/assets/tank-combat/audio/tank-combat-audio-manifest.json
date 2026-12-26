@@ -1,0 +1,232 @@
+{
+  "meta": {
+    "title": "坦克受击与核心殉爆音效",
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "previewPage": "/tank-combat-audio.html",
+    "designSource": "src/game/sim.ts（hitTank / hitDetector / blastHit / explode 事件）· src/chassis/coreExplosion.ts（核心能量与殉爆半径）· src/weapons/catalog.ts（武器伤害）",
+    "synthKernel": "src/tankCombatAudio/tankCombatAudio.ts",
+    "player": "src/tankCombatAudio/tankCombatAudioPlayer.ts",
+    "bakeScript": "scripts/bake-tank-combat-audio.mjs",
+    "style": "精密沙盘 (Precision Sandbox)：干净、有材质层次、绝不糊成一片噪音"
+  },
+  "brief": {
+    "referenceWeaponDamage": {
+      "machine-gun": 20,
+      "light-cannon": 95,
+      "standard-cannon": 240,
+      "heavy-cannon": 520
+    },
+    "maxHitDamage": 520,
+    "coreEnergyRange": [
+      20,
+      100
+    ],
+    "explosionDurationRange": [
+      2.3,
+      3.1
+    ],
+    "referenceDurations": {
+      "hitDeflect": 0.5,
+      "hitPenetrateLight": 0.7322115384615385,
+      "hitPenetrateHeavy": 1.0480769230769231,
+      "hitBlast": 0.95,
+      "explosionLight": 2.4,
+      "explosionHeavy": 3.1,
+      "demo": 5.4
+    },
+    "designNote": "受击：跳弹冷亮短促，击穿随伤害加深低频与碎片；殉爆：起爆脆裂 + 主爆轰 + 2–4 次弹药二次殉爆 + 烟尘尾音。"
+  },
+  "order": [
+    "hit-deflect",
+    "hit-penetrate-light",
+    "hit-penetrate-heavy",
+    "hit-blast",
+    "explosion-light",
+    "explosion-heavy",
+    "demo"
+  ],
+  "clips": {
+    "hit-deflect": {
+      "kind": "hit-deflect",
+      "label": "受击 · 未击穿跳弹",
+      "file": "tank-hit-deflect.wav",
+      "loop": false,
+      "drivenBy": "hitTank 事件（damage = 0 / 未击穿）",
+      "note": "陶瓷复合装甲高频脆点 + 高模态跳弹「锵—」+ 跳飞下滑音 + 二次碎片轻响",
+      "duration": 0.5,
+      "renderMs": 14,
+      "stats": {
+        "peak": 0.78,
+        "rms": 0.0608,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9971,
+        "lowRatio": 0.0623,
+        "highRatio": 0.5159,
+        "spectralCentroidHz": 2545.6
+      }
+    },
+    "hit-penetrate-light": {
+      "kind": "hit-penetrate-light",
+      "label": "受击 · 轻击穿（轻炮 -95）",
+      "file": "tank-hit-penetrate-light.wav",
+      "loop": false,
+      "drivenBy": "hitTank 事件（damage = 95，轻炮）",
+      "note": "破甲脆裂 + 车体舱腔闷击 + 射流噪声 + 少量装甲碎片",
+      "duration": 0.732222,
+      "renderMs": 24,
+      "stats": {
+        "peak": 0.86,
+        "rms": 0.1058,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.692,
+        "highRatio": 0.0458,
+        "spectralCentroidHz": 2675.8
+      }
+    },
+    "hit-penetrate-heavy": {
+      "kind": "hit-penetrate-heavy",
+      "label": "受击 · 重击穿（重炮 -460）",
+      "file": "tank-hit-penetrate-heavy.wav",
+      "loop": false,
+      "drivenBy": "hitTank 事件（damage = 460，重炮）",
+      "note": "深潜低频闷爆 + 车体模态余振 + 结构应力呻吟 + 密集碎片",
+      "duration": 1.048073,
+      "renderMs": 48,
+      "stats": {
+        "peak": 0.86,
+        "rms": 0.1242,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9998,
+        "lowRatio": 0.7928,
+        "highRatio": 0.0263,
+        "spectralCentroidHz": 2444.1
+      }
+    },
+    "hit-blast": {
+      "kind": "hit-blast",
+      "label": "受击 · 殉爆冲击波",
+      "file": "tank-hit-blast.wav",
+      "loop": false,
+      "drivenBy": "blastHit 事件（邻近坦克核心殉爆范围伤害）",
+      "note": "冲击波低频拍击 + 薄板模态震颤 + 立体声气浪 + 零件散落",
+      "duration": 0.95,
+      "renderMs": 33,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.1209,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.8916,
+        "lowRatio": 0.6219,
+        "highRatio": 0.1213,
+        "spectralCentroidHz": 3570.3
+      }
+    },
+    "explosion-light": {
+      "kind": "explosion-light",
+      "label": "殉爆 · 轻坦核心（E 30）",
+      "file": "tank-explosion-light.wav",
+      "loop": false,
+      "drivenBy": "explode 事件（coreEnergy 30 / 轻坦核心）",
+      "note": "起爆脆裂 → 主爆轰 → 2 次弹药二次殉爆 → 残骸碎片 → 烟尘尾音",
+      "duration": 2.4,
+      "renderMs": 99,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.1185,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.8843,
+        "lowRatio": 0.6155,
+        "highRatio": 0.1326,
+        "spectralCentroidHz": 3654.1
+      }
+    },
+    "explosion-heavy": {
+      "kind": "explosion-heavy",
+      "label": "殉爆 · 重坦核心（E 100）",
+      "file": "tank-explosion-heavy.wav",
+      "loop": false,
+      "drivenBy": "explode 事件（coreEnergy 100 / 重坦核心）",
+      "note": "更深主爆轰 + 4 次弹药二次殉爆 + 密集残骸碎片 + 更长低频尾音",
+      "duration": 3.1,
+      "renderMs": 123,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.1327,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9279,
+        "lowRatio": 0.678,
+        "highRatio": 0.0903,
+        "spectralCentroidHz": 3307
+      }
+    },
+    "demo": {
+      "kind": "demo",
+      "label": "坦克受击 → 殉爆全流程",
+      "file": "tank-combat-demo.wav",
+      "loop": false,
+      "drivenBy": "跳弹 → 轻击穿 → 冲击波 → 重击穿 → 重坦殉爆（5.4s）",
+      "note": "按游戏内事件顺序还原坦克交火受击与核心殉爆的完整听感",
+      "duration": 5.4,
+      "renderMs": 167,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.1246,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9418,
+        "lowRatio": 0.6823,
+        "highRatio": 0.0868,
+        "spectralCentroidHz": 3218.8
+      }
+    }
+  },
+  "diagnostics": {
+    "deflect": {
+      "peak": 0.78,
+      "lowRatio": 0.0623,
+      "highRatio": 0.5159,
+      "centroidHz": 2545.6
+    },
+    "penetrate": {
+      "lightLowRatio": 0.692,
+      "heavyLowRatio": 0.7928,
+      "lightRms": 0.1058,
+      "heavyRms": 0.1242,
+      "lightDuration": 0.732222,
+      "heavyDuration": 1.048073,
+      "heavyLonger": true
+    },
+    "blast": {
+      "lowRatio": 0.6219,
+      "stereoCorrelation": 0.8916
+    },
+    "explosionLight": {
+      "blastPeak": 0.92,
+      "earlyRms": 0.2103,
+      "midRms": 0.0638,
+      "tailRms": 0.0143,
+      "cookoffPeak": 0.7063,
+      "latePeak": 0.2034,
+      "lowRatio": 0.6155,
+      "stereoCorrelation": 0.8843
+    },
+    "explosionHeavy": {
+      "blastPeak": 0.92,
+      "earlyRms": 0.2396,
+      "midRms": 0.1212,
+      "tailRms": 0.02,
+      "cookoffPeak": 0.7586,
+      "latePeak": 0.47,
+      "lowRatio": 0.678,
+      "stereoCorrelation": 0.9279
+    },
+    "demo": {
+      "prePeak": 0.8308,
+      "explosionPeak": 0.92,
+      "tailRms": 0.0175
+    },
+    "failures": []
+  }
+}

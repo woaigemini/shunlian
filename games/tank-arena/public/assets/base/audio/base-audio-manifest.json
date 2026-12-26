@@ -1,0 +1,547 @@
+{
+  "meta": {
+    "title": "基地防御音效",
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "previewPage": "/base-audio.html",
+    "designSource": "src/base/spec.ts · src/base/defense.ts · src/base/battle.ts",
+    "synthKernel": "src/baseAudio/baseAudio.ts",
+    "player": "src/baseAudio/baseAudioPlayer.ts",
+    "demoScene": "src/baseAudio/demoScene.ts",
+    "bakeScript": "scripts/bake-base-audio.mjs",
+    "style": "精密沙盘 (Precision Sandbox)：干净、有材质层次、绝不糊成一片噪音"
+  },
+  "brief": {
+    "base": {
+      "maxHp": 3000,
+      "defense": 300,
+      "respawnDelay": 4
+    },
+    "turret": {
+      "weaponName": "固定式标准炮",
+      "caliberMm": 75,
+      "damage": 240,
+      "penetration": 178,
+      "muzzleVelocity": 34,
+      "cycleSeconds": 2.4,
+      "engagementRange": 16,
+      "traverseSpeedDegPerSec": 55,
+      "acquireTime": 0.6,
+      "fireToleranceDeg": 2,
+      "muzzleOffset": 1.6
+    }
+  },
+  "acoustics": {
+    "maxHp": 3000,
+    "defense": 300,
+    "respawnDelay": 4,
+    "coreRadius": 1.5,
+    "footprintRadius": 2.4,
+    "spawnApronDistance": 2.6,
+    "engagementRange": 16,
+    "traverseSpeedDegPerSec": 55,
+    "traverseOmega": 0.9599310885968813,
+    "acquireTime": 0.6,
+    "fireToleranceDeg": 2,
+    "muzzleOffset": 1.6,
+    "cycleTime": 2.4,
+    "caliberMm": 75,
+    "muzzleVelocity": 34,
+    "damage": 240,
+    "penetration": 178,
+    "recoilImpulse": 0.9,
+    "heavyCannonDamage": 520,
+    "alarmHpRatio": 0.25
+  },
+  "order": [
+    "idle",
+    "acquire",
+    "acquire-cancel",
+    "traverse-loop",
+    "traverse-cycle",
+    "traverse-slew",
+    "fire",
+    "reload",
+    "hit-deflect",
+    "hit-penetrate",
+    "alarm",
+    "destroyed",
+    "turret-hit-deflect",
+    "turret-hit-penetrate",
+    "turret-explode-main",
+    "turret-explode-secondary",
+    "wall-hit-brick",
+    "wall-hit-ice",
+    "wall-hit-steel",
+    "wall-explode-brick",
+    "wall-explode-ice",
+    "wall-explode-steel",
+    "demo"
+  ],
+  "clips": {
+    "idle": {
+      "kind": "idle",
+      "label": "核心待机低鸣",
+      "file": "base-idle-loop.wav",
+      "loop": true,
+      "drivenBy": "BASE_SPEC（HP 3000 / DEF 300）",
+      "note": "55Hz 反应堆基频 + 五度/八度泛音 + 0.5Hz 慢呼吸 + 冷却气流床，4.0s 无缝循环",
+      "duration": 4,
+      "stats": {
+        "peak": 0.7,
+        "rms": 0.2119,
+        "seamJumpRatio": 0.459,
+        "stereoCorrelation": 0.9156,
+        "lowRatio": 0.9241
+      }
+    },
+    "acquire": {
+      "kind": "acquire",
+      "label": "索敌火控锁定",
+      "file": "base-acquire-lock.wav",
+      "loop": false,
+      "drivenBy": "BASE_TURRET_SPEC.acquireTime = 0.6s",
+      "note": "1175→1320→1480Hz 三段测距脉冲 + 1760→2349Hz 锁定双音 + 继电器落位",
+      "duration": 0.6,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.1438,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9994,
+        "lowRatio": 0.0551
+      }
+    },
+    "acquire-cancel": {
+      "kind": "acquire-cancel",
+      "label": "目标丢失取消锁定",
+      "file": "base-acquire-cancel.wav",
+      "loop": false,
+      "drivenBy": "索敌目标丢失 / 离开射界",
+      "note": "1320→880Hz 双音下行取消 + 继电器释放",
+      "duration": 0.34,
+      "stats": {
+        "peak": 0.72,
+        "rms": 0.1469,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.1049
+      }
+    },
+    "traverse-loop": {
+      "kind": "traverse-loop",
+      "label": "炮塔回转伺服循环",
+      "file": "base-traverse-loop.wav",
+      "loop": true,
+      "drivenBy": "BASE_TURRET_SPEC.traverseSpeedDegPerSec = 55°/s",
+      "note": "120 齿座圈齿频（55°/s 约 18.3Hz）+ 伺服电机 + 摩擦噪声齿频调幅",
+      "duration": 2,
+      "stats": {
+        "peak": 0.82,
+        "rms": 0.272,
+        "seamJumpRatio": 0.423,
+        "stereoCorrelation": 0.9932,
+        "lowRatio": 0.8051
+      },
+      "bakedWith": {
+        "speedFraction": 1,
+        "omegaRadPerSec": 0.9599
+      }
+    },
+    "traverse-cycle": {
+      "kind": "traverse-cycle",
+      "label": "炮塔回转起停动作",
+      "file": "base-traverse-cycle.wav",
+      "loop": false,
+      "drivenBy": "55°/s 回转 + 起停制动",
+      "note": "起步受力闷响 → 加速至 55°/s → 匀速 → 制动落位咔声",
+      "duration": 2.9,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.2164,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.993,
+        "lowRatio": 0.8113
+      }
+    },
+    "traverse-slew": {
+      "kind": "traverse-slew",
+      "label": "短角回转（演示）",
+      "file": "base-traverse-slew.wav",
+      "loop": false,
+      "drivenBy": "演示目标 -24° 方位",
+      "note": "0.56s 内完成 -24° 回转（55°/s），无缝衔接 0.6s 火控锁定",
+      "duration": 0.916372,
+      "stats": {
+        "peak": 0.82,
+        "rms": 0.2104,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9931,
+        "lowRatio": 0.7951
+      },
+      "bakedWith": {
+        "angleDeg": -24
+      }
+    },
+    "fire": {
+      "kind": "fire",
+      "label": "固定式标准炮开火",
+      "file": "base-turret-fire.wav",
+      "loop": false,
+      "drivenBy": "BASE_TURRET_WEAPON（75mm / 弹速 34 格/s）",
+      "note": "75mm 膛口冲击 + 44/88/141Hz 固定炮座共鸣 + 液压复进 + 右侧抛壳三连清响",
+      "duration": 2,
+      "stats": {
+        "peak": 0.86,
+        "rms": 0.0652,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.6871
+      }
+    },
+    "reload": {
+      "kind": "reload",
+      "label": "自动装填循环",
+      "file": "base-turret-reload.wav",
+      "loop": false,
+      "drivenBy": "baseTurretCycleSeconds = 2.4s",
+      "note": "开闩 → 抛壳 → 推弹电机卷链 → 入膛沉响 → 闭锁（落在 2.4s 前一刻）",
+      "duration": 2.4,
+      "stats": {
+        "peak": 0.82,
+        "rms": 0.1316,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.6743
+      }
+    },
+    "hit-deflect": {
+      "kind": "hit-deflect",
+      "label": "基地核心受击 · 未击穿",
+      "file": "base-hit-deflect.wav",
+      "loop": false,
+      "drivenBy": "DEF 300（机枪 0 伤害 / 轻炮约 5）",
+      "note": "高模态金属跳弹「锵—」+ 下滑跳飞音，纯确定性声源（无随机噪声）",
+      "duration": 0.55,
+      "stats": {
+        "peak": 0.74,
+        "rms": 0.0581,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9991,
+        "lowRatio": 0.2008
+      }
+    },
+    "hit-penetrate": {
+      "kind": "hit-penetrate",
+      "label": "基地核心受击 · 击穿",
+      "file": "base-hit-penetrate.wav",
+      "loop": false,
+      "drivenBy": "标准炮 156.44 / 重炮 520 伤害（DEF 300，重型火炮等效 DEF 225）",
+      "note": "厚甲闷爆 + 低频板腔共鸣 118/236/470/940Hz + 确定性爆轰簇 + 谐波应力 + 双音警报",
+      "duration": 1.5,
+      "stats": {
+        "peak": 0.86,
+        "rms": 0.0781,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 1,
+        "lowRatio": 0.7802
+      },
+      "bakedWith": {
+        "damage": 520,
+        "weaponId": "heavy-cannon"
+      }
+    },
+    "alarm": {
+      "kind": "alarm",
+      "label": "耐久告急警报",
+      "file": "base-alarm-loop.wav",
+      "loop": true,
+      "drivenBy": "HP ≤ 25%（750 / 3000）",
+      "note": "620/466Hz 两音循环警报「呜—哇」两遍，1.6s 无缝循环",
+      "duration": 1.6,
+      "stats": {
+        "peak": 0.78,
+        "rms": 0.2981,
+        "seamJumpRatio": 0.643,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.2638
+      }
+    },
+    "destroyed": {
+      "kind": "destroyed",
+      "label": "基地被毁 · 对局结束",
+      "file": "base-destroyed.wav",
+      "loop": false,
+      "drivenBy": "HP 归零 → 立即判负",
+      "note": "核心殉爆 58→19Hz + 确定性爆轰簇与下扫冲击波 + 两次副爆 + 断电滑频 + 确定性垮塌层",
+      "duration": 3.8,
+      "stats": {
+        "peak": 0.9,
+        "rms": 0.093,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9967,
+        "lowRatio": 0.8178
+      }
+    },
+    "turret-hit-deflect": {
+      "kind": "turret-hit-deflect",
+      "label": "炮塔受击 · 未击穿",
+      "file": "base-turret-hit-deflect.wav",
+      "loop": false,
+      "drivenBy": "主炮塔 DEF 300 / 副炮塔 DEF 180（未击穿跳弹）",
+      "note": "炮塔壳体高模态跳弹 1040/1780/2860/4100Hz + 座圈低频体 + 跳飞下滑音，比核心更小更脆",
+      "duration": 0.5,
+      "stats": {
+        "peak": 0.72,
+        "rms": 0.0597,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9994,
+        "lowRatio": 0.1741
+      },
+      "bakedWith": {
+        "role": "main",
+        "penetrating": false,
+        "damage": 0,
+        "weaponId": "machine-gun"
+      }
+    },
+    "turret-hit-penetrate": {
+      "kind": "turret-hit-penetrate",
+      "label": "炮塔受击 · 击穿",
+      "file": "base-turret-hit-penetrate.wav",
+      "loop": false,
+      "drivenBy": "主炮塔 HP 1200 / DEF 300 · 副炮塔 HP 500 / DEF 180",
+      "note": "炮塔壳体闷爆 + 壳体模态 160/320/620/1180/2040Hz + 确定性爆裂簇 + 局部告警滴答",
+      "duration": 1.2,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.0732,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 1,
+        "lowRatio": 0.7207
+      },
+      "bakedWith": {
+        "role": "main",
+        "penetrating": true,
+        "damage": 520,
+        "weaponId": "heavy-cannon"
+      }
+    },
+    "turret-explode-main": {
+      "kind": "turret-explode-main",
+      "label": "主炮塔被摧毁爆炸",
+      "file": "base-turret-explode-main.wav",
+      "loop": false,
+      "drivenBy": "hitTurret.destroyedNow（主炮塔 HP 1200 归零）",
+      "note": "门楼塔顶主炮塔殉爆：66→22Hz 主爆 + 75mm 弹药两连补爆 + 转盘落座 + 残骸余震",
+      "duration": 2.6,
+      "stats": {
+        "peak": 0.9,
+        "rms": 0.0754,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9963,
+        "lowRatio": 0.764
+      },
+      "bakedWith": {
+        "role": "main"
+      }
+    },
+    "turret-explode-secondary": {
+      "kind": "turret-explode-secondary",
+      "label": "副炮塔被摧毁爆炸",
+      "file": "base-turret-explode-secondary.wav",
+      "loop": false,
+      "drivenBy": "hitTurret.destroyedNow（副炮塔 HP 500 归零）",
+      "note": "角楼副炮塔弹链爆燃：较小主爆 + 5 连清脆爆点 + 塔壁碎裂与残骸",
+      "duration": 1.8,
+      "stats": {
+        "peak": 0.82,
+        "rms": 0.0633,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.999,
+        "lowRatio": 0.6556
+      },
+      "bakedWith": {
+        "role": "secondary"
+      }
+    },
+    "wall-hit-brick": {
+      "kind": "wall-hit-brick",
+      "label": "城墙受击 · 砖墙",
+      "file": "base-wall-hit-brick.wav",
+      "loop": false,
+      "drivenBy": "砖墙 DEF 190 / HP 520（基地瓮城砖石墙）",
+      "note": "砖面脆裂 + 砖砌中频闷响 230/460/880Hz + 碎砖滚落，纯确定性声源",
+      "duration": 0.6,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.0769,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 1,
+        "lowRatio": 0.6097
+      },
+      "bakedWith": {
+        "material": "brick",
+        "penetrating": true,
+        "damage": 520,
+        "weaponId": "heavy-cannon"
+      }
+    },
+    "wall-hit-ice": {
+      "kind": "wall-hit-ice",
+      "label": "城墙受击 · 冰壁",
+      "file": "base-wall-hit-ice.wav",
+      "loop": false,
+      "drivenBy": "冰壁 DEF 60 / HP 110（雪山冰晶雪壁）",
+      "note": "冰晶高模态脆鸣 2100/3350/4800/6400Hz + 冰裂脆点 + 下滑冰屑，最亮最脆",
+      "duration": 0.46,
+      "stats": {
+        "peak": 0.82,
+        "rms": 0.0746,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.0315
+      },
+      "bakedWith": {
+        "material": "ice",
+        "penetrating": true,
+        "damage": 520,
+        "weaponId": "heavy-cannon"
+      }
+    },
+    "wall-hit-steel": {
+      "kind": "wall-hit-steel",
+      "label": "城墙受击 · 钢墙",
+      "file": "base-wall-hit-steel.wav",
+      "loop": false,
+      "drivenBy": "钢墙 DEF 200 / HP 1000（地热 / 防暴 / 防爆钢墙）",
+      "note": "非谐波钢板模态 280/540/1120/1870/2960Hz「哐—」长余振 + 钢板低频体",
+      "duration": 0.7,
+      "stats": {
+        "peak": 0.86,
+        "rms": 0.1122,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9999,
+        "lowRatio": 0.7491
+      },
+      "bakedWith": {
+        "material": "steel",
+        "penetrating": true,
+        "damage": 520,
+        "weaponId": "heavy-cannon"
+      }
+    },
+    "wall-explode-brick": {
+      "kind": "wall-explode-brick",
+      "label": "城墙炸毁 · 砖墙",
+      "file": "base-wall-explode-brick.wav",
+      "loop": false,
+      "drivenBy": "砖墙 HP 520 归零 → 墙体移除",
+      "note": "爆裂闷响 + 砖石脆裂簇 + 碎砖滚落（4 连渐弱）+ 低频余震",
+      "duration": 1.4,
+      "stats": {
+        "peak": 0.88,
+        "rms": 0.0797,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 1,
+        "lowRatio": 0.7576
+      },
+      "bakedWith": {
+        "material": "brick"
+      }
+    },
+    "wall-explode-ice": {
+      "kind": "wall-explode-ice",
+      "label": "城墙炸毁 · 冰壁",
+      "file": "base-wall-explode-ice.wav",
+      "loop": false,
+      "drivenBy": "冰壁 HP 110 归零 → 墙体移除",
+      "note": "冰壁爆裂脆点 + 高频碎冰瀑布（密集冰晶模态串）+ 极轻低频",
+      "duration": 1.1,
+      "stats": {
+        "peak": 0.84,
+        "rms": 0.0438,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9986,
+        "lowRatio": 0.3657
+      },
+      "bakedWith": {
+        "material": "ice"
+      }
+    },
+    "wall-explode-steel": {
+      "kind": "wall-explode-steel",
+      "label": "城墙炸毁 · 钢墙",
+      "file": "base-wall-explode-steel.wav",
+      "loop": false,
+      "drivenBy": "钢墙 HP 1000 归零 → 墙体移除",
+      "note": "钢板撕裂爆轰 + 板模态 64/128/236/470/940/1680Hz 长余振 + 残板坠落 + 余震",
+      "duration": 1.9,
+      "stats": {
+        "peak": 0.92,
+        "rms": 0.0918,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9998,
+        "lowRatio": 0.815
+      },
+      "bakedWith": {
+        "material": "steel"
+      }
+    },
+    "demo": {
+      "kind": "demo",
+      "label": "防御全流程演示",
+      "file": "base-defense-demo.wav",
+      "loop": false,
+      "drivenBy": "完整防御循环 13.0s",
+      "note": "待机 → 回转 → 锁定 → 开火 → 装填 → 第二发 → 跳弹/击穿 → 告急 → 被毁",
+      "duration": 13,
+      "stats": {
+        "peak": 0.9,
+        "rms": 0.1569,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9838,
+        "lowRatio": 0.6531
+      }
+    }
+  },
+  "diagnostics": {
+    "acquireDurationOk": true,
+    "reloadDurationOk": true,
+    "demoDurationOk": true,
+    "loopSeamOk": true,
+    "turretExplodeOk": true,
+    "wallHitOrderOk": true,
+    "wallExplodeOrderOk": true,
+    "acquireLockPeak": 0.6666,
+    "reloadLockPeak": 0.82,
+    "standardHit": {
+      "damage": 156.44,
+      "rms": 0.0544,
+      "lowRatio": 0.6069
+    },
+    "heavyHit": {
+      "damage": 520,
+      "rms": 0.0781,
+      "lowRatio": 0.7802
+    },
+    "turretHit": {
+      "standard": {
+        "damage": 156.44,
+        "rms": 0.0657,
+        "lowRatio": 0.5727
+      },
+      "heavy": {
+        "damage": 520,
+        "rms": 0.0732,
+        "lowRatio": 0.7207
+      },
+      "secondaryHeavy": {
+        "damage": 520,
+        "rms": 0.0744,
+        "lowRatio": 0.516
+      }
+    },
+    "failures": []
+  }
+}

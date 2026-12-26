@@ -1,0 +1,816 @@
+{
+  "meta": {
+    "generator": "scripts/bake-finale-art.mjs",
+    "command": "npm run bake:finale",
+    "format": "RGBA",
+    "sheet": {
+      "file": "finale-sheet.png",
+      "width": 1800,
+      "height": 1200
+    },
+    "victoryAtlas": {
+      "file": "victory-atlas.png",
+      "width": 2048,
+      "height": 1024
+    },
+    "explosionAtlas": {
+      "file": "base-destroyed-explosion.png",
+      "width": 2048,
+      "height": 1024
+    }
+  },
+  "palette": {
+    "structure": "#0B1424",
+    "mechanical": "#1B2940",
+    "mechanicalHi": "#2E4364",
+    "mechanicalLight": "#46618A",
+    "ceramic": "#C7D3E4",
+    "ceramicShade": "#8EA0BA",
+    "highlight": "#EDF3FB",
+    "seam": "#07101E",
+    "gold": "#F5C451",
+    "goldLight": "#FDE68A",
+    "goldHot": "#FFF8DC",
+    "goldShade": "#B77B1E",
+    "goldDeep": "#6E4510",
+    "cyan": "#38BDF8",
+    "cyanLight": "#BAE6FD",
+    "cyanDeep": "#0C4A6E",
+    "emerald": "#34D399",
+    "emeraldLight": "#A7F3D0",
+    "emeraldDeep": "#065F46",
+    "fireWhite": "#FFFBE6",
+    "fireCore": "#FFE27A",
+    "fireHot": "#FFC24A",
+    "fire": "#FB923C",
+    "fireDeep": "#EA580C",
+    "ember": "#F97316",
+    "emberDark": "#9A3412",
+    "smokeLight": "#3B4A61",
+    "smoke": "#1B2434",
+    "smokeDeep": "#0E1626",
+    "ash": "#141A26",
+    "scorch": "#100D0D",
+    "char": "#1B1512",
+    "void": "#070C17",
+    "player": "#38BDF8",
+    "playerLight": "#BAE6FD",
+    "enemy": "#FB7185",
+    "enemyLight": "#FECDD3"
+  },
+  "victory": {
+    "rays": {
+      "file": "victory-rays.png",
+      "name": "胜利光辉",
+      "nameEn": "VICTORY RAYS",
+      "width": 1024,
+      "height": 1024,
+      "masterSize": 512,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 512
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 256
+      },
+      "primaryRayCount": 12,
+      "secondaryRayCount": 12,
+      "primaryRayOuter": 498,
+      "secondaryRayOuter": 388,
+      "rayInner": 78,
+      "ringRadii": [
+        286,
+        368,
+        458
+      ],
+      "designNote": "金色 12 主射线（每 30°）+ 天蓝 12 副射线（交错 15°）构成放射底光，叠加三道精密刻度环与 8 向锚点刻度；圆心最亮，边缘完全透明，可在运行时缓慢旋转或做缩放呼吸。",
+      "usage": "放在胜利结算界面的最底层，以屏幕中心 / 徽记中心为锚点叠加，建议透明度 0.75–0.95 并缓慢旋转。"
+    },
+    "emblem": {
+      "file": "victory-emblem.png",
+      "name": "胜利徽记",
+      "nameEn": "VICTORY EMBLEM",
+      "width": 512,
+      "height": 512,
+      "masterSize": 256,
+      "scale": 2,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorMaster": {
+        "x": 128,
+        "y": 128
+      },
+      "outerRadius": 238,
+      "bandOuter": 228,
+      "bandInner": 202,
+      "fieldRadius": 196,
+      "wreathRadius": 180,
+      "leafCountPerSide": 11,
+      "innerDiscRadius": 156,
+      "chevronHalfWidth": 84,
+      "chevronHalfHeight": 78,
+      "designNote": "八角金环奖章：暗色结构外框 + 拉丝金八角环 + 8 颗锚固铆钉；环内为 22 片机械月桂叶（左右各 11 片，自下向上环抱）、顶部金星与底部翠绿宝石；中央深蓝圆盘内是金色双翼 V 字徽记与翠绿核心。",
+      "usage": "叠在胜利光辉之上、绶带之上（徽记底部压住绶带上沿），建议绘制尺寸 240–360 px，可做回弹缩放入场。"
+    },
+    "banner": {
+      "file": "victory-banner.png",
+      "name": "胜利绶带",
+      "nameEn": "VICTORY BANNER",
+      "width": 1024,
+      "height": 320,
+      "masterWidth": 512,
+      "masterHeight": 160,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 160
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 80
+      },
+      "plateHalfWidth": 350,
+      "plateHalfHeight": 108,
+      "plateCut": 26,
+      "tailReach": 474,
+      "tailHalfHeight": 68,
+      "tailNotch": 32,
+      "title": "VICTORY",
+      "subtitle": "战斗胜利 · MISSION COMPLETE",
+      "micro": "// BATTLE RESOLVED //",
+      "designNote": "切角深蓝主面板 + 双层金边 + 四角铆钉；左右各一条金色燕尾绶带，面板顶部嵌一枚金星徽章；中央为金属渐变 VICTORY 大字与「战斗胜利 · MISSION COMPLETE」副标，底纹含精密网格与细金线。",
+      "usage": "横置于胜利结算界面中下方（建议宽 520–760 px），与胜利徽记上下叠放，可做上滑 + 淡入入场。"
+    },
+    "atlas": {
+      "file": "victory-atlas.png",
+      "width": 2048,
+      "height": 1024,
+      "frames": {
+        "rays": {
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 1024
+        },
+        "emblem": {
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "banner": {
+          "x": 1024,
+          "y": 512,
+          "w": 1024,
+          "h": 320
+        }
+      }
+    }
+  },
+  "explosion": {
+    "file": "base-destroyed-explosion.png",
+    "name": "基地摧毁爆炸",
+    "nameEn": "BASE DESTRUCTION EXPLOSION",
+    "image": "base-destroyed-explosion.png",
+    "cols": 4,
+    "rows": 2,
+    "frameCount": 8,
+    "frameSize": 512,
+    "masterSize": 256,
+    "scale": 2,
+    "width": 2048,
+    "height": 1024,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "anchorMaster": {
+      "x": 128,
+      "y": 128
+    },
+    "frameDuration": 0.13,
+    "totalDuration": 1.04,
+    "maxRadius": 242,
+    "safeMargin": 12,
+    "seed": 20261226,
+    "frames": [
+      {
+        "index": 0,
+        "key": "ignition",
+        "label": "核心闪爆",
+        "time": 0,
+        "fireRadius": 64,
+        "intensity": 1,
+        "shockRadius": 84,
+        "shockAlpha": 0.92,
+        "smoke": 0.04,
+        "debris": 0.12,
+        "flash": 1,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 1,
+        "key": "bloom",
+        "label": "火球绽放",
+        "time": 0.13,
+        "fireRadius": 118,
+        "intensity": 0.98,
+        "shockRadius": 124,
+        "shockAlpha": 0.84,
+        "smoke": 0.12,
+        "debris": 0.45,
+        "flash": 0.62,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 2,
+        "key": "peak",
+        "label": "峰值火球",
+        "time": 0.26,
+        "fireRadius": 162,
+        "intensity": 0.9,
+        "shockRadius": 168,
+        "shockAlpha": 0.68,
+        "smoke": 0.26,
+        "debris": 0.85,
+        "flash": 0.26,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 3,
+        "key": "shockwave",
+        "label": "冲击环扩张",
+        "time": 0.39,
+        "fireRadius": 176,
+        "intensity": 0.74,
+        "shockRadius": 204,
+        "shockAlpha": 0.46,
+        "smoke": 0.48,
+        "debris": 1,
+        "flash": 0.06,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 1536,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 4,
+        "key": "burst",
+        "label": "火球碎裂",
+        "time": 0.52,
+        "fireRadius": 158,
+        "intensity": 0.56,
+        "shockRadius": 222,
+        "shockAlpha": 0.24,
+        "smoke": 0.72,
+        "debris": 0.92,
+        "flash": 0,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 5,
+        "key": "collapse",
+        "label": "烟尘翻涌",
+        "time": 0.65,
+        "fireRadius": 118,
+        "intensity": 0.38,
+        "shockRadius": 232,
+        "shockAlpha": 0.08,
+        "smoke": 0.9,
+        "debris": 0.66,
+        "flash": 0,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 6,
+        "key": "smoke",
+        "label": "余烬浓烟",
+        "time": 0.78,
+        "fireRadius": 74,
+        "intensity": 0.22,
+        "shockRadius": 0,
+        "shockAlpha": 0,
+        "smoke": 0.82,
+        "debris": 0.38,
+        "flash": 0,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 7,
+        "key": "embers",
+        "label": "残火散尽",
+        "time": 0.91,
+        "fireRadius": 38,
+        "intensity": 0.12,
+        "shockRadius": 0,
+        "shockAlpha": 0,
+        "smoke": 0.54,
+        "debris": 0.14,
+        "flash": 0,
+        "file": "base-destroyed-explosion.png",
+        "frame": {
+          "x": 1536,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      }
+    ],
+    "designNote": "俯视正交 8 帧翻转书：核心闪爆 → 火球绽放 → 峰值火球 → 八段式冲击环扩张 → 火球碎裂 + 装甲碎片抛射 → 烟尘翻涌 → 余烬浓烟 → 残火散尽。火球用白热芯 + 琥珀外焰 + 12 向爆裂尖刺，冲击环延续基地「八段光环」语言，碎片为切角陶瓷 / 结构钢板。",
+    "usage": "按帧间隔 0.13s 顺序播放 8 帧（4×2 图集，单帧 512×512，锚点即帧中心）；播完后叠加 base-destroyed-scorch.png 焦痕并切换基地残骸（damageLevel = 4）。"
+  },
+  "scorch": {
+    "file": "base-destroyed-scorch.png",
+    "name": "殉爆焦痕",
+    "nameEn": "SCORCH DECAL",
+    "width": 512,
+    "height": 512,
+    "masterSize": 256,
+    "scale": 2,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "anchorMaster": {
+      "x": 128,
+      "y": 128
+    },
+    "maxRadius": 240,
+    "safeMargin": 12,
+    "crackCount": 11,
+    "emberCrackCount": 5,
+    "shardCount": 14,
+    "seed": 20261227,
+    "designNote": "不规则放射状焦黑冲击痕：中心炭黑 + 外圈烟熏渐变、11 条放射裂纹（其中 5 条残留橙色余温）、14 块切角装甲 / 结构碎片与少量警戒黄斜纹残片，完整落在 512 帧内且四角全透明。",
+    "usage": "爆炸序列播完后永久叠加在基地残骸下方（锚点对齐基地核心中心，建议直径约 420–520 px），可与残骸一起淡入。"
+  },
+  "files": [
+    {
+      "file": "victory-rays.png",
+      "label": "胜利光辉",
+      "size": "1024 × 1024",
+      "kind": "sprite",
+      "note": "透明底放射底光 · 锚点 (512, 512)"
+    },
+    {
+      "file": "victory-emblem.png",
+      "label": "胜利徽记",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "透明底八角金环奖章 · 锚点 (256, 256)"
+    },
+    {
+      "file": "victory-banner.png",
+      "label": "胜利绶带",
+      "size": "1024 × 320",
+      "kind": "sprite",
+      "note": "透明底燕尾绶带 + VICTORY 标题 · 锚点居中"
+    },
+    {
+      "file": "victory-atlas.png",
+      "label": "胜利套件图集",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "光辉 / 徽记 / 绶带三合一图集"
+    },
+    {
+      "file": "base-destroyed-explosion.png",
+      "label": "基地摧毁爆炸序列帧",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 列 × 2 行 × 512 帧 · 8 帧 · 0.13s/帧"
+    },
+    {
+      "file": "base-destroyed-scorch.png",
+      "label": "殉爆焦痕贴花",
+      "size": "512 × 512",
+      "kind": "decal",
+      "note": "透明底永久焦痕 · 锚点 (256, 256)"
+    },
+    {
+      "file": "finale-atlas.json",
+      "label": "图集与帧元数据",
+      "size": "JSON",
+      "kind": "metadata",
+      "note": "锚点 / 帧矩形 / 时间轴 / 色板 / 像素自检"
+    },
+    {
+      "file": "finale-sheet.png",
+      "label": "终局美术总图",
+      "size": "1800 × 1200",
+      "kind": "sheet",
+      "note": "胜利套件 + 爆炸序列 + 焦痕 + 色板一览"
+    }
+  ],
+  "stats": {
+    "rays": {
+      "width": 1024,
+      "height": 1024,
+      "margin": 8,
+      "bounds": {
+        "minX": 40,
+        "minY": 40,
+        "maxX": 983,
+        "maxY": 983
+      },
+      "center": {
+        "x": 511.5,
+        "y": 511.5
+      },
+      "opaque": 530402,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 87,
+      "maxAlpha": 237,
+      "meanAlpha": 20.17,
+      "inside": true
+    },
+    "emblem": {
+      "width": 512,
+      "height": 512,
+      "margin": 8,
+      "bounds": {
+        "minX": 29,
+        "minY": 29,
+        "maxX": 482,
+        "maxY": 482
+      },
+      "center": {
+        "x": 255.5,
+        "y": 255.5
+      },
+      "opaque": 168532,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 255,
+      "maxAlpha": 255,
+      "meanAlpha": 162.85,
+      "inside": true
+    },
+    "banner": {
+      "width": 1024,
+      "height": 320,
+      "margin": 8,
+      "bounds": {
+        "minX": 32,
+        "minY": 35,
+        "maxX": 991,
+        "maxY": 301
+      },
+      "center": {
+        "x": 511.5,
+        "y": 168
+      },
+      "opaque": 205002,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 255,
+      "maxAlpha": 255,
+      "meanAlpha": 150.43,
+      "inside": true
+    },
+    "scorch": {
+      "width": 512,
+      "height": 512,
+      "margin": 12,
+      "bounds": {
+        "minX": 21,
+        "minY": 21,
+        "maxX": 490,
+        "maxY": 490
+      },
+      "center": {
+        "x": 255.5,
+        "y": 255.5
+      },
+      "opaque": 173840,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 255,
+      "maxAlpha": 255,
+      "meanAlpha": 130.99,
+      "inside": true
+    },
+    "frames": [
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 45,
+          "minY": 45,
+          "maxX": 466,
+          "maxY": 466
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 103952,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 34.3,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 82,
+          "minY": 82,
+          "maxX": 429,
+          "maxY": 429
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 85948,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 51.31,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 57,
+          "minY": 57,
+          "maxX": 454,
+          "maxY": 454
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 124008,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 86.34,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 44,
+          "minY": 44,
+          "maxX": 467,
+          "maxY": 467
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 141792,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 100.24,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 27,
+          "minY": 27,
+          "maxX": 484,
+          "maxY": 484
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 129175,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 83.51,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 18,
+          "minY": 18,
+          "maxX": 493,
+          "maxY": 493
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 107484,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 67.52,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 58,
+          "minY": 50,
+          "maxX": 471,
+          "maxY": 478
+        },
+        "center": {
+          "x": 264.5,
+          "y": 264
+        },
+        "opaque": 95539,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 185,
+        "maxAlpha": 237,
+        "meanAlpha": 56.34,
+        "inside": true
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 75,
+          "minY": 89,
+          "maxX": 441,
+          "maxY": 413
+        },
+        "center": {
+          "x": 258,
+          "y": 251
+        },
+        "opaque": 92339,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 126,
+        "maxAlpha": 189,
+        "meanAlpha": 38.05,
+        "inside": true
+      }
+    ],
+    "diffs": [
+      {
+        "pair": [
+          0,
+          1
+        ],
+        "pixels": 106356
+      },
+      {
+        "pair": [
+          1,
+          2
+        ],
+        "pixels": 132715
+      },
+      {
+        "pair": [
+          2,
+          3
+        ],
+        "pixels": 128984
+      },
+      {
+        "pair": [
+          3,
+          4
+        ],
+        "pixels": 156689
+      },
+      {
+        "pair": [
+          4,
+          5
+        ],
+        "pixels": 162187
+      },
+      {
+        "pair": [
+          5,
+          6
+        ],
+        "pixels": 94198
+      },
+      {
+        "pair": [
+          6,
+          7
+        ],
+        "pixels": 89763
+      }
+    ],
+    "firstLast": 117308
+  }
+}

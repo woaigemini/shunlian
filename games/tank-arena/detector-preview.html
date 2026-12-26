@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='5' y='7' width='10' height='10' rx='2' fill='%231b2940' stroke='%23fdba74' stroke-width='1.4'/%3E%3Ccircle cx='13' cy='12' r='2.6' fill='%23ff7a2f'/%3E%3C/svg%3E"
+    />
+    <title>炮台转盘探测器 · 美术贴图预览</title>
+  </head>
+  <body>
+    <div class="dab-shell">
+      <header class="dab-topbar">
+        <div class="dab-brand">
+          <span class="dab-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="4.5" y="7" width="15" height="10" rx="2.4" fill="#1B2940" stroke="#FDBA74" stroke-width="1.4" />
+              <circle cx="14" cy="12" r="3.2" fill="#FF7A2F" stroke="#FFF1E0" stroke-width="1" />
+              <circle cx="14" cy="12" r="1.1" fill="#FFF1E0" />
+              <path d="M8.6 9.2h1.8M8.6 14.8h1.8" stroke="#8EA0BA" stroke-width="1" />
+            </svg>
+          </span>
+          <h1 class="dab-title">坦克对战</h1>
+          <span class="dab-divider" aria-hidden="true"></span>
+          <span class="dab-sub">炮台转盘探测器 · 美术贴图</span>
+        </div>
+        <span class="dab-code" aria-hidden="true">DETECTOR LAB / 08</span>
+      </header>
+
+      <main class="dab-main">
+        <section class="dab-intro">
+          <div>
+            <p class="eyebrow">PRECISION SANDBOX / DETECTOR ASSETS</p>
+            <h2 class="intro-title">炮台转盘探测器贴图 · 红外 / 雷达</h2>
+            <p class="intro-desc">
+              依据 <code>src/turret/detector.ts</code> 的两种探测器规格，沿用底盘与炮塔同一套「精密沙盘」美术规范绘制：
+              <strong>红外探测器</strong>（轻量陶瓷扫描头 + 琥珀橙红外镜头 + 尾部散热鳍片 + ±30° 扇扫刻线，0.08t / 0.010 PU / 80 格）、
+              <strong>雷达探测器</strong>（更大更重的八角底座 + 8 段陶瓷外环 + 四段青辉光环 + 中央发射阵 + IFF 应答舱，0.20t / 0.025 PU / 60 格）。
+              两者均固定在<strong>共用炮台转盘正前方盘缘</strong>，随转盘一起回转（不绑在某座炮塔上）。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot ceramic"></i>陶瓷装甲 + 机械蓝灰沿用精密沙盘色板</span>
+            <span class="legend-item"><i class="legend-dot ir"></i>红外 · 热成像琥珀橙 #FF7A2F</span>
+            <span class="legend-item"><i class="legend-dot radar"></i>雷达 · 电波青 #22D3EE</span>
+          </div>
+        </section>
+
+        <section class="dab-toolbar" aria-label="预览控制">
+          <label class="ctrl">
+            <span class="ctrl-label">转盘朝向</span>
+            <input id="ctrl-angle" type="range" min="0" max="360" value="0" />
+            <output id="out-angle">0°</output>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-guides" type="checkbox" checked />
+            <span>尺寸辅助线</span>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-auto" type="checkbox" />
+            <span>自动回转</span>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-glow" type="checkbox" checked />
+            <span>发光件辉光</span>
+          </label>
+        </section>
+
+        <section class="stage-card" aria-label="双器件对照">
+          <div class="stage-head">
+            <div class="stage-heading">
+              <span class="stage-index">01</span>
+              <h3>双器件贴图对照</h3>
+              <span class="stage-sub">母版 64 × 64 · 锚点 (32, 32) · 输出 256 × 256 @4× RGBA</span>
+            </div>
+            <span class="stage-badge">红外 0.08t · 雷达 0.20t</span>
+          </div>
+          <div class="stage-wrap">
+            <canvas id="stage-pair" width="1120" height="470" aria-label="红外与雷达探测器贴图对照画布"></canvas>
+          </div>
+          <p class="telemetry" id="pair-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="dab-sec">② 装到炮台转盘上 · 四类底盘（随转盘一起回转）</h3>
+        <section class="stage-card" aria-label="四类底盘转盘安装">
+          <div class="stage-wrap">
+            <canvas id="stage-chassis" width="1120" height="560" aria-label="四类底盘转盘安装探测器画布"></canvas>
+          </div>
+          <p class="telemetry" id="chassis-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="dab-sec">③ 器件独立图层与规格标定</h3>
+        <section class="layer-grid" aria-label="器件图层">
+          <article class="layer-card">
+            <header class="lc-head">
+              <span class="lc-index ir">IR</span>
+              <h4>红外探测器 · 精度型</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-ir" width="300" height="300" aria-label="红外探测器贴图"></canvas></div>
+            <p class="lc-note" id="note-ir"></p>
+            <dl class="lc-specs" id="spec-ir"></dl>
+          </article>
+          <article class="layer-card">
+            <header class="lc-head">
+              <span class="lc-index radar">RD</span>
+              <h4>雷达探测器 · 覆盖型</h4>
+            </header>
+            <div class="lc-stage"><canvas id="layer-radar" width="300" height="300" aria-label="雷达探测器贴图"></canvas></div>
+            <p class="lc-note" id="note-radar"></p>
+            <dl class="lc-specs" id="spec-radar"></dl>
+          </article>
+        </section>
+
+        <footer class="dab-foot">
+          <span>MASTER 64 × 64 · ANCHOR (32, 32) · 与底盘母版 1:1 同尺度 · OUTPUT 256 × 256 @4× · RGBA</span>
+          <span>paintDetector / paintDetectorOnPlatform · 烘焙产物 public/assets/detectors/</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/detectorArt/preview.ts"></script>
+  </body>
+</html>

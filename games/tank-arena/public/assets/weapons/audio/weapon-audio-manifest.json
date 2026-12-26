@@ -1,0 +1,427 @@
+{
+  "meta": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "format": "PCM WAV (little-endian)",
+    "weaponAudioModule": "src/weapons/weaponAudio.ts（开火/装填纯合成内核）与 src/weapons/weaponAudioPlayer.ts（Web Audio 实时播放）",
+    "turretAudioModule": "src/turret/turretAudio.ts（方向机转动纯合成内核）与 src/turret/turretAudioPlayer.ts（Web Audio 实时播放）",
+    "moduleBoundaryNote": "武器与炮台声音模块各自归属专属目录，互不跨目录引用；炮塔转动所需功率以纯数值 powerPU 传入",
+    "ballisticsRule": "子弹直线匀速飞行、撞墙即被阻挡销毁；音效仅描述击发/后坐/装填/方向机转动，不包含任何墙面弹射音效逻辑",
+    "referencePowerPU": 0.6,
+    "previewPage": "/weapon-audio.html"
+  },
+  "weaponOrder": [
+    "machine-gun",
+    "light-cannon",
+    "standard-cannon",
+    "heavy-cannon"
+  ],
+  "weapons": {
+    "machine-gun": {
+      "name": "机枪",
+      "caliberMm": 12.7,
+      "mass": 0.35,
+      "inertiaFactor": 0.85,
+      "recoilImpulse": 0.015,
+      "acousticNote": "12.7mm 重机枪：清脆密集的高压燃气爆点 + 枪机往复金属撞击，节奏快而干净，不带重炮闷尾",
+      "reloadNote": "弹箱解脱咔哒 → 弹链铜壳入槽连续细碎金属哗啦 → 供弹盖拍合 → 拉机柄后拉/回位双段上膛",
+      "timing": {
+        "fireInterval": 0.1,
+        "magazineSize": 60,
+        "reloadTime": 2.5,
+        "cycleDuration": 8.4,
+        "reloadRule": "reload.wav 时长严格等于 reloadTime，装填开始时播放，结束时闭锁声响起代表装填完成"
+      },
+      "turretLoadout": {
+        "spec": {
+          "id": "machine-gun",
+          "name": "机枪",
+          "mass": 1.35,
+          "inertiaFactor": 0.85,
+          "traverseEfficiency": 1,
+          "traverseFactor": 1,
+          "mountType": "universal"
+        },
+        "referencePowerPU": 0.6,
+        "maxSpeedRad": 2.4637,
+        "maxSpeedDeg": 141.16,
+        "maxTurnAcceleration": 17.6078,
+        "inertia": 0.918,
+        "traverseLoopRefOmega": 1.5275,
+        "traversePlaybackRateRule": "traverse-loop.wav 为 0.62*maxSpeed 匀速参考，实时循环播放时 playbackRate ≈ max(0.2, |omega| / traverseLoopRefOmega)，gain 随角速度调节；更推荐用 TurretTraverseSynth 实时物理驱动"
+      },
+      "files": {
+        "fireSingle": {
+          "file": "machine-gun-fire-single.wav",
+          "kind": "single",
+          "duration": 0.32,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.0767,
+            "stereoCorrelation": 0.9997
+          }
+        },
+        "reload": {
+          "file": "machine-gun-reload.wav",
+          "kind": "reload",
+          "duration": 2.5,
+          "stats": {
+            "peak": 0.82,
+            "rms": 0.0483,
+            "stereoCorrelation": 0.9924
+          },
+          "readyAtSec": 2.5
+        },
+        "burst": {
+          "file": "machine-gun-burst.wav",
+          "kind": "burst",
+          "duration": 2.45,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1098,
+            "stereoCorrelation": 0.9996
+          }
+        },
+        "traverseLoop": {
+          "file": "machine-gun-traverse-loop.wav",
+          "kind": "traverseLoop",
+          "duration": 2,
+          "stats": {
+            "peak": 0.2041,
+            "rms": 0.121,
+            "stereoCorrelation": 0.9982
+          },
+          "refOmega": 1.5275,
+          "seamJumpRatio": 1.415
+        },
+        "traverseCycle": {
+          "file": "machine-gun-traverse-cycle.wav",
+          "kind": "traverseCycle",
+          "duration": 5.8,
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3192,
+            "stereoCorrelation": 0.9952
+          }
+        },
+        "combatDemo": {
+          "file": "machine-gun-combat-demo.wav",
+          "kind": "combatDemo",
+          "duration": 7.4,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1555,
+            "stereoCorrelation": 0.9981
+          }
+        }
+      }
+    },
+    "light-cannon": {
+      "name": "轻炮",
+      "caliberMm": 25,
+      "mass": 0.9,
+      "inertiaFactor": 0.95,
+      "recoilImpulse": 0.25,
+      "acousticNote": "25mm 轻炮：紧凑脆亮的「砰—铛」机炮声，点火锐利、低频紧致，复进轻快，1 秒内完成装填闭锁",
+      "reloadNote": "炮闩轻开咔哒 → 空弹壳清亮叮当 → 炮弹推入滑槽金属摩擦 → 炮闩轻脆闭锁",
+      "timing": {
+        "fireInterval": 0.85,
+        "magazineSize": 1,
+        "reloadTime": 0.85,
+        "cycleDuration": 0.85,
+        "reloadRule": "reload.wav 时长严格等于 reloadTime，装填开始时播放，结束时闭锁声响起代表装填完成"
+      },
+      "turretLoadout": {
+        "spec": {
+          "id": "light-cannon",
+          "name": "轻炮",
+          "mass": 1.9,
+          "inertiaFactor": 0.95,
+          "traverseEfficiency": 1,
+          "traverseFactor": 1,
+          "mountType": "universal"
+        },
+        "referencePowerPU": 0.6,
+        "maxSpeedRad": 1.7257,
+        "maxSpeedDeg": 98.88,
+        "maxTurnAcceleration": 10.4654,
+        "inertia": 1.444,
+        "traverseLoopRefOmega": 1.0699,
+        "traversePlaybackRateRule": "traverse-loop.wav 为 0.62*maxSpeed 匀速参考，实时循环播放时 playbackRate ≈ max(0.2, |omega| / traverseLoopRefOmega)，gain 随角速度调节；更推荐用 TurretTraverseSynth 实时物理驱动"
+      },
+      "files": {
+        "fireSingle": {
+          "file": "light-cannon-fire-single.wav",
+          "kind": "single",
+          "duration": 0.75,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.092,
+            "stereoCorrelation": 0.9998
+          }
+        },
+        "reload": {
+          "file": "light-cannon-reload.wav",
+          "kind": "reload",
+          "duration": 0.85,
+          "stats": {
+            "peak": 0.82,
+            "rms": 0.1041,
+            "stereoCorrelation": 0.9991
+          },
+          "readyAtSec": 0.85
+        },
+        "burst": {
+          "file": "light-cannon-burst.wav",
+          "kind": "burst",
+          "duration": 1.73,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1121,
+            "stereoCorrelation": 0.9996
+          }
+        },
+        "traverseLoop": {
+          "file": "light-cannon-traverse-loop.wav",
+          "kind": "traverseLoop",
+          "duration": 2,
+          "stats": {
+            "peak": 0.1955,
+            "rms": 0.1201,
+            "stereoCorrelation": 0.9994
+          },
+          "refOmega": 1.0699,
+          "seamJumpRatio": 0.666
+        },
+        "traverseCycle": {
+          "file": "light-cannon-traverse-cycle.wav",
+          "kind": "traverseCycle",
+          "duration": 5.8,
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3322,
+            "stereoCorrelation": 0.9986
+          }
+        },
+        "combatDemo": {
+          "file": "light-cannon-combat-demo.wav",
+          "kind": "combatDemo",
+          "duration": 4.75,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1688,
+            "stereoCorrelation": 0.9989
+          }
+        }
+      }
+    },
+    "standard-cannon": {
+      "name": "标准炮",
+      "caliberMm": 75,
+      "mass": 2.2,
+      "inertiaFactor": 1,
+      "recoilImpulse": 0.9,
+      "acousticNote": "75mm 标准炮：精准饱满的中低频主炮轰鸣 + 出膛超音速脆响，声像干净不浑浊，1.9 秒标准装填节拍",
+      "reloadNote": "重炮闩开锁落闩 → 空黄铜弹壳退出清响 → 定装炮弹滑入托弹盘沉响 → 炮闩沉重闭合锁定",
+      "timing": {
+        "fireInterval": 1.9,
+        "magazineSize": 1,
+        "reloadTime": 1.9,
+        "cycleDuration": 1.9,
+        "reloadRule": "reload.wav 时长严格等于 reloadTime，装填开始时播放，结束时闭锁声响起代表装填完成"
+      },
+      "turretLoadout": {
+        "spec": {
+          "id": "standard-cannon",
+          "name": "标准炮",
+          "mass": 3.2,
+          "inertiaFactor": 1,
+          "traverseEfficiency": 1,
+          "traverseFactor": 1,
+          "mountType": "universal"
+        },
+        "referencePowerPU": 0.6,
+        "maxSpeedRad": 1.0048,
+        "maxSpeedDeg": 57.57,
+        "maxTurnAcceleration": 5.0312,
+        "inertia": 2.56,
+        "traverseLoopRefOmega": 0.623,
+        "traversePlaybackRateRule": "traverse-loop.wav 为 0.62*maxSpeed 匀速参考，实时循环播放时 playbackRate ≈ max(0.2, |omega| / traverseLoopRefOmega)，gain 随角速度调节；更推荐用 TurretTraverseSynth 实时物理驱动"
+      },
+      "files": {
+        "fireSingle": {
+          "file": "standard-cannon-fire-single.wav",
+          "kind": "single",
+          "duration": 0.866,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.1427,
+            "stereoCorrelation": 1
+          }
+        },
+        "reload": {
+          "file": "standard-cannon-reload.wav",
+          "kind": "reload",
+          "duration": 1.9,
+          "stats": {
+            "peak": 0.82,
+            "rms": 0.084,
+            "stereoCorrelation": 0.999
+          },
+          "readyAtSec": 1.9
+        },
+        "burst": {
+          "file": "standard-cannon-burst.wav",
+          "kind": "burst",
+          "duration": 2.98,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1223,
+            "stereoCorrelation": 0.9998
+          }
+        },
+        "traverseLoop": {
+          "file": "standard-cannon-traverse-loop.wav",
+          "kind": "traverseLoop",
+          "duration": 2,
+          "stats": {
+            "peak": 0.189,
+            "rms": 0.1184,
+            "stereoCorrelation": 0.9999
+          },
+          "refOmega": 0.623,
+          "seamJumpRatio": 0.495
+        },
+        "traverseCycle": {
+          "file": "standard-cannon-traverse-cycle.wav",
+          "kind": "traverseCycle",
+          "duration": 5.8,
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3249,
+            "stereoCorrelation": 0.9998
+          }
+        },
+        "combatDemo": {
+          "file": "standard-cannon-combat-demo.wav",
+          "kind": "combatDemo",
+          "duration": 6.85,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1798,
+            "stereoCorrelation": 0.9997
+          }
+        }
+      }
+    },
+    "heavy-cannon": {
+      "name": "重炮",
+      "caliberMm": 128,
+      "mass": 5.5,
+      "inertiaFactor": 1.3,
+      "recoilImpulse": 3.2,
+      "acousticNote": "128mm 重炮：雷霆般的深低频膛压冲击（次低频下潜至 ~27Hz）+ 粗重身管钢音震颤，巨大后坐冲撞与漫长 3.5s 装填威压",
+      "reloadNote": "重型立楔炮闩沉重开启 → 大口径弹壳沉重落地滚动金属声 → 重型弹头吊装推入（低沉闷响）→ 发射药装入 → 炮闩沉重闭锁",
+      "timing": {
+        "fireInterval": 2.7,
+        "magazineSize": 1,
+        "reloadTime": 2.7,
+        "cycleDuration": 2.7,
+        "reloadRule": "reload.wav 时长严格等于 reloadTime，装填开始时播放，结束时闭锁声响起代表装填完成"
+      },
+      "turretLoadout": {
+        "spec": {
+          "id": "heavy-cannon",
+          "name": "重炮",
+          "mass": 6.5,
+          "inertiaFactor": 1.3,
+          "traverseEfficiency": 1,
+          "traverseFactor": 1,
+          "mountType": "universal"
+        },
+        "referencePowerPU": 0.6,
+        "maxSpeedRad": 0.1749,
+        "maxSpeedDeg": 10.02,
+        "maxTurnAcceleration": 0.6627,
+        "inertia": 6.76,
+        "traverseLoopRefOmega": 0.1084,
+        "traversePlaybackRateRule": "traverse-loop.wav 为 0.62*maxSpeed 匀速参考，实时循环播放时 playbackRate ≈ max(0.2, |omega| / traverseLoopRefOmega)，gain 随角速度调节；更推荐用 TurretTraverseSynth 实时物理驱动"
+      },
+      "files": {
+        "fireSingle": {
+          "file": "heavy-cannon-fire-single.wav",
+          "kind": "single",
+          "duration": 1.418,
+          "stats": {
+            "peak": 0.84,
+            "rms": 0.2012,
+            "stereoCorrelation": 0.9999
+          }
+        },
+        "reload": {
+          "file": "heavy-cannon-reload.wav",
+          "kind": "reload",
+          "duration": 2.7,
+          "stats": {
+            "peak": 0.82,
+            "rms": 0.0796,
+            "stereoCorrelation": 0.999
+          },
+          "readyAtSec": 2.7
+        },
+        "burst": {
+          "file": "heavy-cannon-burst.wav",
+          "kind": "burst",
+          "duration": 4.43,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.1726,
+            "stereoCorrelation": 0.9998
+          }
+        },
+        "traverseLoop": {
+          "file": "heavy-cannon-traverse-loop.wav",
+          "kind": "traverseLoop",
+          "duration": 2,
+          "stats": {
+            "peak": 0.1865,
+            "rms": 0.1185,
+            "stereoCorrelation": 1
+          },
+          "refOmega": 0.1084,
+          "seamJumpRatio": 1.511
+        },
+        "traverseCycle": {
+          "file": "heavy-cannon-traverse-cycle.wav",
+          "kind": "traverseCycle",
+          "duration": 5.8,
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.234,
+            "stereoCorrelation": 1
+          }
+        },
+        "combatDemo": {
+          "file": "heavy-cannon-combat-demo.wav",
+          "kind": "combatDemo",
+          "duration": 8.45,
+          "stats": {
+            "peak": 0.86,
+            "rms": 0.2154,
+            "stereoCorrelation": 0.9999
+          }
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "singleFireLowBandRatios": [
+      0.2739,
+      0.4559,
+      0.6277,
+      0.7021
+    ],
+    "traverseLoopSeamAllOk": true
+  }
+}

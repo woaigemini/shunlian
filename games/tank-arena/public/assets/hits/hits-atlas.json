@@ -1,0 +1,348 @@
+{
+  "meta": {
+    "image": "hits-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 1024,
+      "h": 512
+    },
+    "masterSize": 64,
+    "frameSize": 256,
+    "scale": 4,
+    "anchor": {
+      "x": 128,
+      "y": 128
+    },
+    "anchorMaster": {
+      "x": 32,
+      "y": 32
+    },
+    "anchorDescription": "受击点（爆点 / 命中标记 / 方向指示的中心）在精灵贴图中的像素位置；母版 64×64 的几何中心",
+    "safeRadiusMaster": 30,
+    "safeRadiusPx": 120,
+    "spriteCount": 7,
+    "facing": "爆点 / 标记 / 方向指示均以锚点为中心；受击方向指示贴图 +X 为指向攻击来源方向",
+    "compose": "受击爆点以命中点为中心、rotation = 炮弹入射方向（未击穿火花束朝 -X 反向弹开）；命中标记画在玩家准星处；方向指示围绕玩家车体、rotation = 指向攻击来源的角度。"
+  },
+  "palette": {
+    "structure": "#0B1424",
+    "mechanical": "#1B2940",
+    "mechanicalHi": "#2E4364",
+    "mechanicalLight": "#46618A",
+    "ceramic": "#C7D3E4",
+    "ceramicShade": "#8EA0BA",
+    "highlight": "#EDF3FB",
+    "seam": "#07101E",
+    "coreHot": "#FFFFFF",
+    "flash": "#FEF9C3",
+    "fireLight": "#FDE68A",
+    "fireMid": "#FBBF24",
+    "fire": "#F97316",
+    "fireDeep": "#9A3412",
+    "ember": "#FB923C",
+    "deflectCore": "#FFFFFF",
+    "deflectLight": "#E0F2FE",
+    "deflect": "#93C5FD",
+    "deflectDeep": "#1D4ED8",
+    "dust": "#94A3B8",
+    "dustLight": "#E2E8F0",
+    "dustDeep": "#475569",
+    "markerPenetrate": "#FDE047",
+    "markerDeflect": "#CBD5E1",
+    "markerKill": "#FB7185",
+    "direction": "#FB7185",
+    "directionLight": "#FECDD3",
+    "directionDeep": "#881337",
+    "damageVignette": "#F43F5E",
+    "scorch": "#120E0D",
+    "smoke": "#334155",
+    "smokeDeep": "#1E293B"
+  },
+  "impacts": {
+    "penetrate": {
+      "kind": "penetrate",
+      "key": "impact-penetrate",
+      "file": "hit-penetrate.png",
+      "label": "击穿受击",
+      "nameEn": "PENETRATED IMPACT",
+      "burstRadius": 14,
+      "spikeCount": 9,
+      "shards": 6,
+      "sparks": 10,
+      "ringRadius": 21,
+      "accent": "#FB923C",
+      "designNote": "炮弹击穿装甲：白热弹着点 + 橙红锯齿爆闪 + 四段破甲环 + 陶瓷 / 机械破片 + 熔融火花，暖色表示有效伤害。"
+    },
+    "deflect": {
+      "kind": "deflect",
+      "key": "impact-deflect",
+      "file": "hit-deflect.png",
+      "label": "未击穿跳弹",
+      "nameEn": "DEFLECTED IMPACT",
+      "burstRadius": 10,
+      "spikeCount": 6,
+      "shards": 3,
+      "sparks": 8,
+      "ringRadius": 17,
+      "accent": "#93C5FD",
+      "designNote": "穿深不足被装甲挡下：冷白钢蓝闪点 + 朝入射反向拉长的弹开火花束 + 双弧弹开环 + 少量灰白碎屑，冷色表示 0 伤害。"
+    },
+    "wall": {
+      "kind": "wall",
+      "key": "impact-wall",
+      "file": "hit-wall.png",
+      "label": "墙体命中",
+      "nameEn": "WALL IMPACT",
+      "burstRadius": 12,
+      "spikeCount": 7,
+      "shards": 5,
+      "sparks": 6,
+      "ringRadius": 15,
+      "accent": "#CBD5E1",
+      "designNote": "炮弹撞墙销毁：灰白尘土爆点 + 墙体碎屑（切角小块）+ 少量火星 + 分段尘环，中性灰不抢坦克受击的暖 / 冷语义。"
+    }
+  },
+  "markers": {
+    "penetrate": {
+      "kind": "penetrate",
+      "key": "marker-penetrate",
+      "file": "hit-marker-penetrate.png",
+      "label": "命中 · 击穿",
+      "nameEn": "HITMARKER · PENETRATE",
+      "color": "#FDE047",
+      "light": "#FEF9C3",
+      "armOuter": 22,
+      "armInner": 8.5,
+      "armWidth": 3.2,
+      "designNote": "玩家炮弹击穿敌方目标：琥珀色四斜刻线 + 中心圆点 + 细环，准星处弹出即表示造成有效伤害。"
+    },
+    "deflect": {
+      "kind": "deflect",
+      "key": "marker-deflect",
+      "file": "hit-marker-deflect.png",
+      "label": "命中 · 未击穿",
+      "nameEn": "HITMARKER · DEFLECT",
+      "color": "#CBD5E1",
+      "light": "#F1F5F9",
+      "armOuter": 19,
+      "armInner": 9,
+      "armWidth": 2.8,
+      "designNote": "玩家炮弹被敌方装甲挡下：冷灰色短刻线 + 空心环（无中心亮点），提示「打中了但没打穿」。"
+    },
+    "kill": {
+      "kind": "kill",
+      "key": "marker-kill",
+      "file": "hit-marker-kill.png",
+      "label": "命中 · 击毁",
+      "nameEn": "HITMARKER · KILL",
+      "color": "#FB7185",
+      "light": "#FECDD3",
+      "armOuter": 25,
+      "armInner": 7.5,
+      "armWidth": 3.6,
+      "designNote": "本发命中直接打空敌方核心：玫红加长四斜刻线 + 外圈四段弧 + 中心实心点，与核心殉爆的阵营色同源。"
+    }
+  },
+  "direction": {
+    "key": "direction",
+    "file": "hit-direction.png",
+    "label": "受击方向指示",
+    "nameEn": "DAMAGE DIRECTION",
+    "radius": 20,
+    "spanDeg": 58,
+    "thickness": 3.4,
+    "arrowBaseRadius": 21,
+    "arrowTipRadius": 30,
+    "arrowHalfWidth": 6.5,
+    "color": "#FB7185",
+    "light": "#FECDD3",
+    "note": "玩家坦克被命中时围绕车体显示：弧段 + 外指箭头指向攻击来源方向（贴图 +X 为指向方向），随时间收缩淡出；被击穿时更亮更粗。"
+  },
+  "feedback": {
+    "penetrateLife": 0.28,
+    "deflectLife": 0.22,
+    "wallLife": 0.2,
+    "markerLife": 0.34,
+    "killMarkerLife": 0.5,
+    "tankFlashLife": 0.16,
+    "directionLife": 0.95,
+    "vignetteLife": 0.42,
+    "shakeHit": 3.2,
+    "shakePenetrate": 5.4,
+    "shakeExplode": 10,
+    "shakeLife": 0.3,
+    "directionRadiusCells": 2.1,
+    "markerScale": 1.35,
+    "impactScale": 1.5
+  },
+  "frames": {
+    "impact-penetrate": {
+      "file": "hit-penetrate.png",
+      "group": "impact",
+      "label": "击穿受击",
+      "nameEn": "PENETRATED IMPACT",
+      "accent": "#FB923C",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "炮弹击穿装甲：白热弹着点 + 橙红锯齿爆闪 + 四段破甲环 + 陶瓷 / 机械破片 + 熔融火花，暖色表示有效伤害。"
+    },
+    "impact-deflect": {
+      "file": "hit-deflect.png",
+      "group": "impact",
+      "label": "未击穿跳弹",
+      "nameEn": "DEFLECTED IMPACT",
+      "accent": "#93C5FD",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "穿深不足被装甲挡下：冷白钢蓝闪点 + 朝入射反向拉长的弹开火花束 + 双弧弹开环 + 少量灰白碎屑，冷色表示 0 伤害。"
+    },
+    "impact-wall": {
+      "file": "hit-wall.png",
+      "group": "impact",
+      "label": "墙体命中",
+      "nameEn": "WALL IMPACT",
+      "accent": "#CBD5E1",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "炮弹撞墙销毁：灰白尘土爆点 + 墙体碎屑（切角小块）+ 少量火星 + 分段尘环，中性灰不抢坦克受击的暖 / 冷语义。"
+    },
+    "marker-penetrate": {
+      "file": "hit-marker-penetrate.png",
+      "group": "marker",
+      "label": "命中 · 击穿",
+      "nameEn": "HITMARKER · PENETRATE",
+      "accent": "#FDE047",
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "玩家炮弹击穿敌方目标：琥珀色四斜刻线 + 中心圆点 + 细环，准星处弹出即表示造成有效伤害。"
+    },
+    "marker-deflect": {
+      "file": "hit-marker-deflect.png",
+      "group": "marker",
+      "label": "命中 · 未击穿",
+      "nameEn": "HITMARKER · DEFLECT",
+      "accent": "#CBD5E1",
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "玩家炮弹被敌方装甲挡下：冷灰色短刻线 + 空心环（无中心亮点），提示「打中了但没打穿」。"
+    },
+    "marker-kill": {
+      "file": "hit-marker-kill.png",
+      "group": "marker",
+      "label": "命中 · 击毁",
+      "nameEn": "HITMARKER · KILL",
+      "accent": "#FB7185",
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "本发命中直接打空敌方核心：玫红加长四斜刻线 + 外圈四段弧 + 中心实心点，与核心殉爆的阵营色同源。"
+    },
+    "direction": {
+      "file": "hit-direction.png",
+      "group": "direction",
+      "label": "受击方向指示",
+      "nameEn": "DAMAGE DIRECTION",
+      "accent": "#FB7185",
+      "frame": {
+        "x": 512,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 128,
+        "y": 128
+      },
+      "anchorNorm": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "rotated": false,
+      "trimmed": false,
+      "note": "玩家坦克被命中时围绕车体显示：弧段 + 外指箭头指向攻击来源方向（贴图 +X 为指向方向），随时间收缩淡出；被击穿时更亮更粗。"
+    }
+  }
+}

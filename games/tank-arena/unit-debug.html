@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
+    />
+    <title>坦克对战 · 底盘与炮塔调试台</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="7" y="11" width="7" height="4" rx="1.5" fill="#BAE6FD" />
+              <rect x="3" y="8" width="12" height="10" rx="3" fill="#38BDF8" />
+              <rect x="4.5" y="8.8" width="9" height="2.4" rx="1.2" fill="#E0F2FE" fill-opacity="0.45" />
+              <circle cx="9" cy="13" r="3.5" fill="#081221" />
+              <circle cx="9" cy="13" r="1.5" fill="#38BDF8" />
+            </svg>
+          </span>
+          <h1 class="brand-name">坦克对战</h1>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-sub">底盘与炮塔调试台</span>
+        </div>
+        <div class="topbar-right">
+          <nav class="top-nav" aria-label="调试工具切换">
+            <a class="top-nav-link" href="/index.html">地图调试</a>
+            <a class="top-nav-link active" href="/unit-debug.html" aria-current="page">底盘与炮塔调试</a>
+            <a class="top-nav-link" href="/control-debug.html">按键操控调试</a>
+            <a class="top-nav-link" href="/chassis-preview.html">贴图预览</a>
+            <a class="top-nav-link" href="/chassis-audio.html">音效实验室</a>
+          </nav>
+          <span class="shell-code" aria-hidden="true">UNIT LAB / BRIDGE</span>
+        </div>
+      </header>
+
+      <main class="up-main">
+        <div id="unit-playground-root"></div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/unitDebug/main.ts"></script>
+  </body>
+</html>

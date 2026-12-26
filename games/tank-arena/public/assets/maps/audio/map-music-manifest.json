@@ -1,0 +1,262 @@
+{
+  "meta": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "format": "PCM WAV (little-endian)",
+    "musicKernelModule": "src/maps/mapMusic.ts（7 张地图环境音乐纯合成内核）",
+    "playerModule": "src/maps/mapMusicPlayer.ts（Web Audio 无缝循环播放）",
+    "previewPage": "/map-music.html",
+    "loopRule": "每个 WAV 是整段无缝循环素材：播放时 loop=true，播到 duration 即回到 0，无淡入淡出；渲染采用三周期连续合成后截取中间周期，接缝处采样连续"
+  },
+  "mapOrder": [
+    "desert",
+    "plains",
+    "snow",
+    "volcano",
+    "city",
+    "neon",
+    "future"
+  ],
+  "maps": {
+    "desert": {
+      "name": "沙漠 · 沙丘新月",
+      "style": {
+        "ambientTitle": "沙海孤烟",
+        "keyName": "D 弗里几亚属音（Hijaz：D–Eb–F#–G–A–Bb–C）",
+        "ambientBpm": 96,
+        "bars": 8,
+        "ambientInstrumentation": "暖锯齿长音铺底 · D 持续低音 · 杜杜克式簧片主旋律 · 风沙噪声床 · 三角波低音",
+        "ambientNote": "D–Bb–Gm–A7(b9) 四段和声缓慢推进，簧片主旋律带延迟颤音，像风沙里远远传来的商队笛声。"
+      },
+      "ambient": {
+        "file": "desert-ambient.wav",
+        "title": "沙海孤烟",
+        "bpm": 96,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 20,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "D–Bb–Gm–A7(b9) 四段和声缓慢推进，簧片主旋律带延迟颤音，像风沙里远远传来的商队笛声。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1601,
+          "stereoCorrelation": 0.4172,
+          "seamJumpRatio": 1.1371,
+          "meanAbsDiff": 0.009787,
+          "lowBandRatio": 0.4612,
+          "highBandRatio": 0.0002,
+          "spectralCentroid": 376.3,
+          "energyVariation": 0.1118
+        }
+      }
+    },
+    "plains": {
+      "name": "平原 · 曲水三渡",
+      "style": {
+        "ambientTitle": "曲水牧歌",
+        "keyName": "G 大调（G–A–B–C–D–E–F#）",
+        "ambientBpm": 100,
+        "bars": 8,
+        "ambientInstrumentation": "三角波弦乐铺底 · 竖琴分解和弦 · 长笛主旋律 · 河水噪声床",
+        "ambientNote": "G–Em–C–D 田园和声，竖琴八分分解配长笛悠长旋律，河水声垫底。"
+      },
+      "ambient": {
+        "file": "plains-ambient.wav",
+        "title": "曲水牧歌",
+        "bpm": 100,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 19.2,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "G–Em–C–D 田园和声，竖琴八分分解配长笛悠长旋律，河水声垫底。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1597,
+          "stereoCorrelation": 0.4606,
+          "seamJumpRatio": 1.0636,
+          "meanAbsDiff": 0.011313,
+          "lowBandRatio": 0.3791,
+          "highBandRatio": 0.0069,
+          "spectralCentroid": 446,
+          "energyVariation": 0.1136
+        }
+      }
+    },
+    "snow": {
+      "name": "雪山 · 白毛风冰谷",
+      "style": {
+        "ambientTitle": "白毛风谷",
+        "keyName": "E 自然小调（E–F#–G–A–B–C–D）",
+        "ambientBpm": 104,
+        "bars": 8,
+        "ambientInstrumentation": "玻璃感正弦铺底 · FM 冰铃主旋律 · 风雪噪声床 · 低频冷雾持续音",
+        "ambientNote": "Em–Cmaj7–Am7–Bm7 冷色和声，FM 冰铃在高处稀疏闪烁，风雪声忽强忽弱。"
+      },
+      "ambient": {
+        "file": "snow-ambient.wav",
+        "title": "白毛风谷",
+        "bpm": 104,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 18.4615,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "Em–Cmaj7–Am7–Bm7 冷色和声，FM 冰铃在高处稀疏闪烁，风雪声忽强忽弱。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1506,
+          "stereoCorrelation": 0.0551,
+          "seamJumpRatio": 0.9179,
+          "meanAbsDiff": 0.015304,
+          "lowBandRatio": 0.8151,
+          "highBandRatio": 0.0374,
+          "spectralCentroid": 347.5,
+          "energyVariation": 0.1249
+        }
+      }
+    },
+    "volcano": {
+      "name": "火山口 · 熔岩火口湖",
+      "style": {
+        "ambientTitle": "熔心低语",
+        "keyName": "D 小调（含降二级 Eb 弗里几亚色彩）",
+        "ambientBpm": 96,
+        "bars": 8,
+        "ambientInstrumentation": "暗色锯齿铺底 · D 低音持续音 · 远号主题 · 熔岩低鸣与爆裂噪声床 · 远太鼓",
+        "ambientNote": "Dm–Bb–Gm–A 沉重和声，远号在熔岩低鸣上缓慢吹出主题，远太鼓点缀。"
+      },
+      "ambient": {
+        "file": "volcano-ambient.wav",
+        "title": "熔心低语",
+        "bpm": 96,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 20,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "Dm–Bb–Gm–A 沉重和声，远号在熔岩低鸣上缓慢吹出主题，远太鼓点缀。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1735,
+          "stereoCorrelation": 0.4264,
+          "seamJumpRatio": 1.6865,
+          "meanAbsDiff": 0.008024,
+          "lowBandRatio": 0.4632,
+          "highBandRatio": 0.0003,
+          "spectralCentroid": 291.5,
+          "energyVariation": 0.1284
+        }
+      }
+    },
+    "city": {
+      "name": "城市 · 斜街环岛旧城",
+      "style": {
+        "ambientTitle": "斜街夜巡",
+        "keyName": "C 小调（Dorian 色彩，含还原 A）",
+        "ambientBpm": 100,
+        "bars": 8,
+        "ambientInstrumentation": "电钢琴和弦与旋律 · 行走低音 · 刷子军鼓 · 城市低频噪声床 · 薄弦乐铺底",
+        "ambientNote": "Cm7–Fm7–Abmaj7–G7 爵士进行，电钢琴松驰切分，行走低音四拍推进，刷子军鼓轻扫。"
+      },
+      "ambient": {
+        "file": "city-ambient.wav",
+        "title": "斜街夜巡",
+        "bpm": 100,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 19.2,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "Cm7–Fm7–Abmaj7–G7 爵士进行，电钢琴松驰切分，行走低音四拍推进，刷子军鼓轻扫。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1466,
+          "stereoCorrelation": 0.4231,
+          "seamJumpRatio": 0.0842,
+          "meanAbsDiff": 0.009319,
+          "lowBandRatio": 0.714,
+          "highBandRatio": 0.0062,
+          "spectralCentroid": 283.7,
+          "energyVariation": 0.1283
+        }
+      }
+    },
+    "neon": {
+      "name": "霓虹城市 · 霓虹星环夜",
+      "style": {
+        "ambientTitle": "霓虹夜雨",
+        "keyName": "A 自然小调（A–B–C–D–E–F–G）",
+        "ambientBpm": 100,
+        "bars": 8,
+        "ambientInstrumentation": "模拟锯齿铺底 · 十六分延迟琶音 · 长正弦低音 · 柔和锯齿主旋律 · 夜雨噪声床",
+        "ambientNote": "Am–F–C–G 合成器浪潮进行，十六分琶音在乒乓延迟中闪烁，雨声铺满夜色。"
+      },
+      "ambient": {
+        "file": "neon-ambient.wav",
+        "title": "霓虹夜雨",
+        "bpm": 100,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 19.2,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "Am–F–C–G 合成器浪潮进行，十六分琶音在乒乓延迟中闪烁，雨声铺满夜色。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1536,
+          "stereoCorrelation": 0.4942,
+          "seamJumpRatio": 1.8326,
+          "meanAbsDiff": 0.037546,
+          "lowBandRatio": 0.637,
+          "highBandRatio": 0.0322,
+          "spectralCentroid": 681.3,
+          "energyVariation": 0.155
+        }
+      }
+    },
+    "future": {
+      "name": "未来城 · 星环方舟",
+      "style": {
+        "ambientTitle": "星环静航",
+        "keyName": "D 利底亚调式（D–E–F#–G#–A–B–C#）",
+        "ambientBpm": 104,
+        "bars": 8,
+        "ambientInstrumentation": "玻璃正弦铺底 · 高亮分解琶音 · FM 钟琴主旋律 · 空气感高频噪声床",
+        "ambientNote": "Dmaj7(#11)–Bm7–Gmaj7–A6 明亮未来和声，琶音与钟琴在高频区闪烁，空气感噪声垫底。"
+      },
+      "ambient": {
+        "file": "future-ambient.wav",
+        "title": "星环静航",
+        "bpm": 104,
+        "bars": 8,
+        "loopBeats": 32,
+        "duration": 18.4615,
+        "sampleRate": 44100,
+        "loop": true,
+        "note": "Dmaj7(#11)–Bm7–Gmaj7–A6 明亮未来和声，琶音与钟琴在高频区闪烁，空气感噪声垫底。",
+        "stats": {
+          "peak": 0.78,
+          "rms": 0.1472,
+          "stereoCorrelation": 0.2625,
+          "seamJumpRatio": 1.2563,
+          "meanAbsDiff": 0.029024,
+          "lowBandRatio": 0.7715,
+          "highBandRatio": 0.0411,
+          "spectralCentroid": 562.8,
+          "energyVariation": 0.1804
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "trackCount": 7,
+    "ambientCentroidRangeHz": [
+      283.7,
+      681.3
+    ],
+    "totalDurationSec": 134.52
+  }
+}

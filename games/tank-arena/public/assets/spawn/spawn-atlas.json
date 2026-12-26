@@ -1,0 +1,1969 @@
+{
+  "meta": {
+    "generator": "scripts/bake-spawn-art.mjs",
+    "command": "npm run bake:spawn",
+    "format": "RGBA",
+    "sheet": {
+      "file": "spawn-sheet.png",
+      "width": 1800,
+      "height": 1200
+    },
+    "frameSize": 512,
+    "masterSize": 256,
+    "scale": 2,
+    "cols": 4,
+    "rows": 2,
+    "frameCount": 8,
+    "atlasWidth": 2048,
+    "atlasHeight": 1024
+  },
+  "palette": {
+    "structure": "#0B1424",
+    "mechanical": "#1B2940",
+    "mechanicalHi": "#2E4364",
+    "mechanicalLight": "#46618A",
+    "ceramic": "#C7D3E4",
+    "ceramicShade": "#8EA0BA",
+    "highlight": "#EDF3FB",
+    "seam": "#07101E",
+    "gold": "#F5C451",
+    "goldLight": "#FDE68A",
+    "goldHot": "#FFF8DC",
+    "goldShade": "#B77B1E",
+    "goldDeep": "#6E4510",
+    "emerald": "#34D399",
+    "emeraldHot": "#ECFDF5",
+    "emeraldLight": "#A7F3D0",
+    "emeraldShade": "#059669",
+    "emeraldDeep": "#065F46",
+    "fireWhite": "#FFFBE6",
+    "coreHot": "#FFFFFF",
+    "player": "#38BDF8",
+    "playerLight": "#7DD3FC",
+    "playerDeep": "#0C4A6E",
+    "enemy": "#FB7185",
+    "enemyLight": "#FDA4AF",
+    "enemyDeep": "#881337",
+    "void": "#070C17"
+  },
+  "banners": {
+    "deploy": {
+      "masterWidth": 512,
+      "masterHeight": 160,
+      "textureWidth": 1024,
+      "textureHeight": 320,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 160
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 80
+      },
+      "plateHalfWidth": 350,
+      "plateHalfHeight": 108,
+      "plateCut": 26,
+      "tailReach": 474,
+      "tailHalfHeight": 68,
+      "tailNotch": 32,
+      "kind": "deploy",
+      "key": "deploy-banner",
+      "name": "加入战斗横幅",
+      "nameEn": "BATTLE START · ENGAGE",
+      "file": "deploy-banner.png",
+      "titleFontSize": 104,
+      "titleTracking": 14,
+      "title": "ENGAGE",
+      "subtitle": "加入战斗 · BATTLE START",
+      "micro": "// DEPLOYMENT COMPLETE //",
+      "accentKey": "gold",
+      "designNote": "切角深蓝主面板 + 双层金边 + 四角铆钉；左右金色燕尾绶带带三道深蓝前指 V 纹与天蓝高光线；顶部八角徽章内是部署准星（菱形核心 + 四向刻度）；中央为金属渐变 ENGAGE 大字与「加入战斗 · BATTLE START」副标。",
+      "usage": "战斗开始 / 重置战场时在屏幕顶部中央滑入（建议宽 380–620 px），停留 2.6 s 后淡出；与双方停机坪的部署序列帧同时播放。",
+      "width": 1024,
+      "height": 320
+    },
+    "respawn": {
+      "masterWidth": 512,
+      "masterHeight": 160,
+      "textureWidth": 1024,
+      "textureHeight": 320,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 160
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 80
+      },
+      "plateHalfWidth": 350,
+      "plateHalfHeight": 108,
+      "plateCut": 26,
+      "tailReach": 474,
+      "tailHalfHeight": 68,
+      "tailNotch": 32,
+      "kind": "respawn",
+      "key": "respawn-banner",
+      "name": "复活横幅",
+      "nameEn": "RESPAWN · BACK IN ACTION",
+      "file": "respawn-banner.png",
+      "titleFontSize": 82,
+      "titleTracking": 10,
+      "title": "REDEPLOY",
+      "subtitle": "复活 · 重返战场",
+      "micro": "// CORE REIGNITED //",
+      "accentKey": "emerald",
+      "designNote": "切角深蓝主面板 + 双层翡翠边 + 四角铆钉；左右翡翠燕尾绶带带三道深蓝前指 V 纹与天蓝高光线；顶部八角徽章内是翡翠菱形核心与两道环形回生箭头；中央为金属渐变 REDEPLOY 大字与「复活 · 重返战场」副标。",
+      "usage": "玩家阵亡 4 s 后在停机坪复活时于屏幕顶部中央滑入（建议宽 360–560 px），停留 2.2 s 后淡出；同时播放复活序列帧与复活冲击环。",
+      "width": 1024,
+      "height": 320
+    }
+  },
+  "sequences": {
+    "deploy": {
+      "kind": "deploy",
+      "name": "加入战斗 · 部署入场",
+      "nameEn": "BATTLE JOIN · DEPLOY SEQUENCE",
+      "filePrefix": "deploy-sequence",
+      "filePlayer": "deploy-sequence-player.png",
+      "fileEnemy": "deploy-sequence-enemy.png",
+      "cols": 4,
+      "rows": 2,
+      "frameCount": 8,
+      "frameSize": 512,
+      "masterSize": 256,
+      "scale": 2,
+      "width": 2048,
+      "height": 1024,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorMaster": {
+        "x": 128,
+        "y": 128
+      },
+      "frameDuration": 0.1,
+      "totalDuration": 0.8,
+      "hold": 0.3,
+      "life": 1.1,
+      "maxRadius": 240,
+      "safeMargin": 12,
+      "seed": 20261231,
+      "flashIndex": 4,
+      "frames": [
+        {
+          "index": 0,
+          "key": "lock",
+          "label": "信标锁定",
+          "nameEn": "BEACON LOCK",
+          "time": 0,
+          "note": "部署信标锁定停机坪：四角定位括号 + 四段信标环 + 十字准星，确认入场落点。",
+          "flash": 0,
+          "coreRadius": 0,
+          "coreAlpha": 0,
+          "ringRadius": 78,
+          "ringAlpha": 0.9,
+          "ringSegments": 4,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 1,
+          "scanAlpha": 0.35,
+          "beamAlpha": 0,
+          "shieldRadius": 0,
+          "shieldAlpha": 0,
+          "emberCount": 10,
+          "emberRadius": 196,
+          "emberAlpha": 0.3,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 1,
+          "key": "scan",
+          "label": "扫描确认",
+          "nameEn": "SCAN CONFIRM",
+          "time": 0.1,
+          "note": "雷达扫描扇面扫过落点，核心信号点亮，首批 4 块装甲模块自外圈显形。",
+          "flash": 0.12,
+          "coreRadius": 14,
+          "coreAlpha": 0.75,
+          "ringRadius": 96,
+          "ringAlpha": 0.85,
+          "ringSegments": 4,
+          "plateCount": 4,
+          "plateOrbit": 132,
+          "plateAlpha": 0.4,
+          "bracketAlpha": 0.92,
+          "scanAlpha": 0.9,
+          "beamAlpha": 0.25,
+          "shieldRadius": 0,
+          "shieldAlpha": 0,
+          "emberCount": 14,
+          "emberRadius": 206,
+          "emberAlpha": 0.45,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 512,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 2,
+          "key": "beam",
+          "label": "空投光束",
+          "nameEn": "DROP BEAM",
+          "time": 0.2,
+          "note": "空投光柱贯通落点，8 块切角装甲模块沿轨道向心收拢，准备合体。",
+          "flash": 0.24,
+          "coreRadius": 26,
+          "coreAlpha": 0.85,
+          "ringRadius": 128,
+          "ringAlpha": 0.78,
+          "ringSegments": 4,
+          "plateCount": 8,
+          "plateOrbit": 88,
+          "plateAlpha": 0.85,
+          "bracketAlpha": 0.72,
+          "scanAlpha": 0.5,
+          "beamAlpha": 0.95,
+          "shieldRadius": 104,
+          "shieldAlpha": 0.1,
+          "emberCount": 16,
+          "emberRadius": 190,
+          "emberAlpha": 0.4,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 1024,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 3,
+          "key": "assemble",
+          "label": "装甲落位",
+          "nameEn": "ARMOR ASSEMBLE",
+          "time": 0.3,
+          "note": "装甲模块合拢落位包裹车体，主环切换为八段刻度，核心亮度持续攀升。",
+          "flash": 0.55,
+          "coreRadius": 46,
+          "coreAlpha": 0.95,
+          "ringRadius": 156,
+          "ringAlpha": 0.82,
+          "ringSegments": 8,
+          "plateCount": 8,
+          "plateOrbit": 44,
+          "plateAlpha": 1,
+          "bracketAlpha": 0.5,
+          "scanAlpha": 0.22,
+          "beamAlpha": 0.45,
+          "shieldRadius": 132,
+          "shieldAlpha": 0.25,
+          "emberCount": 18,
+          "emberRadius": 168,
+          "emberAlpha": 0.45,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 1536,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 4,
+          "key": "flash",
+          "label": "入阵闪光",
+          "nameEn": "ENTRY FLASH",
+          "time": 0.4,
+          "note": "入阵峰值闪光：白热核心 + 八尖星芒 + 四向长星芒，装甲模块被闪光吞没。",
+          "flash": 1,
+          "coreRadius": 66,
+          "coreAlpha": 1,
+          "ringRadius": 190,
+          "ringAlpha": 0.95,
+          "ringSegments": 8,
+          "plateCount": 8,
+          "plateOrbit": 24,
+          "plateAlpha": 0.7,
+          "bracketAlpha": 0.35,
+          "scanAlpha": 0,
+          "beamAlpha": 0.12,
+          "shieldRadius": 156,
+          "shieldAlpha": 0.35,
+          "emberCount": 20,
+          "emberRadius": 150,
+          "emberAlpha": 0.7,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 0,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 5,
+          "key": "shock",
+          "label": "部署冲击环",
+          "nameEn": "DEPLOY SHOCK",
+          "time": 0.5,
+          "note": "部署冲击环扩散至外圈，八段护盾格栅浮现，星火四散。",
+          "flash": 0.5,
+          "coreRadius": 44,
+          "coreAlpha": 0.8,
+          "ringRadius": 218,
+          "ringAlpha": 0.8,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0.2,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 178,
+          "shieldAlpha": 0.85,
+          "emberCount": 18,
+          "emberRadius": 204,
+          "emberAlpha": 0.75,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 512,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 6,
+          "key": "shield",
+          "label": "护盾展开",
+          "nameEn": "SHIELD ONLINE",
+          "time": 0.6,
+          "note": "八段护盾晶格闭合稳定，主环外扩转淡，部署进入收尾。",
+          "flash": 0.2,
+          "coreRadius": 24,
+          "coreAlpha": 0.55,
+          "ringRadius": 228,
+          "ringAlpha": 0.52,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 192,
+          "shieldAlpha": 0.95,
+          "emberCount": 12,
+          "emberRadius": 222,
+          "emberAlpha": 0.45,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 1024,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 7,
+          "key": "ready",
+          "label": "部署就绪",
+          "nameEn": "DEPLOY READY",
+          "time": 0.7,
+          "note": "部署就绪：护盾与主环余辉淡出，坦克正式加入战斗。",
+          "flash": 0.06,
+          "coreRadius": 10,
+          "coreAlpha": 0.3,
+          "ringRadius": 232,
+          "ringAlpha": 0.24,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 196,
+          "shieldAlpha": 0.42,
+          "emberCount": 8,
+          "emberRadius": 226,
+          "emberAlpha": 0.22,
+          "file": "deploy-sequence",
+          "frame": {
+            "x": 1536,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        }
+      ],
+      "designNote": "俯视正交 8 帧翻转书：信标锁定（四角括号 + 四段环 + 准星）→ 扫描确认（雷达扇面 + 核心信号）→ 空投光束（光柱贯通 + 8 块装甲显形）→ 装甲落位（模块向心合拢）→ 入阵闪光（白热核心 + 八尖星芒，峰值）→ 部署冲击环（八段护盾浮现）→ 护盾展开（晶格闭合）→ 部署就绪（余辉淡出）。",
+      "usage": "战斗开始 / 重置战场时在双方出生停机坪各播放一次（按帧间隔 0.10 s 顺序播放 8 帧，4×2 图集，单帧 512×512，锚点即帧中心）；末帧保持并淡出 0.30 s，同时屏幕顶部滑入 deploy-banner.png 横幅 2.6 s。"
+    },
+    "respawn": {
+      "kind": "respawn",
+      "name": "复活 · 重返战场",
+      "nameEn": "RESPAWN · BACK IN ACTION",
+      "filePrefix": "respawn-sequence",
+      "filePlayer": "respawn-sequence-player.png",
+      "fileEnemy": "respawn-sequence-enemy.png",
+      "cols": 4,
+      "rows": 2,
+      "frameCount": 8,
+      "frameSize": 512,
+      "masterSize": 256,
+      "scale": 2,
+      "width": 2048,
+      "height": 1024,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorMaster": {
+        "x": 128,
+        "y": 128
+      },
+      "frameDuration": 0.11,
+      "totalDuration": 0.88,
+      "hold": 0.3,
+      "life": 1.18,
+      "maxRadius": 240,
+      "safeMargin": 12,
+      "seed": 20261231,
+      "flashIndex": 4,
+      "frames": [
+        {
+          "index": 0,
+          "key": "embers",
+          "label": "余烬回聚",
+          "nameEn": "EMBERS CONVERGE",
+          "time": 0,
+          "note": "核心余烬自外圈向阵亡落点回聚，微弱环迹标出重构区域。",
+          "flash": 0.05,
+          "coreRadius": 8,
+          "coreAlpha": 0.5,
+          "ringRadius": 54,
+          "ringAlpha": 0.45,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0.25,
+          "scanAlpha": 0.2,
+          "beamAlpha": 0.2,
+          "shieldRadius": 0,
+          "shieldAlpha": 0,
+          "emberCount": 22,
+          "emberRadius": 220,
+          "emberAlpha": 0.9,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 1,
+          "key": "gather",
+          "label": "能量汇聚",
+          "nameEn": "ENERGY GATHER",
+          "time": 0.11,
+          "note": "能量向心汇聚，首批 2 块装甲模块自远端滑入，核心信号逐渐清晰。",
+          "flash": 0.14,
+          "coreRadius": 16,
+          "coreAlpha": 0.78,
+          "ringRadius": 72,
+          "ringAlpha": 0.6,
+          "ringSegments": 8,
+          "plateCount": 2,
+          "plateOrbit": 156,
+          "plateAlpha": 0.4,
+          "bracketAlpha": 0.3,
+          "scanAlpha": 0.45,
+          "beamAlpha": 0.32,
+          "shieldRadius": 84,
+          "shieldAlpha": 0.05,
+          "emberCount": 24,
+          "emberRadius": 180,
+          "emberAlpha": 1,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 512,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 2,
+          "key": "core",
+          "label": "核心重燃",
+          "nameEn": "CORE REIGNITE",
+          "time": 0.22,
+          "note": "核心重燃：翡翠白热核心亮起并推出四段环，6 块装甲模块沿轨道合拢。",
+          "flash": 0.3,
+          "coreRadius": 32,
+          "coreAlpha": 0.9,
+          "ringRadius": 96,
+          "ringAlpha": 0.74,
+          "ringSegments": 4,
+          "plateCount": 6,
+          "plateOrbit": 112,
+          "plateAlpha": 0.78,
+          "bracketAlpha": 0.4,
+          "scanAlpha": 0.62,
+          "beamAlpha": 0.5,
+          "shieldRadius": 112,
+          "shieldAlpha": 0.15,
+          "emberCount": 18,
+          "emberRadius": 144,
+          "emberAlpha": 0.75,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 1024,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 3,
+          "key": "rebuild",
+          "label": "装甲重构",
+          "nameEn": "ARMOR REBUILD",
+          "time": 0.33,
+          "note": "8 块切角装甲模块完成重构贴合车体，核心高亮，扫描环复核结构。",
+          "flash": 0.56,
+          "coreRadius": 46,
+          "coreAlpha": 0.96,
+          "ringRadius": 128,
+          "ringAlpha": 0.82,
+          "ringSegments": 4,
+          "plateCount": 8,
+          "plateOrbit": 58,
+          "plateAlpha": 1,
+          "bracketAlpha": 0.5,
+          "scanAlpha": 0.36,
+          "beamAlpha": 0.36,
+          "shieldRadius": 136,
+          "shieldAlpha": 0.3,
+          "emberCount": 16,
+          "emberRadius": 118,
+          "emberAlpha": 0.5,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 1536,
+            "y": 0,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 4,
+          "key": "flash",
+          "label": "复生闪光",
+          "nameEn": "REVIVE FLASH",
+          "time": 0.44,
+          "note": "复生峰值闪光：白热核心 + 八尖星芒吞没车体，宣告复活完成。",
+          "flash": 1,
+          "coreRadius": 66,
+          "coreAlpha": 1,
+          "ringRadius": 178,
+          "ringAlpha": 0.95,
+          "ringSegments": 8,
+          "plateCount": 8,
+          "plateOrbit": 22,
+          "plateAlpha": 0.7,
+          "bracketAlpha": 0.35,
+          "scanAlpha": 0,
+          "beamAlpha": 0.12,
+          "shieldRadius": 152,
+          "shieldAlpha": 0.4,
+          "emberCount": 20,
+          "emberRadius": 150,
+          "emberAlpha": 0.7,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 0,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 5,
+          "key": "pulse",
+          "label": "复活脉冲",
+          "nameEn": "REVIVE PULSE",
+          "time": 0.55,
+          "note": "复活脉冲环向外扩散，八段生命护盾成形，余烬被推离中心。",
+          "flash": 0.5,
+          "coreRadius": 46,
+          "coreAlpha": 0.82,
+          "ringRadius": 214,
+          "ringAlpha": 0.82,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0.2,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 176,
+          "shieldAlpha": 0.85,
+          "emberCount": 18,
+          "emberRadius": 200,
+          "emberAlpha": 0.8,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 512,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 6,
+          "key": "shield",
+          "label": "稳定护盾",
+          "nameEn": "SHIELD SETTLE",
+          "time": 0.66,
+          "note": "八段生命护盾闭合稳定，主环外扩转淡，车体状态恢复满值。",
+          "flash": 0.22,
+          "coreRadius": 26,
+          "coreAlpha": 0.6,
+          "ringRadius": 226,
+          "ringAlpha": 0.56,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 192,
+          "shieldAlpha": 0.95,
+          "emberCount": 12,
+          "emberRadius": 222,
+          "emberAlpha": 0.5,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 1024,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        },
+        {
+          "index": 7,
+          "key": "ready",
+          "label": "重返战场",
+          "nameEn": "BACK IN ACTION",
+          "time": 0.77,
+          "note": "残环余辉散尽，护盾淡出，坦克重新投入战斗。",
+          "flash": 0.06,
+          "coreRadius": 10,
+          "coreAlpha": 0.3,
+          "ringRadius": 232,
+          "ringAlpha": 0.24,
+          "ringSegments": 8,
+          "plateCount": 0,
+          "plateOrbit": 0,
+          "plateAlpha": 0,
+          "bracketAlpha": 0,
+          "scanAlpha": 0,
+          "beamAlpha": 0,
+          "shieldRadius": 196,
+          "shieldAlpha": 0.42,
+          "emberCount": 8,
+          "emberRadius": 226,
+          "emberAlpha": 0.22,
+          "file": "respawn-sequence",
+          "frame": {
+            "x": 1536,
+            "y": 512,
+            "w": 512,
+            "h": 512
+          }
+        }
+      ],
+      "designNote": "俯视正交 8 帧翻转书：余烬回聚（向心余烬 + 弱环）→ 能量汇聚（首批装甲模块显形）→ 核心重燃（翡翠白热核心 + 四段环 + 6 块装甲）→ 装甲重构（8 块装甲贴合车体）→ 复生闪光（白热核心 + 八尖星芒，峰值）→ 复活脉冲（外扩八段环 + 生命护盾）→ 稳定护盾（晶格闭合）→ 重返战场（余辉散尽）。",
+      "usage": "阵亡 4 s 后在基地停机坪重生瞬间播放一次（按帧间隔 0.11 s 顺序播放 8 帧，4×2 图集，单帧 512×512）；末帧淡出 0.30 s；玩家复活同时屏幕顶部滑入 respawn-banner.png 横幅 2.2 s；阵亡等待期间在阵亡位置绘制 respawn-ring 倒计时环（progress 随剩余时间 1 → 0）。"
+    }
+  },
+  "ring": {
+    "key": "respawn-ring",
+    "name": "复活倒计时环",
+    "nameEn": "RESPAWN COUNTDOWN RING",
+    "filePlayer": "respawn-ring-player.png",
+    "fileEnemy": "respawn-ring-enemy.png",
+    "width": 512,
+    "height": 512,
+    "masterSize": 256,
+    "scale": 2,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "anchorMaster": {
+      "x": 128,
+      "y": 128
+    },
+    "outerRadius": 224,
+    "maxRadius": 236,
+    "safeMargin": 12,
+    "designNote": "阵亡等待复活期间的地面倒计时环：外圈暗轨（结构底 + 机械蓝灰）+ 24 刻度（每 6 格加长）+ 四向菱形节点 + 阵营色剩余时间进度弧（自 12 点方向顺时针收缩，弧头带菱形指示）；内圈虚线环 + 中心十字短刻度与菱形核心。",
+    "usage": "在阵亡坦克所在位置绘制（半径约 2.5–2.6 格，scale = 半径像素 ÷ 224）；progress = 剩余时间 ÷ 4 s（刚阵亡为 1 满环，复活瞬间为 0）；rotation 可随 simTime 缓慢旋转。"
+  },
+  "files": [
+    {
+      "file": "deploy-banner.png",
+      "label": "加入战斗横幅",
+      "size": "1024 × 320",
+      "kind": "sprite",
+      "note": "透明底切角横幅 · ENGAGE / 加入战斗 · 锚点居中"
+    },
+    {
+      "file": "respawn-banner.png",
+      "label": "复活横幅",
+      "size": "1024 × 320",
+      "kind": "sprite",
+      "note": "透明底切角横幅 · REDEPLOY / 复活 · 锚点居中"
+    },
+    {
+      "file": "deploy-sequence-player.png",
+      "label": "加入战斗序列帧 · 我方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 列 × 2 行 × 512 帧 · 8 帧 · 0.10s/帧 · 天蓝阵营色 + 部署金"
+    },
+    {
+      "file": "deploy-sequence-enemy.png",
+      "label": "加入战斗序列帧 · 敌方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 列 × 2 行 × 512 帧 · 8 帧 · 0.10s/帧 · 玫红阵营色 + 部署金"
+    },
+    {
+      "file": "respawn-sequence-player.png",
+      "label": "复活序列帧 · 我方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 列 × 2 行 × 512 帧 · 8 帧 · 0.11s/帧 · 天蓝阵营色 + 复生翡翠"
+    },
+    {
+      "file": "respawn-sequence-enemy.png",
+      "label": "复活序列帧 · 敌方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 列 × 2 行 × 512 帧 · 8 帧 · 0.11s/帧 · 玫红阵营色 + 复生翡翠"
+    },
+    {
+      "file": "respawn-ring-player.png",
+      "label": "复活倒计时环 · 我方",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "透明底进度环 · 天蓝满环静态样张 · 锚点居中"
+    },
+    {
+      "file": "respawn-ring-enemy.png",
+      "label": "复活倒计时环 · 敌方",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "透明底进度环 · 玫红满环静态样张 · 锚点居中"
+    },
+    {
+      "file": "spawn-atlas.json",
+      "label": "图集与帧元数据",
+      "size": "JSON",
+      "kind": "metadata",
+      "note": "锚点 / 帧矩形 / 时间轴 / 横幅规格 / 色板 / 像素自检"
+    },
+    {
+      "file": "spawn-sheet.png",
+      "label": "入场与复活美术总图",
+      "size": "1800 × 1200",
+      "kind": "sheet",
+      "note": "横幅 + 序列帧 + 倒计时环 + 色板一览"
+    }
+  ],
+  "stats": {
+    "banners": {
+      "deploy": {
+        "width": 1024,
+        "height": 320,
+        "margin": 8,
+        "bounds": {
+          "minX": 32,
+          "minY": 35,
+          "maxX": 991,
+          "maxY": 301
+        },
+        "center": {
+          "x": 511.5,
+          "y": 168
+        },
+        "opaque": 205002,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 150.43,
+        "inside": true
+      },
+      "respawn": {
+        "width": 1024,
+        "height": 320,
+        "margin": 8,
+        "bounds": {
+          "minX": 32,
+          "minY": 35,
+          "maxX": 991,
+          "maxY": 301
+        },
+        "center": {
+          "x": 511.5,
+          "y": 168
+        },
+        "opaque": 205002,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "maxAlpha": 255,
+        "meanAlpha": 150.43,
+        "inside": true
+      }
+    },
+    "rings": {
+      "player": {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 22,
+          "minY": 22,
+          "maxX": 489,
+          "maxY": 489
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 104879,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 244,
+        "maxAlpha": 255,
+        "meanAlpha": 34.99,
+        "inside": true
+      },
+      "enemy": {
+        "width": 512,
+        "height": 512,
+        "margin": 12,
+        "bounds": {
+          "minX": 22,
+          "minY": 22,
+          "maxX": 489,
+          "maxY": 489
+        },
+        "center": {
+          "x": 255.5,
+          "y": 255.5
+        },
+        "opaque": 104879,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 244,
+        "maxAlpha": 255,
+        "meanAlpha": 34.99,
+        "inside": true
+      }
+    },
+    "frames": {
+      "deploy_player": [
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 82,
+            "minY": 58,
+            "maxX": 452,
+            "maxY": 410
+          },
+          "center": {
+            "x": 267,
+            "y": 234
+          },
+          "opaque": 18745,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 0,
+          "maxAlpha": 255,
+          "meanAlpha": 9.6,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 48,
+            "minY": 57,
+            "maxX": 462,
+            "maxY": 448
+          },
+          "center": {
+            "x": 255,
+            "y": 252.5
+          },
+          "opaque": 74809,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 27.44,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 73,
+            "minY": 54,
+            "maxX": 452,
+            "maxY": 436
+          },
+          "center": {
+            "x": 262.5,
+            "y": 245
+          },
+          "opaque": 76750,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 43.81,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 93,
+            "minY": 59,
+            "maxX": 452,
+            "maxY": 426
+          },
+          "center": {
+            "x": 272.5,
+            "y": 242.5
+          },
+          "opaque": 84402,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 38.54,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 59,
+            "minY": 59,
+            "maxX": 452,
+            "maxY": 452
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 116266,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 61.29,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 31,
+            "minY": 31,
+            "maxX": 480,
+            "maxY": 480
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 113593,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 42.6,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 21,
+            "minY": 21,
+            "maxX": 490,
+            "maxY": 490
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 126181,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 31.65,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 17,
+            "minY": 17,
+            "maxX": 494,
+            "maxY": 494
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 57429,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 242,
+          "maxAlpha": 243,
+          "meanAlpha": 16.01,
+          "inside": true
+        }
+      ],
+      "deploy_enemy": [
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 82,
+            "minY": 58,
+            "maxX": 452,
+            "maxY": 410
+          },
+          "center": {
+            "x": 267,
+            "y": 234
+          },
+          "opaque": 18745,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 0,
+          "maxAlpha": 255,
+          "meanAlpha": 9.6,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 48,
+            "minY": 57,
+            "maxX": 462,
+            "maxY": 448
+          },
+          "center": {
+            "x": 255,
+            "y": 252.5
+          },
+          "opaque": 74809,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 27.44,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 73,
+            "minY": 54,
+            "maxX": 452,
+            "maxY": 436
+          },
+          "center": {
+            "x": 262.5,
+            "y": 245
+          },
+          "opaque": 76750,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 43.81,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 93,
+            "minY": 59,
+            "maxX": 452,
+            "maxY": 426
+          },
+          "center": {
+            "x": 272.5,
+            "y": 242.5
+          },
+          "opaque": 84402,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 38.54,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 59,
+            "minY": 59,
+            "maxX": 452,
+            "maxY": 452
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 116266,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 61.29,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 31,
+            "minY": 31,
+            "maxX": 480,
+            "maxY": 480
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 113593,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 42.6,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 21,
+            "minY": 21,
+            "maxX": 490,
+            "maxY": 490
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 126181,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 31.65,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 17,
+            "minY": 17,
+            "maxX": 494,
+            "maxY": 494
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 57429,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 242,
+          "maxAlpha": 243,
+          "meanAlpha": 16.01,
+          "inside": true
+        }
+      ],
+      "respawn_player": [
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 69,
+            "minY": 25,
+            "maxX": 451,
+            "maxY": 478
+          },
+          "center": {
+            "x": 260,
+            "y": 251.5
+          },
+          "opaque": 50871,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 254,
+          "maxAlpha": 254,
+          "meanAlpha": 8.66,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 72,
+            "minY": 80,
+            "maxX": 448,
+            "maxY": 443
+          },
+          "center": {
+            "x": 260,
+            "y": 261.5
+          },
+          "opaque": 74866,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 18.84,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 101,
+            "minY": 101,
+            "maxX": 444,
+            "maxY": 449
+          },
+          "center": {
+            "x": 272.5,
+            "y": 275
+          },
+          "opaque": 72547,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 34.55,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 101,
+            "minY": 101,
+            "maxX": 438,
+            "maxY": 453
+          },
+          "center": {
+            "x": 269.5,
+            "y": 277
+          },
+          "opaque": 74354,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 40.12,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 62,
+            "minY": 62,
+            "maxX": 449,
+            "maxY": 449
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 109165,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 61.08,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 35,
+            "minY": 35,
+            "maxX": 476,
+            "maxY": 476
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 111125,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 43.15,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 24,
+            "minY": 24,
+            "maxX": 487,
+            "maxY": 487
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 126050,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 32.92,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 19,
+            "minY": 19,
+            "maxX": 492,
+            "maxY": 492
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 57277,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 242,
+          "maxAlpha": 243,
+          "meanAlpha": 15.97,
+          "inside": true
+        }
+      ],
+      "respawn_enemy": [
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 69,
+            "minY": 25,
+            "maxX": 451,
+            "maxY": 478
+          },
+          "center": {
+            "x": 260,
+            "y": 251.5
+          },
+          "opaque": 50871,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 254,
+          "maxAlpha": 254,
+          "meanAlpha": 8.66,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 72,
+            "minY": 80,
+            "maxX": 448,
+            "maxY": 443
+          },
+          "center": {
+            "x": 260,
+            "y": 261.5
+          },
+          "opaque": 74866,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 18.84,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 101,
+            "minY": 101,
+            "maxX": 444,
+            "maxY": 449
+          },
+          "center": {
+            "x": 272.5,
+            "y": 275
+          },
+          "opaque": 72547,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 34.55,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 101,
+            "minY": 101,
+            "maxX": 438,
+            "maxY": 453
+          },
+          "center": {
+            "x": 269.5,
+            "y": 277
+          },
+          "opaque": 74354,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 40.12,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 62,
+            "minY": 62,
+            "maxX": 449,
+            "maxY": 449
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 109165,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 61.08,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 35,
+            "minY": 35,
+            "maxX": 476,
+            "maxY": 476
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 111125,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 43.15,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 24,
+            "minY": 24,
+            "maxX": 487,
+            "maxY": 487
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 126050,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255,
+          "maxAlpha": 255,
+          "meanAlpha": 32.92,
+          "inside": true
+        },
+        {
+          "width": 512,
+          "height": 512,
+          "margin": 12,
+          "bounds": {
+            "minX": 19,
+            "minY": 19,
+            "maxX": 492,
+            "maxY": 492
+          },
+          "center": {
+            "x": 255.5,
+            "y": 255.5
+          },
+          "opaque": 57277,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 242,
+          "maxAlpha": 243,
+          "meanAlpha": 15.97,
+          "inside": true
+        }
+      ]
+    },
+    "diffs": {
+      "deploy_player": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "pixels": 102165
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "pixels": 92517
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "pixels": 94413
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "pixels": 117793
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "pixels": 133547
+        },
+        {
+          "pair": [
+            5,
+            6
+          ],
+          "pixels": 116905
+        },
+        {
+          "pair": [
+            6,
+            7
+          ],
+          "pixels": 122972
+        }
+      ],
+      "deploy_enemy": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "pixels": 102842
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "pixels": 96100
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "pixels": 96719
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "pixels": 117701
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "pixels": 133551
+        },
+        {
+          "pair": [
+            5,
+            6
+          ],
+          "pixels": 116959
+        },
+        {
+          "pair": [
+            6,
+            7
+          ],
+          "pixels": 121862
+        }
+      ],
+      "respawn_player": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "pixels": 77956
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "pixels": 81991
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "pixels": 87257
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "pixels": 111211
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "pixels": 126758
+        },
+        {
+          "pair": [
+            5,
+            6
+          ],
+          "pixels": 117360
+        },
+        {
+          "pair": [
+            6,
+            7
+          ],
+          "pixels": 126364
+        }
+      ],
+      "respawn_enemy": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "pixels": 82487
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "pixels": 85957
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "pixels": 90957
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "pixels": 111308
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "pixels": 126763
+        },
+        {
+          "pair": [
+            5,
+            6
+          ],
+          "pixels": 119333
+        },
+        {
+          "pair": [
+            6,
+            7
+          ],
+          "pixels": 126756
+        }
+      ]
+    },
+    "firstLast": {
+      "deploy_player": 132414,
+      "deploy_enemy": 132271,
+      "respawn_player": 118688,
+      "respawn_enemy": 121645
+    }
+  }
+}

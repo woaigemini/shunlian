@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>地图美术建模与贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="mal-shell">
+      <header class="mal-topbar">
+        <div class="mal-brand">
+          <span class="mal-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="3" y="3" width="8" height="8" rx="1.6" fill="#38BDF8" />
+              <rect x="13" y="3" width="8" height="8" rx="1.6" fill="#1D78C4" />
+              <rect x="3" y="13" width="8" height="8" rx="1.6" fill="#43B649" />
+              <rect x="13" y="13" width="8" height="8" rx="1.6" fill="#E8441C" />
+            </svg>
+          </span>
+          <h1 class="mal-title">坦克对战</h1>
+          <span class="mal-divider" aria-hidden="true"></span>
+          <span class="mal-sub">地图美术建模与贴图</span>
+        </div>
+        <nav class="mal-nav" aria-label="相关页面">
+          <a href="/map-showcase.html">地图美术展示 →</a>
+          <span class="mal-code" aria-hidden="true">MAP ART LAB / 05</span>
+        </nav>
+      </header>
+
+      <main class="mal-main">
+        <section class="mal-intro">
+          <div>
+            <p class="eyebrow">MAP DESIGN / TERRAIN &amp; WALL ART ASSETS</p>
+            <h2 class="intro-title">地图美术建模与贴图</h2>
+            <p class="intro-desc">
+              为 7 张主题地图建立独立的美术建模层与程序化贴图层：7 套主题地面贴图、12 种地形贴图、7 种墙体材质贴图（可摧毁墙含
+              完好 / 受损 / 濒毁 三档破损）。全部贴图为 256×256 母版、可四边无缝平铺，颜色与地形/墙体机制识别色保持一致。
+            </p>
+          </div>
+          <div class="intro-tags">
+            <span style="--c:#38bdf8">7 主题地面</span>
+            <span style="--c:#43b649">12 地形贴图</span>
+            <span style="--c:#e8441c">7 墙体材质</span>
+            <span style="--c:#fbbf24">3 档破损</span>
+          </div>
+        </section>
+
+        <h3 class="mal-sec">① 主题地面贴图 · 7 张 · 256×256 无缝平铺（2×2 平铺验证）</h3>
+        <section id="ground-grid" class="ground-grid" aria-label="主题地面贴图"></section>
+
+        <h3 class="mal-sec">② 地形贴图 · 12 种 · 256×256 无缝平铺（2×2 平铺验证）</h3>
+        <section id="terrain-grid" class="terrain-grid" aria-label="地形贴图"></section>
+
+        <h3 class="mal-sec">③ 墙体材质贴图 · 7 种（可摧毁墙：完好 / 受损 / 濒毁 三档）</h3>
+        <section id="wall-grid" class="wall-grid" aria-label="墙体材质贴图"></section>
+
+        <h3 class="mal-sec">④ 贴图应用示例 · 真实地图中心切片（实时流动 / 喷发动画；地形边缘羽化；墙体按墙厚对齐整数行）</h3>
+        <section class="sample-panel" aria-label="贴图应用示例">
+          <div class="sample-bar" id="sample-biome" role="group" aria-label="选择示例地图"></div>
+          <div class="sample-stage">
+            <canvas id="sample-canvas" width="1100" height="560" aria-label="贴图应用示例画布"></canvas>
+          </div>
+          <p class="sample-hint" id="sample-hint"></p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/mapArt/preview.ts"></script>
+  </body>
+</html>

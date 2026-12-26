@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Ccircle cx='12' cy='12' r='7.4' fill='none' stroke='%2334d399' stroke-width='1.6' stroke-dasharray='5 3'/%3E%3Cpath d='M12 6.6 15.2 12 12 17.4 8.8 12 12 6.6Z' fill='%23f5c451'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%2308101f'/%3E%3C/svg%3E"
+    />
+    <title>入场与复活美术 · 加入战斗与复活</title>
+  </head>
+  <body>
+    <div class="sp-shell">
+      <header class="sp-topbar">
+        <div class="sp-brand">
+          <span class="sp-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <circle cx="12" cy="12" r="8.4" stroke="#34D399" stroke-width="1.5" stroke-dasharray="5.4 3.2" />
+              <path d="M12 5.6 15.6 12 12 18.4 8.4 12 12 5.6Z" fill="#F5C451" stroke="#FFF8DC" stroke-width="0.8" />
+              <circle cx="12" cy="12" r="1.7" fill="#0B1424" />
+            </svg>
+          </span>
+          <h1 class="sp-brand-name">坦克对战</h1>
+          <span class="sp-brand-divider" aria-hidden="true"></span>
+          <span class="sp-brand-sub">入场与复活美术 · 加入战斗 / 复活</span>
+        </div>
+        <nav class="sp-nav" aria-label="相关页面">
+          <a href="/art-ui.html">美术 UI →</a>
+          <a href="/finale-preview.html">终局贴图 →</a>
+          <a href="/beta.html">测试版 →</a>
+          <span class="sp-code" aria-hidden="true">SPAWN LAB / 15</span>
+        </nav>
+      </header>
+
+      <main class="sp-main">
+        <section class="sp-intro" aria-label="入场与复活美术简介">
+          <div class="sp-intro-copy">
+            <p class="sp-eyebrow">PRECISION SANDBOX / BATTLE JOIN &amp; RESPAWN ART</p>
+            <h2 class="sp-intro-title">入场与复活美术 · 加入战斗 / 复活</h2>
+            <p class="sp-intro-desc">
+              沿用项目既有的「精密沙盘」美术规范（方盒切角、陶瓷装甲与机械蓝灰材质、天蓝 / 玫红阵营识别色），
+              为两个关键战斗时刻新增两组可烘焙、可逐帧播放的贴图：<strong>加入战斗</strong>由「ENGAGE」部署横幅 +
+              8 帧<strong>部署入场序列</strong>（信标锁定 → 扫描确认 → 空投光束 → 装甲落位 → 入阵闪光 → 部署冲击环 →
+              护盾展开 → 部署就绪，部署金 + 阵营色）组成；<strong>复活</strong>由「REDEPLOY」复活横幅 +
+              8 帧<strong>复活序列</strong>（余烬回聚 → 能量汇聚 → 核心重燃 → 装甲重构 → 复生闪光 → 复活脉冲 →
+              稳定护盾 → 重返战场，复生翡翠 + 阵营色）与 512×512 <strong>复活倒计时环</strong>组成。
+              阵亡后镜头以<strong>直升机视角</strong>升空、巡航返回己方基地，在基地停机坪倒计时环中心整秒读秒，随后播放复活演出。
+              全部贴图由 <code>src/spawnArt</code> 的绘制函数生成并烘焙到 <code>public/assets/spawn/</code>，
+              并已接入测试版战斗（战斗开始 / 重置的入场、直升机视角返回基地、停机坪读秒、复活演出）。
+            </p>
+          </div>
+          <ul class="sp-legend" aria-label="关键识别色">
+            <li><i style="--c: #f5c451"></i>部署金 #F5C451</li>
+            <li><i style="--c: #34d399"></i>复生翡翠 #34D399</li>
+            <li><i style="--c: #38bdf8"></i>我方天蓝 #38BDF8</li>
+            <li><i style="--c: #fb7185"></i>敌方玫红 #FB7185</li>
+            <li><i style="--c: #c7d3e4"></i>陶瓷装甲 #C7D3E4</li>
+          </ul>
+        </section>
+
+        <section class="sp-stage-card" aria-label="实战合成演示">
+          <header class="sp-stage-head">
+            <div class="sp-tabs" role="tablist" aria-label="演示模式">
+              <button type="button" class="sp-tab active" data-mode="deploy" role="tab" aria-selected="true">
+                <span class="sp-tab-dot gold" aria-hidden="true"></span>
+                加入战斗 <em>DEPLOY</em>
+              </button>
+              <button type="button" class="sp-tab" data-mode="respawn" role="tab" aria-selected="false">
+                <span class="sp-tab-dot emerald" aria-hidden="true"></span>
+                复活 <em>RESPAWN</em>
+              </button>
+            </div>
+            <span class="sp-badge" id="stage-badge">8 FRAMES · 512 px · 2048×1024</span>
+          </header>
+
+          <div class="sp-stage-wrap">
+            <canvas id="stage-canvas" width="1180" height="620" aria-label="入场与复活美术合成演示画布"></canvas>
+          </div>
+
+          <div class="sp-controls">
+            <button type="button" class="sp-btn primary" id="btn-replay">
+              <svg viewBox="0 0 14 14" width="12" height="12" fill="currentColor" aria-hidden="true">
+                <path d="M2.4 1.8 11.6 7l-9.2 5.2V1.8Z" />
+              </svg>
+              重播
+            </button>
+            <label class="sp-check">
+              <input type="checkbox" id="chk-loop" checked />
+              <span>循环播放</span>
+            </label>
+            <label class="sp-scrub">
+              <span class="sp-scrub-label">时间轴</span>
+              <input type="range" id="stage-time" min="0" max="1000" value="0" step="1" />
+              <output id="stage-time-out">0.00s</output>
+            </label>
+            <span class="sp-frame-readout" id="stage-frame-readout">T+0.00s</span>
+            <span class="sp-hint">拖动时间轴可逐帧查看 · 点击下方关键帧可直接跳转</span>
+          </div>
+          <p class="sp-telemetry" id="stage-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="sp-sec-title">
+          <span class="sp-sec-index">01</span>
+          加入战斗 · Deploy Kit
+          <em>ENGAGE 横幅 + 8 帧部署入场序列（我方 / 敌方，4×2 图集 2048×1024，0.10s/帧）</em>
+        </h3>
+        <section class="sp-kit-grid" aria-label="加入战斗贴图">
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">BANNER · 1024 × 320</span>
+                <h4>加入战斗横幅 · deploy-banner.png</h4>
+              </div>
+              <span class="sp-pill">RGBA · 部署金</span>
+            </header>
+            <div class="sp-checker sp-banner-stage">
+              <img src="/assets/spawn/deploy-banner.png" alt="加入战斗横幅 deploy-banner.png" width="1024" height="320" />
+            </div>
+            <p class="sp-panel-note" id="deploy-banner-note"></p>
+          </article>
+
+          <article class="sp-panel filmstrip-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">EXPLOSION-FREE FLIPBOOK · 8 FRAMES</span>
+                <h4>部署关键帧 · 点击任意帧跳转时间轴</h4>
+              </div>
+              <span class="sp-pill">4 × 2 · 512 px / 帧</span>
+            </header>
+            <p class="sp-strip-label">我方 · player <i class="sp-dot player"></i> 天蓝 #38BDF8 + 部署金</p>
+            <div class="sp-filmstrip" id="deploy-strip-player" role="group" aria-label="部署序列帧 · 我方"></div>
+            <p class="sp-strip-label">敌方 · enemy <i class="sp-dot enemy"></i> 玫红 #FB7185 + 部署金</p>
+            <div class="sp-filmstrip" id="deploy-strip-enemy" role="group" aria-label="部署序列帧 · 敌方"></div>
+          </article>
+        </section>
+
+        <h3 class="sp-sec-title">
+          <span class="sp-sec-index">02</span>
+          复活 · Respawn Kit
+          <em>直升机视角返回基地 + 停机坪 512×512 倒计时环读秒 + REDEPLOY 横幅 + 8 帧复活序列</em>
+        </h3>
+        <section class="sp-kit-grid" aria-label="复活贴图">
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">BANNER · 1024 × 320</span>
+                <h4>复活横幅 · respawn-banner.png</h4>
+              </div>
+              <span class="sp-pill">RGBA · 复生翡翠</span>
+            </header>
+            <div class="sp-checker sp-banner-stage">
+              <img src="/assets/spawn/respawn-banner.png" alt="复活横幅 respawn-banner.png" width="1024" height="320" />
+            </div>
+            <p class="sp-panel-note" id="respawn-banner-note"></p>
+          </article>
+
+          <article class="sp-panel filmstrip-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">REVIVE FLIPBOOK · 8 FRAMES</span>
+                <h4>复活关键帧 · 点击任意帧跳转时间轴</h4>
+              </div>
+              <span class="sp-pill">4 × 2 · 512 px / 帧</span>
+            </header>
+            <p class="sp-strip-label">我方 · player <i class="sp-dot player"></i> 天蓝 #38BDF8 + 复生翡翠</p>
+            <div class="sp-filmstrip" id="respawn-strip-player" role="group" aria-label="复活序列帧 · 我方"></div>
+            <p class="sp-strip-label">敌方 · enemy <i class="sp-dot enemy"></i> 玫红 #FB7185 + 复生翡翠</p>
+            <div class="sp-filmstrip" id="respawn-strip-enemy" role="group" aria-label="复活序列帧 · 敌方"></div>
+          </article>
+        </section>
+
+        <section class="sp-ring-grid" aria-label="复活倒计时环">
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">COUNTDOWN RING · 512 × 512</span>
+                <h4>复活倒计时环静态样张 · 满环（progress = 1）</h4>
+              </div>
+              <span class="sp-pill">RGBA · 阵营色</span>
+            </header>
+            <div class="sp-ring-images">
+              <figure class="sp-ring-fig">
+                <div class="sp-checker sp-ring-img">
+                  <img src="/assets/spawn/respawn-ring-player.png" alt="复活倒计时环 · 我方 respawn-ring-player.png" width="512" height="512" />
+                </div>
+                <figcaption>我方 · respawn-ring-player.png</figcaption>
+              </figure>
+              <figure class="sp-ring-fig">
+                <div class="sp-checker sp-ring-img">
+                  <img src="/assets/spawn/respawn-ring-enemy.png" alt="复活倒计时环 · 敌方 respawn-ring-enemy.png" width="512" height="512" />
+                </div>
+                <figcaption>敌方 · respawn-ring-enemy.png</figcaption>
+              </figure>
+            </div>
+            <p class="sp-panel-note" id="ring-note"></p>
+          </article>
+
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">LIVE PREVIEW · paintSpawnRing</span>
+                <h4>基地停机坪倒计时环交互演示</h4>
+              </div>
+              <span class="sp-pill">progress 1 → 0</span>
+            </header>
+            <div class="sp-ring-demo">
+              <canvas id="ring-canvas" width="320" height="320" aria-label="复活倒计时环交互演示画布"></canvas>
+            </div>
+            <div class="sp-ring-controls">
+              <label class="sp-field">
+                <span>阵营</span>
+                <select id="ring-side">
+                  <option value="player">我方（天蓝）</option>
+                  <option value="enemy">敌方（玫红）</option>
+                </select>
+              </label>
+              <label class="sp-scrub grow">
+                <span class="sp-scrub-label">剩余时间</span>
+                <input type="range" id="ring-progress" min="0" max="1000" value="1000" step="1" />
+                <output id="ring-progress-out">4.0s · 100%</output>
+              </label>
+            </div>
+            <p class="sp-panel-note">
+              阵亡瞬间 progress = 1（满环），随 4 s 复活延迟顺时针收缩到 0；镜头以直升机视角返回基地后，在停机坪环心整秒读秒（4 → 1），弧头菱形随剩余时间前进，暗轨为结构底 + 机械蓝灰。
+            </p>
+          </article>
+        </section>
+
+        <h3 class="sp-sec-title">
+          <span class="sp-sec-index">03</span>
+          烘焙产物与色板
+          <em>public/assets/spawn/ · 图集元数据见 spawn-atlas.json</em>
+        </h3>
+        <section class="sp-meta-grid" aria-label="烘焙产物与色板">
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">BAKED ASSETS</span>
+                <h4>贴图文件清单 · 点击查看原图</h4>
+              </div>
+              <span class="sp-pill">RGBA PNG / JSON</span>
+            </header>
+            <div class="sp-file-grid" id="file-grid"></div>
+          </article>
+
+          <article class="sp-panel">
+            <header class="sp-panel-head">
+              <div>
+                <span class="sp-panel-kicker">PALETTE &amp; RULES</span>
+                <h4>色板 · SPAWN_ART_PALETTE / 反馈规则 · SPAWN_FEEDBACK</h4>
+              </div>
+              <span class="sp-pill">精密沙盘同源</span>
+            </header>
+            <div class="sp-palette" id="palette-row"></div>
+            <dl class="sp-rules" id="rules-list"></dl>
+          </article>
+        </section>
+
+        <footer class="sp-foot">
+          <span>SPAWN LAB / 15 · 独立入场与复活美术预览页 · 已接入测试版战斗，不修改既有页面</span>
+          <span>绘制：src/spawnArt/spawnArtTexture.ts · 规格：src/spawnArt/spawnArtModel.ts · 烘焙：npm run bake:spawn</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/spawnArt/preview.ts"></script>
+  </body>
+</html>

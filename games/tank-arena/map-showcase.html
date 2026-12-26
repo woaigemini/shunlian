@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>地图美术与七图全景展示</title>
+  </head>
+  <body>
+    <div class="ms-shell">
+      <header class="ms-topbar">
+        <div class="ms-brand">
+          <span class="ms-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="4" fill="#0e1a2e" stroke="#38BDF8" stroke-width="1.6" />
+              <path d="M7 15.5 10.5 11l3 2.5L17 8" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="17" cy="8" r="1.6" fill="#FBBF24" />
+            </svg>
+          </span>
+          <h1 class="ms-title">坦克对战</h1>
+          <span class="ms-divider" aria-hidden="true"></span>
+          <span class="ms-sub">地图美术展示</span>
+        </div>
+        <nav class="ms-nav" aria-label="相关页面">
+          <a href="/map-art-preview.html">贴图库</a>
+          <a href="/">地图调试</a>
+          <span class="ms-code" aria-hidden="true">MAP SHOWCASE / 06</span>
+        </nav>
+      </header>
+
+      <main class="ms-main">
+        <section class="ms-hero">
+          <p class="eyebrow">MAP ART × MAP PREVIEW / SHOWCASE</p>
+          <h2 class="ms-hero-title">地图美术与七图全景展示</h2>
+          <p class="ms-hero-desc">
+            7 张地图的几何、地形、墙体与出生点数据保持原样（<code>src/maps/*.ts</code> 未改动）；本页用统一的地图美术建模与
+            256×256 无缝贴图重新渲染每张地图的全景：地形色块边缘羽化自然过渡，河流与岩浆实时流动，岩浆会周期性鼓起熔泡并喷发（闪光 + 冲击环 + 熔滴火星）。
+          </p>
+          <div class="ms-stats">
+            <span><b>7</b> 张主题地图</span>
+            <span><b>19</b> 张地面 / 地形贴图</span>
+            <span><b>7</b> 种墙体材质</span>
+            <span><b>3</b> 档破损（完好 / 受损 / 濒毁）</span>
+            <span><b>256×256</b> 四边无缝平铺</span>
+          </div>
+        </section>
+
+        <section class="ms-section" id="map-viewer">
+          <div class="ms-sec-head">
+            <h3 class="ms-sec-title">① 七张地图全景预览 · 原地图设计 + 贴图实装</h3>
+            <div class="ms-map-tabs" id="map-tabs" role="tablist" aria-label="选择地图"></div>
+          </div>
+          <div class="ms-map-layout">
+            <div class="ms-map-stage">
+              <canvas id="map-canvas" width="1500" height="1000" aria-label="贴图化地图全景"></canvas>
+              <div class="ms-map-tools">
+                <label class="ms-check"><input type="checkbox" id="chk-landmarks" /> 显示地标框</label>
+                <label class="ms-check"><input type="checkbox" id="chk-spawns" checked /> 显示出生点</label>
+                <span class="ms-map-meta" id="map-meta"></span>
+              </div>
+            </div>
+            <aside class="ms-map-info" id="map-info" aria-label="地图信息"></aside>
+          </div>
+          <h4 class="ms-sub-title">七图总览（点击任意一张切换上方主视图）</h4>
+          <div class="ms-thumbs" id="map-thumbs"></div>
+        </section>
+
+        <section class="ms-section">
+          <h3 class="ms-sec-title">② 墙体材质设计 · 7 种材质 · 清晰区分</h3>
+          <p class="ms-sec-desc">
+            每种墙体使用独立配色与结构纹样（木板 / 冰晶 / 沙袋 / 红砖 / 装甲钢 / 不规则叠层岩块 / 承重板），并在小舞台上按地图实际比例贴到「胶囊墙段 +
+            圆形承重柱 + 矩形墙板」上：描边色、端头形态（圆润 / 平切）、落影与受光棱光全部由墙体美术模型统一给出；7 种墙体全部可摧毁，均附 完好 / 受损 / 濒毁 三档破损贴图。
+          </p>
+          <div class="ms-wall-grid" id="wall-grid"></div>
+        </section>
+
+        <section class="ms-section">
+          <h3 class="ms-sec-title">③ 主题地面与地形贴图库 · 256×256 无缝平铺（2×2 验证）</h3>
+          <h4 class="ms-sub-title">7 张主题地面贴图</h4>
+          <div class="ms-tile-grid ms-tile-grid-ground" id="ground-grid"></div>
+          <h4 class="ms-sub-title">12 种地形贴图</h4>
+          <div class="ms-tile-grid" id="terrain-grid"></div>
+        </section>
+
+        <footer class="ms-footer">
+          地图数据来自 <code>src/maps/*.ts</code> / <code>maps/*.json</code>（原设计未改动）；贴图来自 <code>src/mapArt/</code>（建模 + 程序化贴图），烘焙产物位于
+          <code>public/assets/maps/</code>。相关页面：<a href="/map-art-preview.html">地图美术贴图库</a> · <a href="/">地图调试工作台</a>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/mapArt/showcase.ts"></script>
+  </body>
+</html>

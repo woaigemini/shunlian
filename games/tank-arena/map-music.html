@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>地图环境音乐 · 试听实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <path d="M4 14v-4M8 18V6M12 21V3M16 16V8M20 13v-2" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h1 class="brand-name">坦克对战</h1>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-sub">地图环境音乐</span>
+      </div>
+      <nav class="topnav" aria-label="实验室切换">
+        <a href="/index.html">地图调试 →</a>
+        <a href="/battle-music.html">战斗音乐 →</a>
+        <a href="/chassis-audio.html">底盘声音 →</a>
+        <a href="/weapon-audio.html">武器声音 →</a>
+        <span class="code-tag">MAP MUSIC LAB / 05</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / MAP AMBIENT MUSIC</p>
+          <h2>7 张地图的环境音乐</h2>
+          <p class="intro-desc">
+            每张地图一首无缝循环环境曲：贴合该图的地貌、气候与氛围（铺底长音 + 主题旋律 + 环境噪声床）。全部为纯 TypeScript 离线合成烘焙的 44.1kHz 立体声 WAV，循环接缝逐采样连续。战斗音乐已统一迁移至「战斗音乐」实验室。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>试听方式：</strong><br />
+          1. 点击任意地图的「环境」按钮开始循环播放。<br />
+          2. 切换地图时旧曲淡出、新曲淡入，切换瞬间不会断音或爆音。<br />
+          3. 战斗音乐请前往 <a href="/battle-music.html">战斗音乐 →</a> 试听实验室。
+        </div>
+      </section>
+
+      <section class="player-bar" aria-label="全局播放控制">
+        <div class="player-row">
+          <div class="player-left">
+            <span class="now-dot" id="now-dot" aria-hidden="true"></span>
+            <div class="now-copy">
+              <span class="now-label">当前播放</span>
+              <span class="now-text" id="now-playing" role="status" aria-live="polite">未播放 · 点击下方任意曲目开始试听</span>
+            </div>
+          </div>
+          <div class="player-right">
+            <button type="button" class="btn btn-danger" id="stop-btn" disabled>⏹ 停止</button>
+            <label class="vol-group">
+              <span class="vol-label">主音量</span>
+              <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="主音量" />
+              <span class="mono vol-val" id="volume-val">80%</span>
+            </label>
+          </div>
+        </div>
+        <canvas id="visualizer" class="visualizer" aria-hidden="true"></canvas>
+      </section>
+
+      <section id="map-grid" class="grid" aria-label="7 张地图的环境音乐"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/maps/audio/（7 个 WAV + map-music-manifest.json，重跑 npm run bake:map-music）</span>
+        <span>合成内核：src/maps/mapMusic.ts · 播放器：src/maps/mapMusicPlayer.ts</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/mapMusicLab/main.ts"></script>
+  </body>
+</html>

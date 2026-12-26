@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>武器建模与贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="wlab-shell">
+      <header class="wlab-topbar">
+        <div class="wlab-brand">
+          <span class="wlab-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <circle cx="7" cy="12" r="4.5" stroke="#38BDF8" stroke-width="1.6" />
+              <rect x="10" y="10.4" width="11" height="3.2" rx="1" fill="#38BDF8" />
+              <rect x="4.5" y="9.5" width="3" height="5" rx="0.8" fill="#7DD3FC" />
+            </svg>
+          </span>
+          <h1 class="wlab-title">坦克对战</h1>
+          <span class="wlab-divider" aria-hidden="true"></span>
+          <span class="wlab-sub">武器建模与贴图</span>
+        </div>
+        <span class="wlab-code" aria-hidden="true">WEAPON LAB / 03</span>
+      </header>
+
+      <main class="wlab-main">
+        <section class="wlab-intro">
+          <div class="intro-copy">
+            <p class="eyebrow">PRECISION SANDBOX / WEAPON ASSETS</p>
+            <h2 class="intro-title">四武器模型与贴图</h2>
+            <p class="intro-desc">
+              机枪（12.7mm）· 轻炮（25mm）· 标准炮（75mm）· 重炮（128mm）。只含武器本体与防盾/夹环，不含炮塔外壳；绕座圈枢轴旋转，后坐组独立后移。开炮反馈层叠加供弹拨轮 / 四膛转轮 / 装填棘轮 / 装弹链轮转动、炮闩开膛与膛内推弹装填、身管热光、逐发变化的炮口焰与抛壳飞散。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot ceramic"></i>陶瓷防盾 / 金属身管沿用精密沙盘色板</span>
+            <span class="legend-item"><i class="legend-dot pivot"></i>枢轴锚点 (56, 64) · 炮口朝 +X · 虚线标记为炮口出膛点</span>
+          </div>
+        </section>
+
+        <section class="wlab-toolbar" aria-label="预览控制">
+          <label class="ctrl">
+            <span class="ctrl-label">后坐量 recoil</span>
+            <input id="ctrl-recoil" type="range" min="0" max="100" value="0" />
+            <output id="out-recoil">0%</output>
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-label">旋转角 rotation</span>
+            <input id="ctrl-rotation" type="range" min="-180" max="180" value="0" />
+            <output id="out-rotation">0°</output>
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-label">座圈参考环</span>
+            <select id="ctrl-ring">
+              <option value="0">不显示</option>
+              <option value="22">Ø 22（装甲车/机枪参考）</option>
+              <option value="26">Ø 26（轻坦位参考）</option>
+              <option value="32" selected>Ø 32（中坦位参考）</option>
+              <option value="38">Ø 38（重坦位参考）</option>
+            </select>
+          </label>
+          <label class="ctrl ctrl-check">
+            <input id="ctrl-guides" type="checkbox" checked />
+            <span>枢轴 / 炮口标记</span>
+          </label>
+          <div class="ctrl-actions">
+            <button id="btn-fire" type="button">开炮反馈演示</button>
+            <button id="btn-reload" type="button" class="secondary">装填演示</button>
+          </div>
+        </section>
+
+        <section id="weapon-grid" class="weapon-grid" aria-label="四种武器贴图"></section>
+
+        <footer class="wlab-foot">
+          <span>MASTER 128 × 128 · PIVOT (56, 64) · OUTPUT 256 × 256 @2× · RGBA</span>
+          <span>开炮反馈：paintWeaponFire + WeaponFireFeedback（击发 1 发 = 机械反馈 1 次）</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/weapons/preview/preview.ts"></script>
+  </body>
+</html>

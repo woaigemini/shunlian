@@ -1,0 +1,439 @@
+{
+  "meta": {
+    "image": "terrain-atlas.png",
+    "format": "RGBA",
+    "tileSize": 256,
+    "tileable": true,
+    "grid": {
+      "cols": 5,
+      "rows": 4
+    },
+    "size": {
+      "w": 1280,
+      "h": 1024
+    },
+    "cellsPerTile": 4,
+    "order": "前 7 帧为 7 张主题地面贴图（ground-<biome>.png），其后 12 帧为 12 种地形贴图（terrain-<key>.png）",
+    "description": "256×256 可无缝平铺贴图；四边以 repeat 平铺连续，无接缝；所有贴图完全不透明。"
+  },
+  "frames": {
+    "ground:desert": {
+      "kind": "ground",
+      "biome": "desert",
+      "name": "沙漠 · 硬沙地",
+      "file": "ground-desert.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#bfa06a",
+      "altColor": "#b89a64",
+      "accentColor": "#f59e0b",
+      "designNote": "暖金硬沙底 + 细密风蚀沙纹 + 亮暗沙粒与零星砾石，与更亮的松沙软土拉开层次。"
+    },
+    "ground:plains": {
+      "kind": "ground",
+      "biome": "plains",
+      "name": "平原 · 草地",
+      "file": "ground-plains.png",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#7d9c58",
+      "altColor": "#769455",
+      "accentColor": "#4ade80",
+      "designNote": "草绿底 + 深浅草斑 + 细短草簇，纹理轻量不抢单位轮廓。"
+    },
+    "ground:snow": {
+      "kind": "ground",
+      "biome": "snow",
+      "name": "雪山 · 冻土硬雪",
+      "file": "ground-snow.png",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#9dbbd4",
+      "altColor": "#94b3ce",
+      "accentColor": "#38bdf8",
+      "designNote": "冷蓝灰压实雪壳 + 浅蓝雪脊纹 + 雪粒，让亮白深雪区（视野↓）在底图上清晰跳色。"
+    },
+    "ground:volcano": {
+      "kind": "ground",
+      "biome": "volcano",
+      "name": "火山口 · 玄武岩硬地",
+      "file": "ground-volcano.png",
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#2c2427",
+      "altColor": "#33292d",
+      "accentColor": "#fb491c",
+      "designNote": "近黑玄武岩底 + 冷凝裂纹网 + 火山灰颗粒 + 零星余烬红点。"
+    },
+    "ground:city": {
+      "kind": "ground",
+      "biome": "city",
+      "name": "城市 · 水泥广场",
+      "file": "ground-city.png",
+      "frame": {
+        "x": 1024,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#646d78",
+      "altColor": "#5d6671",
+      "accentColor": "#f87171",
+      "designNote": "水泥铺装板缝 + 骨料颗粒 + 轻微污渍与细裂，灰蓝底衬托红砖建筑。"
+    },
+    "ground:neon": {
+      "kind": "ground",
+      "biome": "neon",
+      "name": "霓虹城市 · 霓虹街区地面",
+      "file": "ground-neon.png",
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#1b1533",
+      "altColor": "#211a3c",
+      "accentColor": "#22d3ee",
+      "designNote": "深紫雨夜湿地 + 青/品红霓虹分缝网格 + 反光光点与积水暗斑。"
+    },
+    "ground:future": {
+      "kind": "ground",
+      "biome": "future",
+      "name": "未来城 · 合金复合地板",
+      "file": "ground-future.png",
+      "frame": {
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#d2e5ec",
+      "altColor": "#c6dde6",
+      "accentColor": "#0284c7",
+      "designNote": "冷白合金面板分缝 + 斜向高光带 + 铆钉点，明亮清爽、衬托橙红熔沟。"
+    },
+    "terrain:road": {
+      "kind": "terrain",
+      "key": "road",
+      "terrainId": 1,
+      "name": "铺装道路",
+      "file": "terrain-road.png",
+      "frame": {
+        "x": 512,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#475569",
+      "altColor": "#3d495c",
+      "accentColor": "#cbd5e1",
+      "edgeColor": "#1e293b",
+      "tags": [
+        "加速"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "各向同性沥青底 + 深浅补丁 + 细骨料颗粒与零星细裂（任意走向都自然）；行车虚线由渲染层沿道路走向绘制。"
+    },
+    "terrain:soft-ground": {
+      "kind": "terrain",
+      "key": "soft-ground",
+      "terrainId": 2,
+      "name": "松沙软土",
+      "file": "terrain-soft-ground.png",
+      "frame": {
+        "x": 768,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#d9b36c",
+      "altColor": "#cfa75f",
+      "accentColor": "#a9823f",
+      "edgeColor": "#a9823f",
+      "tags": [
+        "减速"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "暖金沙底 + 周期性风成沙纹 + 亮暗沙粒与少量砾石。"
+    },
+    "terrain:mud": {
+      "kind": "terrain",
+      "key": "mud",
+      "terrainId": 3,
+      "name": "泥沼湿地",
+      "file": "terrain-mud.png",
+      "frame": {
+        "x": 1024,
+        "y": 256,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#6b523a",
+      "altColor": "#5e4731",
+      "accentColor": "#4a3726",
+      "edgeColor": "#4a3726",
+      "tags": [
+        "减速"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "湿泥深浅色斑 + 泥面缓波 + 沼气气泡圈，表现下陷黏稠感。"
+    },
+    "terrain:river": {
+      "kind": "terrain",
+      "key": "river",
+      "terrainId": 4,
+      "name": "河流深水",
+      "file": "terrain-river.png",
+      "frame": {
+        "x": 0,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#1d78c4",
+      "altColor": "#155f9e",
+      "accentColor": "#7dd3fc",
+      "edgeColor": "#0e4b7d",
+      "tags": [
+        "致命",
+        "不挡弹"
+      ],
+      "lethalToTank": true,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "深蓝水体 + 暗色深水斑 + 浅蓝波峰短弧与细碎水光点。"
+    },
+    "terrain:lava": {
+      "kind": "terrain",
+      "key": "lava",
+      "terrainId": 5,
+      "name": "岩浆熔流",
+      "file": "terrain-lava.png",
+      "frame": {
+        "x": 256,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#d83c16",
+      "altColor": "#8f2a10",
+      "accentColor": "#ffbe0b",
+      "edgeColor": "#5a1a08",
+      "tags": [
+        "致命",
+        "不挡弹"
+      ],
+      "lethalToTank": true,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "橙红熔流底 + 亮橙流带 + 冷凝黑壳板块 + 金黄色发光裂缝与火星。"
+    },
+    "terrain:bridge": {
+      "kind": "terrain",
+      "key": "bridge",
+      "terrainId": 6,
+      "name": "桥梁栈桥",
+      "file": "terrain-bridge.png",
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#b08355",
+      "altColor": "#9c7450",
+      "accentColor": "#5e422b",
+      "edgeColor": "#3b2a1b",
+      "tags": [
+        "咽喉"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "横向木板逐条拼接（每条独立明暗与木纹）+ 深色板缝 + 端部钉头。"
+    },
+    "terrain:deep-snow": {
+      "kind": "terrain",
+      "key": "deep-snow",
+      "terrainId": 7,
+      "name": "深雪风雪区",
+      "file": "terrain-deep-snow.png",
+      "frame": {
+        "x": 768,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#f0f9ff",
+      "altColor": "#e0f2fe",
+      "accentColor": "#7dd3fc",
+      "edgeColor": "#7dd3fc",
+      "tags": [
+        "视野↓",
+        "减速"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 0.55,
+      "designNote": "近白亮雪底 + 浅蓝雪脊缓波 + 积雪斑与冰晶雪粒。"
+    },
+    "terrain:ice": {
+      "kind": "terrain",
+      "key": "ice",
+      "terrainId": 8,
+      "name": "冰面冻湖",
+      "file": "terrain-ice.png",
+      "frame": {
+        "x": 1024,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#67e8f9",
+      "altColor": "#56d6e8",
+      "accentColor": "#f0fdff",
+      "edgeColor": "#a5f3fc",
+      "tags": [
+        "低抓地"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "青蓝冰底 + 斜向反光带 + 白色交叉冰裂 + 冻结气泡圈。"
+    },
+    "terrain:grass": {
+      "kind": "terrain",
+      "key": "grass",
+      "terrainId": 9,
+      "name": "草丛",
+      "file": "terrain-grass.png",
+      "frame": {
+        "x": 0,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#43b649",
+      "altColor": "#3aa840",
+      "accentColor": "#bbf7d0",
+      "edgeColor": "#2f8f3a",
+      "tags": [
+        "隐蔽"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "conceal",
+      "screenVisionMultiplier": 1,
+      "designNote": "鲜绿草底 + 深浅草斑 + 三叶草簇（深绿叶基 + 亮绿草尖）。"
+    },
+    "terrain:shrub": {
+      "kind": "terrain",
+      "key": "shrub",
+      "terrainId": 10,
+      "name": "灌木丛",
+      "file": "terrain-shrub.png",
+      "frame": {
+        "x": 256,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#2b8a3e",
+      "altColor": "#257a37",
+      "accentColor": "#86efac",
+      "edgeColor": "#1c6030",
+      "tags": [
+        "遮挡视线",
+        "不挡弹"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "block",
+      "screenVisionMultiplier": 1,
+      "designNote": "中绿灌木底 + 重叠叶团（每团带浅绿高光缘）+ 深绿叶隙阴影。"
+    },
+    "terrain:trees": {
+      "kind": "terrain",
+      "key": "trees",
+      "terrainId": 11,
+      "name": "树林",
+      "file": "terrain-trees.png",
+      "frame": {
+        "x": 512,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#174d2b",
+      "altColor": "#134224",
+      "accentColor": "#4ade80",
+      "edgeColor": "#0d3520",
+      "tags": [
+        "遮挡视线",
+        "减速",
+        "不挡弹"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "block",
+      "screenVisionMultiplier": 1,
+      "designNote": "深绿林底 + 相互叠压的圆形树冠（深色描边 + 左上受光弧 + 冠心暗部）。"
+    },
+    "terrain:rubble": {
+      "kind": "terrain",
+      "key": "rubble",
+      "terrainId": 12,
+      "name": "瓦砾碎石地",
+      "file": "terrain-rubble.png",
+      "frame": {
+        "x": 768,
+        "y": 768,
+        "w": 256,
+        "h": 256
+      },
+      "baseColor": "#8b837b",
+      "altColor": "#7f7770",
+      "accentColor": "#57504a",
+      "edgeColor": "#57504a",
+      "tags": [
+        "减速"
+      ],
+      "lethalToTank": false,
+      "blocksBullet": false,
+      "visionMode": "none",
+      "screenVisionMultiplier": 1,
+      "designNote": "灰褐碎屑底 + 带受光边的棱角碎块 + 卵石与粉尘颗粒。"
+    }
+  }
+}

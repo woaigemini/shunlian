@@ -1,0 +1,609 @@
+/* 战斗地图（beta.html）：纯产品战斗界面样式 */
+
+.beta-shell {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.beta-topbar {
+  gap: 18px;
+}
+
+.beta-ver {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  color: #9ad9fb;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* ───────────────────────── 顶栏：当前战场 + 主菜单入口 ───────────────────────── */
+
+.beta-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.beta-map-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(6, 12, 24, 0.55);
+  color: #a9b9cf;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.beta-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #cdeafd;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.beta-home-link svg {
+  flex: none;
+}
+
+.beta-home-link:hover {
+  color: #f0f9ff;
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.beta-meta {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* ───────────────────────── 战场舞台 ───────────────────────── */
+
+.beta-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.beta-battle {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px 18px;
+}
+
+.beta-stage {
+  border-color: rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  box-shadow:
+    0 26px 70px -30px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.beta-stage .game-hint {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 2;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+/* 兼容隐藏容器（战斗配置 / 读数由 GameApp 读写，但不出现在产品界面） */
+.beta-compat[hidden] {
+  display: none !important;
+}
+
+/* ───────────────────────── 地图视角缩放控件 ───────────────────────── */
+
+.beta-zoom {
+  position: absolute;
+  top: 54px;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 11px;
+  background: rgba(5, 11, 20, 0.84);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.42),
+    inset 0 0 18px rgba(34, 211, 238, 0.05);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.beta-zoom-btn,
+.beta-zoom-value,
+.beta-zoom-fit {
+  appearance: none;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(15, 25, 43, 0.72);
+  color: #b9cbe4;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.beta-zoom-btn {
+  width: 28px;
+  font-size: 16px;
+}
+
+.beta-zoom-value {
+  min-width: 46px;
+  color: #cfe0f5;
+}
+
+.beta-zoom-value.zoomed {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.beta-zoom-fit {
+  padding: 0 9px;
+  color: #9ad9fb;
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.beta-zoom-btn:hover,
+.beta-zoom-value:hover,
+.beta-zoom-fit:hover {
+  color: #f0f9ff;
+  border-color: rgba(56, 189, 248, 0.62);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.beta-zoom-fit.active {
+  color: #eaf7ff;
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(56, 189, 248, 0.24);
+}
+
+.beta-zoom-btn:active,
+.beta-zoom-fit:active {
+  transform: translateY(1px);
+}
+
+/* ───────────────────────── 战斗控制按钮 ───────────────────────── */
+
+.beta-stage-actions {
+  position: absolute;
+  top: 102px;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.beta-stage-actions button {
+  appearance: none;
+  min-width: 92px;
+  padding: 7px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 9px;
+  background: rgba(5, 11, 20, 0.8);
+  color: #cfe0f5;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.beta-stage-actions button:hover {
+  color: #f0f9ff;
+  border-color: rgba(56, 189, 248, 0.62);
+  background: rgba(14, 30, 52, 0.9);
+}
+
+/* ───────────────────────── 转盘探测器状态面板 ───────────────────────── */
+
+.beta-detector {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 3;
+  width: 258px;
+  padding: 10px 12px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(8, 15, 28, 0.9), rgba(5, 11, 20, 0.84));
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+  user-select: none;
+  backdrop-filter: blur(8px);
+}
+
+.beta-detector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.beta-detector-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #a9b9cf;
+}
+
+.beta-detector-type {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+
+.beta-detector-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #e8effa;
+}
+
+.beta-detector-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.22);
+}
+
+.beta-detector-bar {
+  height: 4px;
+  margin-bottom: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.beta-detector-bar i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+  transition: width 0.08s linear;
+}
+
+.beta-detector-contacts {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #b9cbe4;
+  word-break: break-word;
+}
+
+.beta-detector-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.beta-detector[data-state='ready'] .beta-detector-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
+
+.beta-detector[data-state='ready'] .beta-detector-type {
+  color: #7dd3fc;
+}
+
+.beta-detector[data-state='active'] {
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 22px -6px rgba(56, 189, 248, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.beta-detector[data-state='active'] .beta-detector-dot {
+  background: #7dd3fc;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.26);
+  animation: beta-detector-pulse 0.7s ease-in-out infinite;
+}
+
+.beta-detector[data-state='active'] .beta-detector-state,
+.beta-detector[data-state='active'] #beta-detector-state {
+  color: #bae6fd;
+}
+
+.beta-detector[data-state='active'] .beta-detector-bar i {
+  background: linear-gradient(90deg, #38bdf8, #bae6fd);
+}
+
+.beta-detector[data-state='cooldown'] .beta-detector-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+}
+
+.beta-detector[data-state='cooldown'] .beta-detector-bar i {
+  background: linear-gradient(90deg, #b45309, #fbbf24);
+}
+
+.beta-detector[data-state='destroyed'] {
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.beta-detector[data-state='destroyed'] .beta-detector-dot {
+  background: #fb7185;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.2);
+}
+
+.beta-detector[data-state='destroyed'] .beta-detector-type,
+.beta-detector[data-state='destroyed'] #beta-detector-state {
+  color: #fda4af;
+}
+
+@keyframes beta-detector-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+/* ───────────────────────── 配装提示（不满足对战规则时由 GameApp 显示） ───────────────────────── */
+
+.beta-build-notice {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: min(520px, calc(100% - 320px));
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #fecaca;
+  background: rgba(69, 10, 10, 0.86);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  border-radius: 9px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+.beta-build-notice[hidden] {
+  display: none !important;
+}
+
+/* ───────────────────────── 响应式 ───────────────────────── */
+
+@media (max-width: 1080px) {
+  .beta-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 920px) {
+  .beta-battle {
+    padding: 10px 12px 12px;
+  }
+
+  .beta-detector {
+    width: 214px;
+    padding: 8px 10px;
+  }
+
+  .beta-stage .game-hint {
+    left: auto;
+    right: 14px;
+    transform: none;
+    bottom: 14px;
+    max-width: 46%;
+    white-space: normal;
+    text-align: right;
+  }
+}
+
+@media (max-width: 760px) {
+  .beta-topbar {
+    gap: 10px;
+  }
+
+  .beta-map-chip {
+    display: none;
+  }
+
+  .beta-zoom {
+    top: 48px;
+    right: 10px;
+  }
+
+  .beta-stage-actions {
+    top: 96px;
+    right: 10px;
+  }
+
+  .beta-stage-actions button {
+    min-width: 76px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .beta-stage .game-hint {
+    display: none;
+  }
+
+  .beta-build-notice {
+    max-width: calc(100% - 28px);
+    top: 44px;
+  }
+}
+
+/* ───────── P2P 联机遮罩 ───────── */
+.online-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, rgba(10, 20, 34, 0.72), rgba(4, 8, 14, 0.92));
+  backdrop-filter: blur(6px);
+}
+
+.online-overlay[hidden] {
+  display: none;
+}
+
+.online-panel {
+  width: min(92vw, 460px);
+  padding: 34px 30px 28px;
+  border-radius: 22px;
+  border: 1px solid rgba(94, 241, 192, 0.24);
+  background: linear-gradient(180deg, rgba(16, 27, 42, 0.96), rgba(7, 12, 20, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 60px rgba(56, 189, 248, 0.08);
+  text-align: center;
+}
+
+.online-kicker {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 241, 192, 0.3);
+  color: #5ef1c0;
+  font: 11px/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.18em;
+}
+
+.online-title {
+  margin: 16px 0 8px;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+
+.online-detail {
+  margin: 0 0 14px;
+  color: #8d98b2;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.online-room {
+  margin: 0 auto 18px;
+  padding: 10px 14px;
+  width: fit-content;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  color: #8d98b2;
+  font-size: 12px;
+}
+
+.online-room b {
+  margin-left: 6px;
+  color: #e9eefc;
+  font: 600 18px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.28em;
+}
+
+.online-spinner {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin: 2px 0 20px;
+}
+
+.online-spinner i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ef1c0;
+  animation: online-bounce 1.1s ease-in-out infinite;
+}
+
+.online-spinner i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.online-spinner i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes online-bounce {
+  0%, 100% { transform: translateY(0); opacity: 0.35; }
+  50% { transform: translateY(-6px); opacity: 1; }
+}
+
+.online-back {
+  padding: 10px 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e9eefc;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.online-back:hover {
+  border-color: rgba(94, 241, 192, 0.45);
+  color: #5ef1c0;
+  background: rgba(94, 241, 192, 0.08);
+}

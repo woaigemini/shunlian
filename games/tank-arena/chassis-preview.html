@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>底盘建模与贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="lab-shell">
+      <header class="lab-topbar">
+        <div class="lab-brand">
+          <span class="lab-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="2.5" y="2.5" width="8" height="8" rx="2" stroke="#7DD3FC" stroke-width="1.4" />
+              <rect x="13.5" y="2.5" width="8" height="8" rx="2" stroke="#7DD3FC" stroke-opacity=".45" stroke-width="1.4" />
+              <rect x="2.5" y="13.5" width="8" height="8" rx="2" stroke="#7DD3FC" stroke-opacity=".45" stroke-width="1.4" />
+              <rect x="13.5" y="13.5" width="8" height="8" rx="2" fill="#38BDF8" fill-opacity=".9" />
+            </svg>
+          </span>
+          <h1 class="lab-title">坦克对战</h1>
+          <span class="lab-divider" aria-hidden="true"></span>
+          <span class="lab-sub">底盘建模与贴图</span>
+        </div>
+        <span class="lab-code" aria-hidden="true">CHASSIS LAB / 02</span>
+      </header>
+
+      <main class="lab-main">
+        <section class="lab-intro">
+          <div class="intro-copy">
+            <p class="eyebrow">PRECISION SANDBOX / CHASSIS ASSETS</p>
+            <h2 class="intro-title">四底盘模型与贴图</h2>
+            <p class="intro-desc">
+              正交俯视 · 母版 128 × 128 · 输出 256 × 256 透明底 PNG。四款底盘按【直线切面 / 方盒对称】规则绘制：车体骨架与装甲甲板均为四角 45° 切角的方盒矩形（左右、前后严格对称），履带为内收的切角矩形履带舱、裙甲分段压在外侧；装甲车/轻坦 1 个主炮接口，中坦/重坦主副炮共用一块转动平台（主大在左、副小在右）。四款底盘的炮台转动平台均位于车体中心，核心缩小显示并位于车尾、可被平台边缘部分覆盖；平台为独立图层可整体回转，底盘不画炮塔。
+            </p>
+          </div>
+          <div class="intro-legend" aria-label="图例">
+            <span class="legend-item"><i class="legend-dot accent"></i>强调色只用于核心、首上甲色条、平台方位箭头、轮毂与裙甲刻线</span>
+            <span class="legend-item"><i class="legend-dot halo"></i>转动平台独立图层：齿环 + 陶瓷转盘 + 方位标记 + 全部炮塔座圈；重型平台带外圈叠甲护环</span>
+          </div>
+        </section>
+
+        <section class="preview-toolbar" aria-label="预览控制">
+          <button id="btn-motion" type="button" class="pt-btn primary">暂停轮胎转动演示</button>
+          <label class="pt-field">
+            <span>转速倍率</span>
+            <input id="speed-range" type="range" min="20" max="300" value="100" />
+            <output id="speed-out">1.0×</output>
+          </label>
+          <label class="pt-field">
+            <span>炮台座圈类型</span>
+            <select id="mount-type">
+              <option value="universal" selected>universal 通用座圈</option>
+              <option value="heavy-ring">heavy-ring 专用重座圈</option>
+            </select>
+          </label>
+          <label class="pt-field">
+            <span>转动平台角度</span>
+            <input id="platform-angle" type="range" min="0" max="360" value="0" />
+            <output id="platform-out">0°</output>
+          </label>
+          <label class="pt-field check">
+            <input id="chk-platform-spin" type="checkbox" checked />
+            <span>平台自动回转演示（独立图层）</span>
+          </label>
+          <label class="pt-field check">
+            <input id="chk-turrets" type="checkbox" />
+            <span>叠加模拟炮塔（全部炮塔固定在共用转动平台上，随平台整体回转）</span>
+          </label>
+        </section>
+
+        <section id="chassis-grid" class="chassis-grid" aria-label="四种底盘贴图"></section>
+
+        <footer class="lab-foot">
+          <span>MASTER 128 × 128 · ANCHOR (64, 64) · OUTPUT 256 × 256 @2× · RGBA</span>
+          <span>车体层 paintChassis(includePlatform:false) + 转动平台独立图层 paintTurretPlatform(platformRotation)；运行时支持 wheelRotation / treadOffset 驱动车轮胎面、轮毂辐条与履带主动轮同步转动</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/chassis/preview.ts"></script>
+  </body>
+</html>

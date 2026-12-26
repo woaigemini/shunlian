@@ -1,0 +1,439 @@
+{
+  "meta": {
+    "image": "wall-atlas.png",
+    "format": "RGBA",
+    "tileSize": 256,
+    "tileable": true,
+    "grid": {
+      "cols": 7,
+      "rows": 3
+    },
+    "size": {
+      "w": 1792,
+      "h": 768
+    },
+    "rowLabels": [
+      "完好",
+      "受损",
+      "濒毁"
+    ],
+    "shotsToBreakNullMeans": "shotsToBreak 中 null 表示该武器无法击穿（免疫）；JSON 不支持 Infinity。",
+    "emptyStatePolicy": "不可摧毁墙（rock / bastion）仅第 0 行「完好」有内容，第 1/2 行为空；states 数组长度即有效档位数。",
+    "description": "7 种墙体材质贴图；列 = 墙体顺序，行 = 完好 / 受损 / 濒毁 三档破损；单张完好档另存为 wall-<key>.png。"
+  },
+  "frames": {
+    "wood": {
+      "key": "wood",
+      "wallId": 1,
+      "name": "木箱栅栏",
+      "destructible": true,
+      "pattern": "planks",
+      "file": "wall-wood.png",
+      "baseColor": "#b4722c",
+      "altColor": "#9c5f22",
+      "accentColor": "#5c360e",
+      "designNote": "横向木板错缝拼接（逐板受光渐变 + 木纹 + 木节 + 端部钉头）+ 竖向木柱与铁铆钉；平切端头（栅栏收口）、深木褐细描边与柔和落影 + 受光棱光；受损后断板露缝。",
+      "shotsToBreak": {
+        "machineGun": 4,
+        "lightCannon": 1,
+        "standardCannon": 1,
+        "heavyCannon": 1
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 0,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 0,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "ice-wall": {
+      "key": "ice-wall",
+      "wallId": 4,
+      "name": "冰晶薄墙",
+      "destructible": true,
+      "pattern": "iceFacets",
+      "file": "wall-ice-wall.png",
+      "baseColor": "#7dd3fc",
+      "altColor": "#58c4ef",
+      "accentColor": "#f0fdff",
+      "designNote": "深青冰缝底 + 不规则冰晶块（逐块色差 + 斜向亮暗切面 + 棱线 + 霜点冰星）；圆润融冰端头、深青细描边与低对比冰光；受损后冰裂并缺块。",
+      "shotsToBreak": {
+        "machineGun": 6,
+        "lightCannon": 2,
+        "standardCannon": 1,
+        "heavyCannon": 1
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 256,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 256,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 256,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "sandbag": {
+      "key": "sandbag",
+      "wallId": 2,
+      "name": "沙袋工事",
+      "destructible": true,
+      "pattern": "sandbagRows",
+      "file": "wall-sandbag.png",
+      "baseColor": "#d4a74a",
+      "altColor": "#c3943c",
+      "accentColor": "#7a5b18",
+      "designNote": "错缝堆叠的鼓胀沙袋（纵向受光渐变 + 顶部高光条 + 虚线缝口 + 麻布颗粒）；圆润袋垛端头、深橄榄描边与柔和落影；受损后漏沙塌口。",
+      "shotsToBreak": {
+        "machineGun": 64,
+        "lightCannon": 6,
+        "standardCannon": 2,
+        "heavyCannon": 1
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 512,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 512,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 512,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "brick": {
+      "key": "brick",
+      "wallId": 3,
+      "name": "砖石墙",
+      "destructible": true,
+      "pattern": "brickCourses",
+      "file": "wall-brick.png",
+      "baseColor": "#bf3f2e",
+      "altColor": "#a93628",
+      "accentColor": "#f8b4a0",
+      "designNote": "错缝砖砌 + 砂浆缝 + 逐砖色差与缺角 + 风化污渍；平切端头 + 深砖红描边与受光棱线；受损后砖块脱落露灰浆。",
+      "shotsToBreak": {
+        "machineGun": 83,
+        "lightCannon": 7,
+        "standardCannon": 3,
+        "heavyCannon": 1
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 768,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 768,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 768,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "steel": {
+      "key": "steel",
+      "wallId": 5,
+      "name": "合金防爆墙",
+      "destructible": true,
+      "pattern": "steelPanels",
+      "file": "wall-steel.png",
+      "baseColor": "#3f4c63",
+      "altColor": "#33405a",
+      "accentColor": "#fbbf24",
+      "designNote": "大块合金板拼缝 + 铆钉阵列 + 焊缝与警示条纹；切角端头 + 深蓝灰描边与金属高光；受损后板面凹坑与弹孔。",
+      "shotsToBreak": {
+        "machineGun": 158,
+        "lightCannon": 13,
+        "standardCannon": 5,
+        "heavyCannon": 2
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 1024,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 1024,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 1024,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "rock": {
+      "key": "rock",
+      "wallId": 30,
+      "name": "岩石山体墙",
+      "destructible": true,
+      "pattern": "rockFacets",
+      "file": "wall-rock.png",
+      "baseColor": "#64748b",
+      "altColor": "#556274",
+      "accentColor": "#cbd5e1",
+      "designNote": "粗粝岩体 + 层理裂纹 + 苔斑与碎石；不规则端头 + 深岩灰描边与受光棱面；不可摧毁。",
+      "shotsToBreak": {
+        "machineGun": 1580,
+        "lightCannon": 127,
+        "standardCannon": 42,
+        "heavyCannon": 20
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 1280,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 1280,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 1280,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    },
+    "bastion": {
+      "key": "bastion",
+      "wallId": 31,
+      "name": "堡垒承重墙",
+      "destructible": true,
+      "pattern": "concretePanels",
+      "file": "wall-bastion.png",
+      "baseColor": "#cbd5e1",
+      "altColor": "#b2bfd1",
+      "accentColor": "#1e293b",
+      "designNote": "巨型混凝土承重墙 + 钢筋网格 + 弹坑与修补板；方形端头 + 冷灰描边与钢混高光；不可摧毁。",
+      "shotsToBreak": {
+        "machineGun": 1896,
+        "lightCannon": 152,
+        "standardCannon": 50,
+        "heavyCannon": 24
+      },
+      "states": [
+        {
+          "level": 0,
+          "label": "完好",
+          "cracks": 0,
+          "missing": 0,
+          "note": "完整材质，结构清晰。",
+          "frame": {
+            "x": 1536,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 1,
+          "label": "受损",
+          "cracks": 5,
+          "missing": 2,
+          "note": "出现裂纹与局部剥落，可辨认受损程度。",
+          "frame": {
+            "x": 1536,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          }
+        },
+        {
+          "level": 2,
+          "label": "濒毁",
+          "cracks": 9,
+          "missing": 5,
+          "note": "贯穿裂缝与破口，接近被击穿。",
+          "frame": {
+            "x": 1536,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          }
+        }
+      ]
+    }
+  }
+}

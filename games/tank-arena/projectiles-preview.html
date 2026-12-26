@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>炮弹建模与贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="plab-shell">
+      <header class="plab-topbar">
+        <div class="plab-brand">
+          <span aria-hidden="true">
+            <svg viewBox="0 0 28 24" width="26" height="22" fill="none">
+              <rect x="2" y="9" width="10" height="6" rx="1" fill="#D8AE54" />
+              <path d="M12 9 L20 10.5 Q25 12 20 13.5 L12 15 Z" fill="#EDF3FB" />
+            </svg>
+          </span>
+          <h1 class="plab-title">坦克对战</h1>
+          <span class="plab-divider" aria-hidden="true"></span>
+          <span class="plab-sub">炮弹建模与贴图</span>
+        </div>
+        <span class="plab-code" aria-hidden="true">PROJECTILE LAB / 04</span>
+      </header>
+
+      <main class="plab-main">
+        <section class="plab-intro">
+          <div>
+            <p class="eyebrow">PRECISION SANDBOX / AMMUNITION &amp; TRACERS</p>
+            <h2 class="intro-title">四武器配套炮弹美术</h2>
+            <p class="intro-desc">
+              每款炮弹包含静态弹药侧视图（药筒/弹壳、弹带、弹头、尾翼或引信）与游戏内飞行弹丸贴图（弹体 + 曳光尾迹/尾焰烟团）。曳光色与组装调试场中的弹丸识别色完全一致。
+            </p>
+          </div>
+          <div class="intro-tags">
+            <span style="--c:#a3e635">机枪 · 青柠曳光</span>
+            <span style="--c:#34d399">轻炮 · 翠绿曳光</span>
+            <span style="--c:#38bdf8">标准炮 · 天蓝曳光</span>
+            <span style="--c:#fb923c">重炮 · 熔橙尾焰</span>
+          </div>
+        </section>
+
+        <h3 class="sec-title">① 静态弹药侧视图 · 弹底锚点 <code>(22, 64)</code> · 256×256 RGBA</h3>
+        <section id="round-grid" class="round-grid" aria-label="四种静态弹药贴图"></section>
+
+        <h3 class="sec-title">② 飞行弹丸贴图对照 · 左：曳光全效果 ／ 右：裸弹体（无尾迹） · <code>paintProjectileFlight</code></h3>
+        <section id="flight-grid" class="flight-grid" aria-label="四种飞行弹丸贴图"></section>
+
+        <h3 class="sec-title">③ 直线弹道实机试射场 · 检验飞行美术与“撞墙即毁、命中即耗”表现</h3>
+        <section class="range-panel">
+          <div class="range-bar">
+            <div class="wsel" id="weapon-select" role="group" aria-label="选择武器">
+              <button type="button" data-w="machine-gun" class="active">机枪</button>
+              <button type="button" data-w="light-cannon">轻炮</button>
+              <button type="button" data-w="standard-cannon">标准炮</button>
+              <button type="button" data-w="heavy-cannon">重炮</button>
+            </div>
+            <label class="rctrl">
+              <span>靶甲防御</span>
+              <select id="armor-select">
+                <option value="72">薄甲 DEF 72（40mm 参考）</option>
+                <option value="162" selected>中甲 DEF 162（90mm 参考）</option>
+                <option value="216">重甲 DEF 216（120mm 参考）</option>
+              </select>
+            </label>
+            <button type="button" id="btn-auto" class="pbtn">自动连射：关</button>
+            <button type="button" id="btn-burst" class="pbtn primary">齐射一轮</button>
+            <label class="rctrl check"><input type="checkbox" id="chk-slow" /> 0.25× 慢放</label>
+            <button type="button" id="btn-clear" class="pbtn ghost">清场重置</button>
+          </div>
+          <div id="range-stats" class="range-stats"></div>
+          <canvas id="range-canvas" width="1120" height="470" aria-label="直线弹道试射场"></canvas>
+          <p class="range-hint">
+            点击场地任意位置朝该点射击，或开启自动连射。弹丸严格按初速直线匀速飞行（速度不随距离衰减），<strong>撞墙立即被阻挡消散</strong>；命中靶甲按当前防御值结算全穿 / 半穿 / 未击穿伤害后就地消散；超过最长飞行距离自行失效。
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/weapons/projectilePreview/preview.ts"></script>
+  </body>
+</html>

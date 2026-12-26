@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>战斗音乐重设计 · 逐一试听实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <path d="M4 15V9l5-4 6 3 5-2v9l-5 3-6-3-5 4z" stroke="#FB7185" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M9 5v12M15 8v9" stroke="#FB7185" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
+          </svg>
+        </span>
+        <h1 class="brand-name">坦克对战</h1>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-sub">战斗音乐重设计</span>
+      </div>
+      <nav class="topnav" aria-label="实验室切换">
+        <a href="/index.html">地图调试 →</a>
+        <a href="/map-music.html">地图音乐 →</a>
+        <a href="/chassis-audio.html">底盘声音 →</a>
+        <a href="/weapon-audio.html">武器声音 →</a>
+        <span class="code-tag">BATTLE MUSIC LAB / 06</span>
+      </nav>
+    </header>
+
+    <main class="main">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">PRECISION SANDBOX / BATTLE MUSIC REDESIGN</p>
+          <h2>6 首保留的战斗音乐 · 逐一试听</h2>
+          <p class="intro-desc">
+            按筛选结果只保留六首：<b>V1 铁幕压境</b>（工业金属半拍）、<b>V2 沙暴狂飙</b>（沙漠异域摇滚）、<b>V4 冷钢七拍</b>（7/8 奇数拍工业金属）为完整版；
+            <b>V6 终局协议</b>只取第一段「序章 静默警报」（4 小节）并循环；
+            <b>V7 惊魂遭遇</b>与<b>V9 心跳接触</b>只保留前两段并循环——前 4 小节是低音量潜伏（心跳/边击/失谐铺底/声呐点音），
+            第 5 小节第 1 拍惊吓重击 <span class="shock-word">突然炸出</span>，随后 4 小节余波推进并平稳接回潜伏。
+            V6 末尾的 Riser 上扬，以及 V7/V9 第一段末尾惊吓音出来之前的渐强 Riser、原第二段末尾的 Riser / 滚奏 / 加花等突兀收尾推进均已删去。
+            所有曲目的每个段落内部都加入了 <b>轻微音高调制</b>（约 ±10 音分、0.42Hz 慢速漂移，不改调性）。
+            全部为纯 TypeScript 离线合成烘焙的 44.1kHz 立体声无缝循环 WAV，循环接缝逐采样连续。
+          </p>
+        </div>
+        <div class="guide-box">
+          <strong>试听方式：</strong><br />
+          1. 点击任意曲目卡片上的「▶ 试听」开始无缝循环播放。<br />
+          2. 顶部播放条的「上一首 / 下一首」可一首首顺序试听；默认「单曲循环」，可切换「连续播放」让 6 首自动接续。<br />
+          3. 进度条上的刻度是段落边界，<b>⚡ 标记</b>是敌我接触的惊吓点；点击进度条或段落行可直接跳转。<br />
+          4. V7/V9 卡片上有「⚡ 听惊吓点」按钮，从惊吓前 1.5 秒开始播放，直接体验潜伏 → 惊吓重击 → 余波推进的反差。
+        </div>
+      </section>
+
+      <section class="player-bar" aria-label="全局播放控制">
+        <div class="player-row">
+          <div class="player-left">
+            <span class="now-dot" id="now-dot" aria-hidden="true"></span>
+            <div class="now-copy">
+              <span class="now-label">当前播放</span>
+              <span class="now-text" id="now-playing" role="status" aria-live="polite">未播放 · 点击下方任意曲目开始试听</span>
+            </div>
+            <span class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="player-right">
+            <button type="button" class="btn" id="prev-btn" title="上一首">⏮ 上一首</button>
+            <button type="button" class="btn btn-primary" id="play-btn" title="播放 / 暂停（空格）">▶ 播放</button>
+            <button type="button" class="btn" id="next-btn" title="下一首">下一首 ⏭</button>
+            <button type="button" class="btn" id="loop-btn" aria-pressed="false" title="切换单曲循环 / 连续播放">🔁 单曲循环</button>
+            <label class="vol-group">
+              <span class="vol-label">主音量</span>
+              <input id="volume-slider" class="slider" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="主音量" />
+              <span class="mono vol-val" id="volume-val">80%</span>
+            </label>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <span class="time mono" id="time-cur">0:00</span>
+          <div class="progress-track" id="progress-track" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="progress-fill" id="progress-fill"></div>
+            <div class="progress-marks" id="progress-marks"></div>
+            <div class="progress-head" id="progress-head"></div>
+          </div>
+          <span class="time mono" id="time-dur">0:00</span>
+        </div>
+      </section>
+
+      <section id="variant-grid" class="grid" aria-label="6 首保留的战斗音乐重设计曲目"></section>
+
+      <footer class="foot-note">
+        <span>烘焙素材：public/assets/maps/battle-redesign/（6 个 WAV + battle-music-manifest.json，重跑 npm run bake:battle-music）</span>
+        <span>合成内核：src/battleMusicLab/ · 设定与结构：src/battleMusicLab/meta.ts</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/battleMusicLab/lab.ts"></script>
+  </body>
+</html>

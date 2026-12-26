@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 2.8 14.2 8.6l6.2.7-4.6 4.1 1.2 6.1L12 16.4 7 19.5l1.2-6.1L3.6 9.3l6.2-.7L12 2.8Z' fill='%231b2940' stroke='%2393c5fd' stroke-width='1.1'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23fb923c' stroke='%23fffbe6' stroke-width='0.8'/%3E%3C/svg%3E"
+    />
+    <title>基地受击与爆炸美术 · 预览</title>
+  </head>
+  <body>
+    <div class="bfx-shell">
+      <header class="bfx-topbar">
+        <div class="bfx-brand">
+          <span class="bfx-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M12 2.8 14.2 8.6l6.2.7-4.6 4.1 1.2 6.1L12 16.4 7 19.5l1.2-6.1L3.6 9.3l6.2-.7L12 2.8Z" fill="#1B2940" stroke="#93C5FD" stroke-width="1.1" stroke-linejoin="round" />
+              <circle cx="12" cy="12" r="2.6" fill="#FB923C" stroke="#FFFBE6" stroke-width="0.8" />
+              <path d="M12 5.4v2.2M12 16.4v2.2M5.4 12h2.2M16.4 12h2.2" stroke="#FDBA74" stroke-width="1.2" stroke-linecap="round" />
+            </svg>
+          </span>
+          <h1 class="bfx-brand-name">坦克对战</h1>
+          <span class="bfx-divider" aria-hidden="true"></span>
+          <span class="bfx-brand-sub">基地受击与爆炸美术 · 基地战损特效</span>
+        </div>
+        <nav class="bfx-nav" aria-label="相关页面">
+          <a href="/base-preview.html">基地贴图 →</a>
+          <a href="/art-ui.html">美术 UI →</a>
+          <a href="/beta.html">测试版 →</a>
+          <span class="bfx-code" aria-hidden="true">BASE FX LAB / 13</span>
+        </nav>
+      </header>
+
+      <main class="bfx-main">
+        <section class="bfx-intro">
+          <div class="bfx-intro-copy">
+            <p class="bfx-eyebrow">PRECISION SANDBOX / BASE HIT &amp; EXPLOSION FX</p>
+            <h2 class="bfx-intro-title">基地受击与爆炸美术 · 爆点 / 护盾涟漪 / 阶段跃迁 / 殉爆翻转书</h2>
+            <p class="bfx-intro-desc">
+              为基地（我方 / 敌方）的「被命中 → 阶段受损 → 摧毁爆炸」全链路建立专属美术：
+              <strong>受击爆点</strong>按击穿（暖色）与未击穿（冷色）区分，融入基地八段式环、四段反应堆能量弧、
+              陶瓷装甲瓣与阵营色警戒斜纹残片；<strong>炮塔被毁</strong>爆点带飞出炮房顶盖与齿环弧段；
+              HP 跨过 70% / 40% / 15% 时触发<strong>受损阶段跃迁</strong>（受损 / 重创 / 濒毁），并按档位持续冒出
+              <strong>环境战损</strong>烟尘、余烬与阵营色电弧；基地被毁播放 <strong>8 帧殉爆翻转书</strong>
+              （512 × 512 / 帧 · 0.13 s / 帧 · 总 1.04 s · 半径 240 px = 6 格）并留下永久<strong>殉爆焦痕</strong>。
+              全部贴图由 <code>src/baseFxArt</code> 程序化生成，沿用项目「精密沙盘」视觉规范，并已接入测试版战斗事件。
+            </p>
+          </div>
+          <ul class="bfx-legend" aria-label="图例">
+            <li><i style="--c: #fb923c"></i>击穿 · 暖色 #FB923C / #FDE68A</li>
+            <li><i style="--c: #93c5fd"></i>未击穿 / 偏转 · 冷色 #93C5FD</li>
+            <li><i style="--c: #38bdf8"></i>我方阵营色 #38BDF8</li>
+            <li><i style="--c: #fb7185"></i>敌方阵营色 #FB7185</li>
+            <li><i style="--c: #3b4a61"></i>烟尘 / 焦痕 #3B4A61 / #100D0D</li>
+          </ul>
+        </section>
+
+        <section class="bfx-toolbar" aria-label="基地受击演示控制">
+          <div class="bfx-actions">
+            <button type="button" class="bfx-btn player" data-action="player-penetrate">我方基地 · 击穿</button>
+            <button type="button" class="bfx-btn player cold" data-action="player-deflect">我方基地 · 未击穿</button>
+            <button type="button" class="bfx-btn enemy" data-action="enemy-penetrate">敌方基地 · 击穿</button>
+            <button type="button" class="bfx-btn enemy cold" data-action="enemy-deflect">敌方基地 · 未击穿</button>
+            <button type="button" class="bfx-btn neutral" data-action="turret-hit">炮塔受击</button>
+            <button type="button" class="bfx-btn neutral" data-action="turret-burst">炮塔被毁</button>
+            <button type="button" class="bfx-btn fire" data-action="breach">阶段跃迁（受损→重创→濒毁）</button>
+            <button type="button" class="bfx-btn fire strong" data-action="destroy">基地殉爆</button>
+            <button type="button" class="bfx-btn ghost" data-action="reset">重置</button>
+          </div>
+          <label class="bfx-check">
+            <input id="bfx-auto" type="checkbox" />
+            <span>自动演示（循环脚本）</span>
+          </label>
+        </section>
+
+        <section class="bfx-card" aria-label="基地受击与爆炸实演">
+          <header class="bfx-card-head">
+            <span class="bfx-index">01</span>
+            <h3>实战演示</h3>
+            <span class="bfx-sub">受击爆点 + 护盾涟漪 + 阶段跃迁 + 环境战损 + 8 帧殉爆 + 焦痕 + 镜头震动 + 血条闪白（40 px / 格）</span>
+            <span class="bfx-badge" id="stage-badge">待触发 · 点击上方按钮演示</span>
+          </header>
+          <div class="bfx-stage-wrap">
+            <canvas id="bfx-stage" width="1180" height="620" aria-label="基地受击与爆炸实演画布"></canvas>
+          </div>
+          <p class="bfx-telemetry" id="stage-telemetry">等待绘制…</p>
+        </section>
+
+        <h3 class="bfx-sec">
+          <span class="bfx-sec-index">02</span>
+          受击爆点与炮塔殉爆贴图
+          <em>128 × 128 母版 → 512 × 512 @4× RGBA · 锚点 (64, 64) · 安全半径 60 = 1.5 格 = 核心半径 · 点击卡片重播弹出动画</em>
+        </h3>
+        <section class="bfx-sprite-grid" id="sprite-grid" aria-label="受击爆点与炮塔殉爆贴图"></section>
+
+        <h3 class="bfx-sec">
+          <span class="bfx-sec-index">03</span>
+          基地摧毁爆炸 · 8 帧翻转书与殉爆焦痕
+          <em>512 × 512 / 帧 · 4 × 2 图集 2048 × 1024 · 0.13 s / 帧 · 总 1.04 s · 半径 240 px = 6 格 · 点击任意帧在战场重播殉爆</em>
+        </h3>
+        <section class="bfx-explosion-grid">
+          <article class="bfx-panel bfx-film-panel">
+            <header class="bfx-panel-head">
+              <div>
+                <span class="bfx-kicker">EXPLOSION FLIPBOOK · 8 FRAMES</span>
+                <h4>爆炸关键帧 · 我方阵营色（图集 base-explosion-player-atlas.png）</h4>
+              </div>
+              <span class="bfx-pill">4 × 2 · 512 px / 帧</span>
+            </header>
+            <div class="bfx-filmstrip" id="explosion-strip" role="group" aria-label="爆炸序列帧"></div>
+            <p class="bfx-telemetry" id="explosion-telemetry">等待绘制…</p>
+          </article>
+
+          <article class="bfx-panel bfx-scorch-panel">
+            <header class="bfx-panel-head">
+              <div>
+                <span class="bfx-kicker">SCORCH DECAL · AFTERMATH</span>
+                <h4>殉爆焦痕 · 512 × 512</h4>
+              </div>
+              <span class="bfx-pill">RGBA</span>
+            </header>
+            <div class="bfx-scorch-stage" id="scorch-stage"></div>
+            <dl class="bfx-spec-list" id="scorch-meta"></dl>
+            <p class="bfx-panel-note" id="scorch-note"></p>
+          </article>
+        </section>
+
+        <section class="bfx-panel" aria-label="反馈规则">
+          <header class="bfx-panel-head">
+            <div>
+              <span class="bfx-kicker">RULES · BASE_FX_FEEDBACK / BREACH / AMBIENT</span>
+              <h4>受击反馈、阶段跃迁与环境战损规则</h4>
+            </div>
+            <span class="bfx-pill">纯数据 · 可在 Node 测试</span>
+          </header>
+          <dl class="bfx-rules-grid" id="rules-grid"></dl>
+        </section>
+
+        <section class="bfx-meta-grid" aria-label="烘焙产物与色板">
+          <article class="bfx-panel">
+            <header class="bfx-panel-head">
+              <div>
+                <span class="bfx-kicker">BAKED ASSETS</span>
+                <h4>烘焙产物清单 · public/assets/base-fx/</h4>
+              </div>
+              <span class="bfx-pill">RGBA PNG / JSON</span>
+            </header>
+            <div class="bfx-file-grid" id="file-grid"></div>
+          </article>
+          <article class="bfx-panel">
+            <header class="bfx-panel-head">
+              <div>
+                <span class="bfx-kicker">PALETTE</span>
+                <h4>色板 · BASE_FX_PALETTE（精密沙盘同源）</h4>
+              </div>
+              <span class="bfx-pill">基地 / 坦克受击同口径</span>
+            </header>
+            <div class="bfx-palette" id="palette-row"></div>
+            <p class="bfx-panel-note">
+              共用材质色（陶瓷装甲 / 机械蓝灰 / 深缝 / 高光）与基地美术完全一致；击穿与爆炸走白热 → 琥珀 → 橙红暖色梯度，
+              未击穿走白 → 钢蓝冷色梯度；阵营识别色只用于反应堆外泄弧 / 过载能量环 / 警戒斜纹残片，冷色战场底图上形成强对比。
+            </p>
+          </article>
+        </section>
+
+        <footer class="bfx-foot">
+          <span>BASE FX LAB / 13 · 独立基地受击与爆炸美术预览页 · 不改动既有页面与游戏内界面</span>
+          <span>绘制：src/baseFxArt/baseFxArtTexture.ts · 规格：src/baseFxArt/baseFxArtModel.ts · 烘焙：npm run bake:base-fx</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/baseFxArt/preview.ts"></script>
+  </body>
+</html>

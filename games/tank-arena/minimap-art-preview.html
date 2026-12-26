@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Ccircle cx='12' cy='12' r='8' fill='none' stroke='%2338bdf8' stroke-width='1.4'/%3E%3Ccircle cx='12' cy='12' r='4' fill='none' stroke='%2322d3ee' stroke-width='1'/%3E%3Cpath d='M12 12 19 8' stroke='%23a5f3fc' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23a5f3fc'/%3E%3C/svg%3E"
+    />
+    <title>小地图美术贴图 · 预览</title>
+  </head>
+  <body>
+    <div class="ma-shell">
+      <header class="ma-topbar">
+        <div class="ma-brand">
+          <span class="ma-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="#0E1A2E" stroke="#38BDF8" stroke-width="1.4" />
+              <circle cx="12" cy="12" r="6.6" stroke="#1E6C93" stroke-width="1.2" />
+              <circle cx="12" cy="12" r="3.4" stroke="#22D3EE" stroke-width="1" />
+              <path d="M12 12 18.4 8.2" stroke="#A5F3FC" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="12" cy="12" r="1.5" fill="#A5F3FC" />
+            </svg>
+          </span>
+          <h1 class="ma-title">坦克对战</h1>
+          <span class="ma-divider" aria-hidden="true"></span>
+          <span class="ma-sub">小地图美术贴图</span>
+        </div>
+        <nav class="ma-nav" aria-label="相关页面">
+          <span class="ma-code" aria-hidden="true">MINIMAP ART LAB / 09</span>
+        </nav>
+      </header>
+
+      <main class="ma-main">
+        <section class="ma-intro">
+          <div>
+            <p class="eyebrow">TACTICAL RADAR / MINIMAP ART ASSETS</p>
+            <h2 class="intro-title">小地图美术贴图</h2>
+            <p class="intro-desc">
+              为左上角战术小地图建立「精密沙盘 · 雷达」美术贴图：9 张 128×128 母版精灵（我方箭头 / 敌方裂菱 /
+              双方基地信标 / 双方回波扩散环 / 雷达准星 / 边框角标 / 网格平铺块，烘焙输出 256×256 @2×）、
+              512×512 旋转扫描扇面与可四边无缝平铺的 128×128 网格块。阵营识别色沿用我方天蓝 #38BDF8、
+              敌方玫红 #FB7185；运行时由 <code>src/minimapArt</code> 生成同一套贴图直接绘制。
+            </p>
+          </div>
+          <div class="intro-tags">
+            <span style="--c: #38bdf8">我方 #38BDF8</span>
+            <span style="--c: #fb7185">敌方 #FB7185</span>
+            <span style="--c: #22d3ee">扫描 #22D3EE</span>
+            <span style="--c: #fb923c">致命地形 #FB923C</span>
+          </div>
+        </section>
+
+        <h3 class="ma-sec">① 实战雷达模拟 · 仅显示当前视野 + 持续扫描 + 回波扩散</h3>
+        <section class="ma-live-card" aria-label="小地图雷达实时模拟">
+          <div class="ma-live-stage">
+            <canvas id="radar-live" aria-label="小地图雷达实时模拟画布"></canvas>
+          </div>
+          <div class="ma-live-side">
+            <h4>运行时效果（真实渲染器）</h4>
+            <p>
+              由整合版同一套 <code>MinimapRadar</code> 渲染：只显示镜头视野内的地形 / 墙体，世界对齐网格贴图平铺，
+              扫描扇面绕玩家持续旋转；敌方裂菱与双方基地进入扫描线时触发回波（扩散环 + 提亮），
+              视野外的敌方基地不显示。不绘制炮弹轨迹。
+            </p>
+            <p class="ma-telemetry" id="radar-telemetry">等待绘制…</p>
+            <ul class="ma-legend">
+              <li><i style="--c: #38bdf8"></i>我方车体：天蓝切角箭头 + 回转轴环 + 炮塔瞄准线</li>
+              <li><i style="--c: #fb7185"></i>敌方车体：玫红裂菱 + 回波提亮</li>
+              <li><i style="--c: #22d3ee"></i>扫描扇面：余晖 + 前沿扫描线 + 前端光点</li>
+              <li><i style="--c: #64748b"></i>墙体：深缝包边 + 主色 + 亮芯；致命地形斜纹警示</li>
+            </ul>
+          </div>
+        </section>
+
+        <h3 class="ma-sec">② 贴图总览 · 精灵 256×256 @2× · 扫描扇面 512×512 · 网格块 128×128</h3>
+        <section id="sprite-grid" class="ma-grid" aria-label="小地图贴图总览"></section>
+
+        <h3 class="ma-sec">③ 配色与规格</h3>
+        <section class="ma-spec-grid">
+          <div class="ma-panel">
+            <h4>调色板</h4>
+            <div id="palette-list" class="ma-palette"></div>
+          </div>
+          <div class="ma-panel">
+            <h4>规格与产物</h4>
+            <dl id="spec-list" class="ma-spec"></dl>
+          </div>
+        </section>
+
+        <footer class="ma-foot">
+          <span>MASTER 128×128 · OUTPUT 256×256 @2× RGBA · ATLAS 768×768 (3×3) · SWEEP 512×512 · GRID 128×128 SEAMLESS</span>
+          <span>烘焙：npm run bake:minimap-art → public/assets/minimap/ · 运行时：src/minimapArt + src/game/minimap.ts</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/minimapArt/preview.ts"></script>
+  </body>
+</html>

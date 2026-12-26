@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
+    />
+    <title>坦克对战 · 主菜单</title>
+  </head>
+  <body class="mn-body" data-screen="login">
+    <a class="mn-login-back" id="mn-login-back-library" href="../../index.html#/game/tank-arena" hidden>← 返回游戏库</a>
+    <div class="mn-shell">
+      <header class="mn-topbar">
+        <div class="mn-brand">
+          <span class="mn-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="7" y="11" width="7" height="4" rx="1.5" fill="#BAE6FD" />
+              <rect x="3" y="8" width="12" height="10" rx="3" fill="#38BDF8" />
+              <rect x="4.5" y="8.8" width="9" height="2.4" rx="1.2" fill="#E0F2FE" fill-opacity="0.45" />
+              <circle cx="9" cy="13" r="3.5" fill="#081221" />
+              <circle cx="9" cy="13" r="1.5" fill="#38BDF8" />
+            </svg>
+          </span>
+          <div class="mn-brand-text">
+            <h1 class="mn-brand-name">坦克对战</h1>
+            <span class="mn-brand-sub">TANK ARENA</span>
+          </div>
+          <span class="mn-ver">V1.1</span>
+        </div>
+
+        <div class="mn-top-right">
+          <span class="mn-online is-dev" title="账号、车库与战绩保存在本机；联机对战通过 WebRTC 浏览器直连"><i aria-hidden="true"></i>本地 + P2P 联机</span>
+          <div class="mn-player">
+            <span class="mn-avatar" id="mn-avatar" aria-hidden="true">07</span>
+            <div class="mn-player-meta">
+              <strong id="mn-player-name">指挥官-07</strong>
+              <span id="mn-player-meta">Lv.12 · 胜率 64%</span>
+            </div>
+          </div>
+          <button type="button" class="mn-logout-btn mn-back-library" id="mn-back-library" title="返回瞬连游戏库" hidden>
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+              <path d="M9.8 3.4 5.2 8l4.6 4.6M5.4 8h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            游戏库
+          </button>
+          <button type="button" class="mn-logout-btn" id="mn-logout" title="退出登录，返回登录界面">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+              <path d="M6.2 2.6H3.4a1 1 0 0 0-1 1v8.8a1 1 0 0 0 1 1h2.8M9.6 5.2 12.4 8l-2.8 2.8M12.2 8H6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            退出
+          </button>
+          <button type="button" class="mn-icon-btn is-locked" id="mn-top-sound" aria-label="点击开启声音" title="点击开启声音" aria-pressed="true">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+              <path d="M2.4 6h2.3L7.9 3.4v9.2L4.7 10H2.4V6Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+              <path class="mn-sound-on" d="M9.9 6.1a2.8 2.8 0 0 1 0 3.8M11.5 4.6a5 5 0 0 1 0 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              <path class="mn-sound-off" d="M10 6.2l3.3 3.6M13.3 6.2 10 9.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button type="button" class="mn-icon-btn" id="mn-top-settings" aria-label="打开设置" title="设置">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.6" stroke="currentColor" stroke-width="1.3" />
+              <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="mn-body-wrap">
+        <nav class="mn-rail" aria-label="主菜单">
+          <p class="mn-rail-label">MAIN MENU</p>
+          <button type="button" class="mn-nav-btn active" data-screen="home" aria-current="page">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+              <path d="M2.6 8.2 8 3l5.4 5.2V14H2.6V8.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+              <path d="M6.4 14v-3.6h3.2V14" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+            </svg>
+            <span>主菜单</span>
+          </button>
+          <button type="button" class="mn-nav-btn" data-screen="match">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.2" stroke="currentColor" stroke-width="1.3" />
+              <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+              <path d="M8 1.4v2.2M8 12.4v2.2M1.4 8h2.2M12.4 8h2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
+            <span>联机对战</span>
+            <em class="mn-nav-badge" id="mn-nav-match-badge" hidden aria-hidden="true"></em>
+          </button>
+          <button type="button" class="mn-nav-btn" data-screen="bot">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+              <rect x="2.8" y="5" width="10.4" height="7.4" rx="2" stroke="currentColor" stroke-width="1.3" />
+              <path d="M8 2.4V5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              <circle cx="8" cy="2.2" r="0.9" fill="currentColor" />
+              <circle cx="6" cy="8.6" r="1" fill="currentColor" />
+              <circle cx="10" cy="8.6" r="1" fill="currentColor" />
+              <path d="M5.6 10.8h4.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+            </svg>
+            <span>人机对战</span>
+          </button>
+          <button type="button" class="mn-nav-btn" data-screen="garage">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+              <rect x="2.2" y="9" width="10" height="4" rx="1.6" stroke="currentColor" stroke-width="1.3" />
+              <rect x="5" y="6.2" width="5.6" height="3.2" rx="1" stroke="currentColor" stroke-width="1.3" />
+              <path d="M10.4 7.2h3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+            <span>坦克库</span>
+          </button>
+          <button type="button" class="mn-nav-btn" data-screen="settings">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+              <path d="M2.4 4.4h5M10 4.4h3.6M2.4 8h2.6M7 8h6.6M2.4 11.6h6.6M11.4 11.6h2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              <circle cx="8.8" cy="4.4" r="1.3" stroke="currentColor" stroke-width="1.2" />
+              <circle cx="5.8" cy="8" r="1.3" stroke="currentColor" stroke-width="1.2" />
+              <circle cx="10.2" cy="11.6" r="1.3" stroke="currentColor" stroke-width="1.2" />
+            </svg>
+            <span>设置</span>
+          </button>
+          <div class="mn-rail-foot">
+            <span>ART UI · MAIN MENU</span>
+            <span>V1.1 · 联机版</span>
+          </div>
+        </nav>
+
+        <main class="mn-stage">
+          <!-- ───────── 登录 ───────── -->
+          <section class="mn-screen mn-login is-active" data-screen="login" aria-label="登录">
+            <div class="mn-login-bg" aria-hidden="true">
+              <canvas id="mn-login-art" class="mn-login-art"></canvas>
+              <div class="mn-login-scan"></div>
+              <div class="mn-login-vignette"></div>
+              <span class="mn-login-corner tl"></span>
+              <span class="mn-login-corner tr"></span>
+              <span class="mn-login-corner bl"></span>
+              <span class="mn-login-corner br"></span>
+              <span class="mn-login-hud tl">SECURE TERMINAL / 07</span>
+              <span class="mn-login-hud tr">LINK · STANDBY</span>
+              <span class="mn-login-hud bl">SECTOR 07 · PLAINS</span>
+              <span class="mn-login-hud br">V1.1 BUILD 2026.12</span>
+            </div>
+
+            <div class="mn-login-grid">
+              <div class="mn-login-brand">
+                <div class="mn-login-emblem" aria-hidden="true">
+                  <svg viewBox="0 0 96 96" fill="none">
+                    <defs>
+                      <linearGradient id="mnLoginEmblemBg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#123252" />
+                        <stop offset="1" stop-color="#07101e" />
+                      </linearGradient>
+                      <linearGradient id="mnLoginEmblemLine" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#bae6fd" />
+                        <stop offset="1" stop-color="#0ea5e9" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M48 4 84 24v40L48 92 12 64V24L48 4Z" fill="url(#mnLoginEmblemBg)" stroke="url(#mnLoginEmblemLine)" stroke-width="1.6" />
+                    <path d="M48 12 77 28.6v33.8L48 82.6 19 62.4V28.6L48 12Z" stroke="rgba(148, 163, 184, 0.28)" stroke-width="1" stroke-dasharray="3 4" />
+                    <path d="M20 44a28 28 0 0 1 56 0" stroke="rgba(56, 189, 248, 0.38)" stroke-width="1.2" />
+                    <path d="M26 38a22 22 0 0 1 44 0" stroke="rgba(56, 189, 248, 0.2)" stroke-width="1.2" />
+                    <rect x="26" y="50" width="40" height="15" rx="4" fill="#0e1a2e" stroke="#8ea0ba" stroke-width="1.4" />
+                    <rect x="34" y="42" width="22" height="11" rx="3" fill="#1b2940" stroke="#c7d3e4" stroke-width="1.4" />
+                    <path d="M56 47h16" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" />
+                    <circle cx="43" cy="57.5" r="4.6" fill="#081221" stroke="#38bdf8" stroke-width="1.4" />
+                    <circle cx="43" cy="57.5" r="1.7" fill="#bae6fd" />
+                    <path d="M30 65h32" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round" opacity="0.55" />
+                  </svg>
+                </div>
+                <p class="mn-login-eyebrow">TACTICAL SANDBOX / TANK ARENA</p>
+                <h2 class="mn-login-title">坦克对战</h2>
+                <p class="mn-login-sub">TANK ARENA · COMMAND ACCESS</p>
+                <p class="mn-login-tagline">登录指挥官账号，同步你的坦克配置、战绩与战场记录，随时进入七张主题战场。</p>
+                <ul class="mn-login-points">
+                  <li><i aria-hidden="true"></i>七张主题战场 · 攻防基地</li>
+                  <li><i aria-hidden="true"></i>底盘 / 炮塔 / 武器自由组装</li>
+                  <li><i aria-hidden="true"></i>红外与雷达转盘探测器</li>
+                </ul>
+              </div>
+
+              <div class="mn-login-card">
+                <span class="mn-login-card-glow" aria-hidden="true"></span>
+                <header class="mn-login-card-head">
+                  <span class="mn-login-card-kicker">COMMAND ACCESS</span>
+                  <h3 id="mn-login-title">指挥官登录</h3>
+                  <p id="mn-login-sub">使用账号或 UID 登录</p>
+                </header>
+
+                <div class="mn-login-tabs" role="tablist" aria-label="登录或注册">
+                  <button type="button" class="mn-login-tab active" id="mn-login-tab-login" role="tab" aria-selected="true">登录</button>
+                  <button type="button" class="mn-login-tab" id="mn-login-tab-register" role="tab" aria-selected="false">注册账号</button>
+                </div>
+
+                <form class="mn-login-form" id="mn-login-form" novalidate>
+                  <label class="mn-login-field" data-field="account">
+                    <span class="mn-login-field-label" id="mn-login-account-label">账号 / UID</span>
+                    <span class="mn-login-input-wrap">
+                      <span class="mn-login-input-icon" aria-hidden="true">
+                        <svg viewBox="0 0 18 18" width="16" height="16" fill="none">
+                          <circle cx="9" cy="6.2" r="2.9" stroke="currentColor" stroke-width="1.4" />
+                          <path d="M3.4 15.2c.5-3 2.8-4.6 5.6-4.6s5.1 1.6 5.6 4.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                        </svg>
+                      </span>
+                      <input id="mn-login-account" name="account" type="text" autocomplete="username" placeholder="输入账号或 UID，例如 commander-07 / TK-100001" maxlength="24" aria-label="账号或 UID" />
+                      <span class="mn-login-input-line" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="mn-login-field" data-field="password">
+                    <span class="mn-login-field-label">密码</span>
+                    <span class="mn-login-input-wrap">
+                      <span class="mn-login-input-icon" aria-hidden="true">
+                        <svg viewBox="0 0 18 18" width="16" height="16" fill="none">
+                          <rect x="3.6" y="8" width="10.8" height="7.4" rx="1.8" stroke="currentColor" stroke-width="1.4" />
+                          <path d="M6.2 8V5.8a2.8 2.8 0 0 1 5.6 0V8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                          <circle cx="9" cy="11.7" r="1.3" fill="currentColor" />
+                        </svg>
+                      </span>
+                      <input id="mn-login-password" name="password" type="password" autocomplete="current-password" placeholder="输入密码" maxlength="32" aria-label="密码" />
+                      <button type="button" class="mn-login-eye" id="mn-login-eye" aria-label="显示密码" title="显示 / 隐藏密码">
+                        <svg class="mn-login-eye-on" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                          <path d="M1.8 9s2.7-4.6 7.2-4.6S16.2 9 16.2 9s-2.7 4.6-7.2 4.6S1.8 9 1.8 9Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                          <circle cx="9" cy="9" r="2.1" stroke="currentColor" stroke-width="1.3" />
+                        </svg>
+                        <svg class="mn-login-eye-off" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                          <path d="M1.8 9s2.7-4.6 7.2-4.6S16.2 9 16.2 9s-2.7 4.6-7.2 4.6S1.8 9 1.8 9Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                          <circle cx="9" cy="9" r="2.1" stroke="currentColor" stroke-width="1.3" />
+                          <path d="M3 15 15 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                        </svg>
+                      </button>
+                      <span class="mn-login-input-line" aria-hidden="true"></span>
+                    </span>
+                    <span class="mn-login-hint" id="mn-login-pw-hint" data-tone="info" hidden></span>
+                  </label>
+
+                  <label class="mn-login-field" data-field="confirm" id="mn-login-confirm-field" hidden>
+                    <span class="mn-login-field-label">确认密码</span>
+                    <span class="mn-login-input-wrap">
+                      <span class="mn-login-input-icon" aria-hidden="true">
+                        <svg viewBox="0 0 18 18" width="16" height="16" fill="none">
+                          <rect x="3.6" y="8" width="10.8" height="7.4" rx="1.8" stroke="currentColor" stroke-width="1.4" />
+                          <path d="M6.2 8V5.8a2.8 2.8 0 0 1 5.6 0V8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                          <path d="M6.4 11.6l1.8 1.8 3.4-3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </span>
+                      <input id="mn-login-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="再次输入密码" maxlength="32" aria-label="确认密码" />
+                      <span class="mn-login-input-line" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <div class="mn-login-row">
+                    <label class="mn-login-check">
+                      <input id="mn-login-remember" type="checkbox" checked />
+                      <span>记住账号</span>
+                    </label>
+                    <button type="button" class="mn-login-link" id="mn-login-forgot">忘记密码？</button>
+                  </div>
+
+                  <p class="mn-login-msg" id="mn-login-msg" data-tone="info" role="status" aria-live="polite">输入账号 / UID 与密码登录；没有账号请先切换到「注册账号」。</p>
+
+                  <button type="submit" class="mn-login-submit" id="mn-login-submit">
+                    <span class="mn-login-submit-main">进入战场</span>
+                    <span class="mn-login-submit-sub">SECURE LOGIN</span>
+                    <span class="mn-login-submit-bar" aria-hidden="true"><i id="mn-login-progress"></i></span>
+                  </button>
+                </form>
+
+                <div class="mn-login-or" aria-hidden="true"><span>OR</span></div>
+
+                <button type="button" class="mn-login-guest" id="mn-login-guest">游客登录 · 直接体验</button>
+
+                <footer class="mn-login-foot">
+                  <span>每个账号拥有唯一 UID · 加盐哈希保存，不存明文</span>
+                  <span class="mn-login-status"><i aria-hidden="true"></i>本地账号 · 离线存储</span>
+                </footer>
+              </div>
+            </div>
+          </section>
+
+          <!-- ───────── 主菜单 ───────── -->
+          <section class="mn-screen" data-screen="home" aria-label="主菜单">
+            <div class="mn-home">
+              <div class="mn-home-copy">
+                <p class="mn-eyebrow">TACTICAL SANDBOX / 2D TANK ARENA</p>
+                <h2 class="mn-title">坦克对战</h2>
+                <p class="mn-slogan">自由组装底盘、炮塔与武器，在七张主题战场里攻破敌方基地。选择联机对战或人机对战开始。</p>
+
+                <div class="mn-home-actions">
+                  <button type="button" class="mn-cta primary" data-goto="match">
+                    <span class="mn-cta-main">
+                      <svg viewBox="0 0 18 18" width="17" height="17" fill="none" aria-hidden="true">
+                        <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6" />
+                        <circle cx="9" cy="9" r="1.9" fill="currentColor" />
+                        <path d="M9 1.4v2.6M9 14v2.6M1.4 9h2.6M14 9h2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                      </svg>
+                      联机对战
+                    </span>
+                    <small>随机匹配 / 房间码 · P2P 直连</small>
+                  </button>
+                  <button type="button" class="mn-cta secondary" data-goto="bot">
+                    <span class="mn-cta-main">
+                      <svg viewBox="0 0 18 18" width="17" height="17" fill="none" aria-hidden="true">
+                        <rect x="3" y="5.6" width="12" height="8.4" rx="2.2" stroke="currentColor" stroke-width="1.6" />
+                        <path d="M9 2.6v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        <circle cx="9" cy="2.4" r="1" fill="currentColor" />
+                        <circle cx="6.6" cy="9.6" r="1.1" fill="currentColor" />
+                        <circle cx="11.4" cy="9.6" r="1.1" fill="currentColor" />
+                        <path d="M6.4 12h5.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                      </svg>
+                      人机对战
+                    </span>
+                    <small>四档 AI 难度 · 自选战场 · 1–3 辆敌车</small>
+                  </button>
+                </div>
+
+                <div class="mn-home-minor">
+                  <button type="button" class="mn-btn ghost" data-goto="garage">坦克库 · 调整配置</button>
+                  <button type="button" class="mn-btn ghost" data-goto="settings">设置</button>
+                </div>
+                <p class="mn-loadout-line" id="mn-home-loadout">当前配置：…</p>
+              </div>
+
+              <div class="mn-hero">
+                <div class="mn-hero-stage">
+                  <canvas id="mn-hero-canvas" width="560" height="440" aria-label="当前配置坦克展示"></canvas>
+                </div>
+                <div class="mn-hero-tags" id="mn-hero-tags"></div>
+              </div>
+            </div>
+
+            <div class="mn-stats" aria-label="生涯数据">
+              <div class="mn-stat"><span>总场次</span><strong>128</strong></div>
+              <div class="mn-stat"><span>胜率</span><strong>64%</strong></div>
+              <div class="mn-stat"><span>击毁</span><strong>317</strong></div>
+              <div class="mn-stat"><span>最高连胜</span><strong>9</strong></div>
+            </div>
+          </section>
+
+          <!-- ───────── 匹配对战 ───────── -->
+          <section class="mn-screen" data-screen="match" aria-label="匹配对战">
+            <header class="mn-screen-head">
+              <span class="mn-screen-index">01</span>
+              <h2>联机对战</h2>
+              <p>通过 WebRTC 与另一个浏览器直连 · 随机匹配或房间码 · 标准 1v1 规则。</p>
+            </header>
+
+            <div class="mn-match">
+              <div class="mn-match-panel online-idle" data-phase="idle">
+                <div class="mn-match-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+                    <circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="2" opacity="0.45" />
+                    <circle cx="24" cy="24" r="10" stroke="currentColor" stroke-width="2" opacity="0.75" />
+                    <path d="M24 24 37 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                    <circle cx="24" cy="24" r="3" fill="currentColor" />
+                  </svg>
+                </div>
+                <h3>联机对战</h3>
+                <p>两个浏览器各自驾驶一辆坦克，在同一张战场正面交锋。联机数据点对点直传，不需要自建服务器。</p>
+                <div class="mn-online-section">
+                  <p class="mn-label">快速匹配 <em>QUICK MATCH</em></p>
+                  <button type="button" class="mn-btn primary lg" id="mn-match-start">随机寻找对手</button>
+                  <p class="mn-online-status" id="mn-online-status">公共信令未连接 · 点击后自动接入</p>
+                </div>
+                <div class="mn-online-divider"><span>或</span></div>
+                <div class="mn-online-section">
+                  <p class="mn-label">房间码 <em>ROOM CODE</em></p>
+                  <div class="mn-online-code-row">
+                    <input id="mn-online-code" class="mn-online-input" maxlength="6" placeholder="输入 6 位房间码" autocomplete="off" spellcheck="false" aria-label="6 位房间码" />
+                    <button type="button" class="mn-btn secondary" id="mn-online-join">加入</button>
+                  </div>
+                  <button type="button" class="mn-btn ghost mn-online-create" id="mn-online-create">创建房间并复制邀请链接</button>
+                </div>
+                <dl class="mn-spec-list">
+                  <div><dt>模式</dt><dd>1v1 P2P 实时对战</dd></div>
+                  <div><dt>战场</dt><dd>沙漠 · 沙丘新月（左右镜像）</dd></div>
+                  <div><dt>胜负</dt><dd>击毁敌方基地即获胜</dd></div>
+                  <div><dt>配装</dt><dd id="mn-match-loadout">—</dd></div>
+                </dl>
+              </div>
+
+              <div class="mn-match-panel" data-phase="searching" hidden>
+                <canvas id="mn-match-radar" class="mn-match-radar" width="240" height="240" aria-label="匹配搜索雷达"></canvas>
+                <h3>正在搜索对手…</h3>
+                <p class="mn-match-time">已用时 <b id="mn-match-elapsed">00:00</b> · 公共大厅实时配对</p>
+                <button type="button" class="mn-btn secondary" id="mn-match-cancel">取消匹配</button>
+              </div>
+
+              <div class="mn-match-panel" data-phase="waiting" hidden>
+                <div class="mn-match-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+                    <circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="2" opacity="0.45" />
+                    <path d="M16 24h16M24 16v16" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+                    <circle cx="24" cy="24" r="3" fill="currentColor" />
+                  </svg>
+                </div>
+                <h3>等待朋友加入…</h3>
+                <p>把这个房间码发给朋友，对方在联机对战页输入即可加入。</p>
+                <div class="mn-online-room-code" id="mn-online-room-code">------</div>
+                <div class="mn-btn-row">
+                  <button type="button" class="mn-btn primary" id="mn-online-copy-code">复制房间码</button>
+                  <button type="button" class="mn-btn secondary" id="mn-online-copy-link">复制邀请链接</button>
+                  <button type="button" class="mn-btn ghost" id="mn-online-cancel">取消</button>
+                </div>
+                <p class="mn-online-status" id="mn-online-wait-status">等待对手进入房间…</p>
+              </div>
+
+              <div class="mn-match-panel wide" data-phase="found" hidden>
+                <div class="mn-vs">
+                  <div class="mn-vs-side player">
+                    <canvas id="mn-match-player-canvas" width="200" height="140" aria-hidden="true"></canvas>
+                    <div class="mn-vs-name"><strong id="mn-match-player-name">指挥官-07</strong><span>我方</span></div>
+                    <p class="mn-vs-meta" id="mn-match-player-meta">—</p>
+                  </div>
+                  <div class="mn-vs-mid">
+                    <span class="mn-vs-badge">VS</span>
+                    <div class="mn-vs-map">
+                      <strong id="mn-match-map-name">—</strong>
+                      <small id="mn-match-map-sub">—</small>
+                    </div>
+                  </div>
+                  <div class="mn-vs-side enemy">
+                    <canvas id="mn-match-enemy-canvas" width="200" height="140" aria-hidden="true"></canvas>
+                    <div class="mn-vs-name"><strong id="mn-match-enemy-name">—</strong><span>对手</span></div>
+                    <p class="mn-vs-meta" id="mn-match-enemy-meta">—</p>
+                  </div>
+                </div>
+                <p class="mn-match-count" id="mn-match-count">10 秒后准备就绪</p>
+                <p class="mn-match-ready" id="mn-match-ready" hidden>对手已就绪 · 点击进入战场</p>
+                <div class="mn-btn-row">
+                  <button type="button" class="mn-btn primary" id="mn-match-enter">立即进入</button>
+                  <button type="button" class="mn-btn ghost" id="mn-match-leave">取消匹配</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ───────── 人机对战 ───────── -->
+          <section class="mn-screen" data-screen="bot" aria-label="人机对战">
+            <header class="mn-screen-head">
+              <span class="mn-screen-index">02</span>
+              <h2>人机对战</h2>
+              <p>选择 AI 难度、战场地图与敌方数量，用当前配置的坦克开战。</p>
+            </header>
+
+            <div class="mn-bot">
+              <div class="mn-bot-config" id="mn-bot-config">
+                <div class="mn-field-block">
+                  <p class="mn-label">AI 难度 <em>DIFFICULTY</em></p>
+                  <div class="mn-choice-grid" id="mn-bot-difficulty" role="group" aria-label="选择 AI 难度"></div>
+                </div>
+
+                <div class="mn-field-block">
+                  <p class="mn-label">战场地图 <em>BATTLE MAP</em></p>
+                  <div class="mn-map-grid" id="mn-bot-maps" role="group" aria-label="选择战场地图"></div>
+                </div>
+
+                <div class="mn-field-block two-col">
+                  <div class="mn-field-block">
+                    <p class="mn-label">敌方坦克数量 <em>ENEMIES</em></p>
+                    <div class="mn-seg" id="mn-bot-enemies" role="group" aria-label="选择敌方坦克数量">
+                      <button type="button" data-count="1" class="active">1 辆</button>
+                      <button type="button" data-count="2">2 辆</button>
+                      <button type="button" data-count="3">3 辆</button>
+                    </div>
+                  </div>
+                  <div class="mn-bot-loadout">
+                    <p class="mn-label">我方配置 <em>LOADOUT</em></p>
+                    <p class="mn-bot-loadout-text" id="mn-bot-loadout-text">—</p>
+                    <button type="button" class="mn-btn ghost sm" data-goto="garage">去坦克库调整</button>
+                  </div>
+                </div>
+
+                <div class="mn-btn-row left">
+                  <button type="button" class="mn-btn primary lg" id="mn-bot-start">开始人机对战</button>
+                </div>
+              </div>
+
+              <div class="mn-bot-deploy" id="mn-bot-deploy" hidden>
+                <div class="mn-vs">
+                  <div class="mn-vs-side player">
+                    <canvas id="mn-bot-player-canvas" width="200" height="140" aria-hidden="true"></canvas>
+                    <div class="mn-vs-name"><strong id="mn-bot-player-name">指挥官-07</strong><span>我方</span></div>
+                    <p class="mn-vs-meta" id="mn-bot-player-meta">—</p>
+                  </div>
+                  <div class="mn-vs-mid">
+                    <span class="mn-vs-badge">VS</span>
+                    <div class="mn-vs-map">
+                      <strong id="mn-bot-map-name">—</strong>
+                      <small id="mn-bot-map-sub">—</small>
+                    </div>
+                  </div>
+                  <div class="mn-vs-side enemy">
+                    <canvas id="mn-bot-enemy-canvas" width="200" height="140" aria-hidden="true"></canvas>
+                    <div class="mn-vs-name"><strong id="mn-bot-enemy-name">—</strong><span>AI</span></div>
+                    <p class="mn-vs-meta" id="mn-bot-enemy-meta">—</p>
+                  </div>
+                </div>
+                <dl class="mn-spec-list cols-2" id="mn-bot-brief"></dl>
+                <p class="mn-match-ready">部署完成 · 进入战场开始人机对战</p>
+                <div class="mn-btn-row">
+                  <button type="button" class="mn-btn primary" id="mn-bot-enter">进入战场</button>
+                  <button type="button" class="mn-btn ghost" id="mn-bot-back">返回配置</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ───────── 坦克库 ───────── -->
+          <section class="mn-screen" data-screen="garage" aria-label="坦克库">
+            <header class="mn-screen-head">
+              <span class="mn-screen-index">03</span>
+              <h2>坦克库</h2>
+              <p>一个车库 = 一次战斗上场的 6 台坦克（轻 / 装甲 3 · 中型 2 · 重型 1）：点选车位后在上方为每台车单独配置底盘、主武器与探测器，可保存多套车库方案并选择出战方案。</p>
+            </header>
+
+            <div class="mn-garage">
+              <div class="mn-garage-preview">
+                <div class="mn-hero-stage">
+                  <canvas id="mn-garage-canvas" width="460" height="360" aria-label="当前配置预览"></canvas>
+                </div>
+                <p class="mn-garage-summary" id="mn-garage-summary">—</p>
+
+              </div>
+
+              <div class="mn-garage-picker">
+                <div class="mn-pick-group">
+                  <p class="mn-label">底盘 <em>CHASSIS</em></p>
+                  <div class="mn-pick-grid chassis" id="mn-pick-chassis" role="group" aria-label="选择底盘"></div>
+                </div>
+                <div class="mn-pick-group">
+                  <p class="mn-label">主武器 <em>WEAPON</em></p>
+                  <div class="mn-pick-grid weapons" id="mn-pick-weapons" role="group" aria-label="选择主武器"></div>
+                </div>
+                <div class="mn-pick-group">
+                  <p class="mn-label">转盘探测器 <em>DETECTOR</em></p>
+                  <div class="mn-pick-grid detectors" id="mn-pick-detectors" role="group" aria-label="选择转盘探测器"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 车库编成 · 一次战斗上场 6 台（轻 / 装甲 3 · 中型 2 · 重型 1） -->
+            <section class="mn-garage-save" aria-label="车库编成">
+              <header class="mn-gsave-head">
+                <div class="mn-gsave-title">
+                  <p class="mn-label">车库编成 <em>GARAGE LINEUP · 6 TANKS DEPLOY</em></p>
+                  <p class="mn-gsave-desc">
+                    一个车库 = 一次战斗上场的 6 台坦克：轻 / 装甲 3 台、中型 2 台、重型 1 台。点选车位后在上方为每台车单独配置底盘、主武器与探测器；
+                    可以另存多套车库方案，保留几套、用哪套出战都由你决定，全部写入本地存储，刷新后仍在。
+                  </p>
+                </div>
+                <div class="mn-gsave-stats" aria-label="编成结构">
+                  <span class="mn-chip" style="--c: #a3e635">轻 / 装甲 ×3</span>
+                  <span class="mn-chip" style="--c: #60a5fa">中型 ×2</span>
+                  <span class="mn-chip" style="--c: #f97316">重型 ×1</span>
+                </div>
+              </header>
+
+              <div class="mn-gsave-bar">
+                <label class="mn-gsave-name">
+                  <span>车库方案名称</span>
+                  <input type="text" id="mn-garage-name" maxlength="16" placeholder="给这套车库方案起名" autocomplete="off" aria-label="车库方案名称" />
+                </label>
+                <span class="mn-gsave-current" id="mn-gsave-current">当前编辑：—</span>
+                <div class="mn-gsave-actions" role="group" aria-label="车库方案操作">
+                  <button type="button" class="mn-btn secondary sm" id="mn-garage-new" title="把当前车库复制成一套新方案">另存为新方案</button>
+                  <button type="button" class="mn-btn ghost sm" id="mn-garage-reset" title="把当前车库恢复为默认的 3 轻/装甲 · 2 中 · 1 重 编成">恢复默认编成</button>
+                  <button type="button" class="mn-btn ghost sm mn-danger-ghost" id="mn-garage-delete" title="删除当前出战的车库方案">删除方案</button>
+                </div>
+              </div>
+
+              <p class="mn-gsave-hint" id="mn-gsave-hint" data-tone="info">—</p>
+
+              <div class="mn-gpresets" id="mn-gpresets" role="group" aria-label="已保存的车库方案"></div>
+
+              <div class="mn-gsave-bays" id="mn-gsave-bays" role="group" aria-label="车库 6 个车位"></div>
+            </section>
+          </section>
+
+          <!-- ───────── 设置 ───────── -->
+          <section class="mn-screen" data-screen="settings" aria-label="设置">
+            <header class="mn-screen-head">
+              <span class="mn-screen-index">04</span>
+              <h2>设置</h2>
+              <p>音频、画面、控制方案与按键绑定。</p>
+            </header>
+
+            <div class="mn-settings">
+              <article class="mn-set-card">
+                <h3>音频 <em>AUDIO</em></h3>
+                <label class="mn-slider-row">
+                  <span>主音量</span>
+                  <input id="mn-vol-master" type="range" min="0" max="100" value="80" />
+                  <output id="mn-vol-master-out">80%</output>
+                </label>
+                <label class="mn-slider-row">
+                  <span>音效</span>
+                  <input id="mn-vol-sfx" type="range" min="0" max="100" value="70" />
+                  <output id="mn-vol-sfx-out">70%</output>
+                </label>
+                <label class="mn-slider-row">
+                  <span>音乐</span>
+                  <input id="mn-vol-music" type="range" min="0" max="100" value="60" />
+                  <output id="mn-vol-music-out">60%</output>
+                </label>
+                <label class="mn-toggle-row">
+                  <span>全部静音</span>
+                  <input id="mn-muted" type="checkbox" class="mn-switch" />
+                </label>
+              </article>
+
+              <article class="mn-set-card">
+                <h3>画面 <em>DISPLAY</em></h3>
+                <p class="mn-label">画质 <em>QUALITY</em></p>
+                <div class="mn-seg" id="mn-quality" role="group" aria-label="选择画质">
+                  <button type="button" data-q="low">低</button>
+                  <button type="button" data-q="medium">中</button>
+                  <button type="button" data-q="high" class="active">高</button>
+                  <button type="button" data-q="ultra">极致</button>
+                </div>
+                <p class="mn-label">帧率上限 <em>FPS LIMIT</em></p>
+                <div class="mn-seg" id="mn-fps" role="group" aria-label="选择帧率上限">
+                  <button type="button" data-fps="60">60 FPS</button>
+                  <button type="button" data-fps="120">120 FPS</button>
+                  <button type="button" data-fps="off" class="active">不限</button>
+                </div>
+                <label class="mn-toggle-row">
+                  <span>显示辅助标记</span>
+                  <input id="mn-markers" type="checkbox" class="mn-switch" checked />
+                </label>
+                <label class="mn-toggle-row">
+                  <span>镜头自动回正</span>
+                  <input id="mn-camera" type="checkbox" class="mn-switch" checked />
+                </label>
+              </article>
+
+              <article class="mn-set-card wide">
+                <h3>操作 · 控制方案 <em>CONTROL SCHEME</em></h3>
+                <div class="mn-scheme-grid">
+                  <div class="mn-scheme-block">
+                    <p class="mn-label"><span class="mn-step">1</span> 底盘控制方式 <em>HULL</em></p>
+                    <div class="mn-scheme-cards" id="mn-hull-modes" role="group" aria-label="底盘控制方式"></div>
+                  </div>
+                  <div class="mn-scheme-block">
+                    <p class="mn-label"><span class="mn-step">2</span> 炮台控制方式 <em>TURRET</em></p>
+                    <div class="mn-scheme-cards" id="mn-turret-modes" role="group" aria-label="炮台控制方式"></div>
+                  </div>
+                </div>
+                <p class="mn-scheme-summary" id="mn-scheme-summary">—</p>
+              </article>
+
+              <article class="mn-set-card wide">
+                <header class="mn-bind-head">
+                  <h3>操作 · 按键绑定 <em>点击按键可改键</em></h3>
+                  <div class="mn-bind-actions">
+                    <button type="button" class="mn-btn ghost sm" id="mn-bind-undo" disabled>撤销</button>
+                    <button type="button" class="mn-btn ghost sm" id="mn-bind-reset">恢复默认按键</button>
+                  </div>
+                </header>
+                <p class="mn-bind-msg" id="mn-bind-msg" data-tone="info" role="status">点击任意键位按钮，然后直接按下新按键即可修改；鼠标开火键同样可改。</p>
+                <div class="mn-bind-groups" id="mn-keys"></div>
+                <p class="mn-set-note">
+                  改键规则：直接按下想用的键；若与同一操作方案内的键冲突，原占用动作会变为「未绑定」并提示（可点「撤销」恢复）。
+                  改键时 <kbd>Esc</kbd> 取消，<kbd>Backspace</kbd> / <kbd>Delete</kbd> 清空该项绑定。
+                  两套底盘方案各自独立，允许跨方案复用同一物理键（如 A 既是底盘 1 左转，也是底盘 2 的炮台右转）。
+                </p>
+              </article>
+
+              <article class="mn-set-card wide foot">
+                <div>
+                  <h3>恢复默认 <em>RESET</em></h3>
+                  <p class="mn-set-note">将音量、画面、辅助选项、控制方案与按键绑定恢复为默认值。</p>
+                </div>
+                <button type="button" class="mn-btn secondary" id="mn-reset-settings">恢复默认设置</button>
+              </article>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <div class="mn-toasts" id="mn-toasts" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/menuUi/main.ts"></script>
+  </body>
+</html>

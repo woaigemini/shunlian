@@ -21,7 +21,8 @@ const included = [
   'vite.config.js',
   '.gitignore',
   'public/game-template.js',
-  'scripts/pack-source.mjs'
+  'scripts/pack-source.mjs',
+  'scripts/build-games.mjs'
 ]
 
 function addFile(rel) {

@@ -1,0 +1,1052 @@
+{
+  "meta": {
+    "name": "base-fx",
+    "format": "RGBA",
+    "generatedBy": "scripts/bake-base-fx.mjs",
+    "masterSize": 128,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "anchorMaster": {
+      "x": 64,
+      "y": 64
+    },
+    "textureSize": 512,
+    "textureScale": 4,
+    "safeRadius": 60,
+    "pxPerCell": 40,
+    "palette": {
+      "structure": "#0B1424",
+      "mechanical": "#1B2940",
+      "mechanicalHi": "#2E4364",
+      "mechanicalLight": "#46618A",
+      "ceramic": "#C7D3E4",
+      "ceramicShade": "#8EA0BA",
+      "highlight": "#EDF3FB",
+      "seam": "#07101E",
+      "coreHot": "#FFFFFF",
+      "fireWhite": "#FFFBE6",
+      "flash": "#FEF9C3",
+      "fireCore": "#FFE27A",
+      "fireLight": "#FDE68A",
+      "fireHot": "#FFC24A",
+      "fireMid": "#FBBF24",
+      "fire": "#FB923C",
+      "fireDeep": "#EA580C",
+      "emberDark": "#9A3412",
+      "ember": "#F97316",
+      "deflectCore": "#FFFFFF",
+      "deflectLight": "#E0F2FE",
+      "deflect": "#93C5FD",
+      "deflectDeep": "#1D4ED8",
+      "smokeLight": "#3B4A61",
+      "smoke": "#334155",
+      "smokeDeep": "#1E293B",
+      "scorch": "#100D0D",
+      "char": "#1B1512",
+      "player": "#38BDF8",
+      "playerLight": "#7DD3FC",
+      "playerDeep": "#0C4A6E",
+      "enemy": "#FB7185",
+      "enemyLight": "#FDA4AF",
+      "enemyDeep": "#881337"
+    },
+    "factions": {
+      "player": {
+        "side": "player",
+        "label": "我方基地",
+        "accent": "#38BDF8",
+        "accentLight": "#7DD3FC",
+        "accentDeep": "#0C4A6E"
+      },
+      "enemy": {
+        "side": "enemy",
+        "label": "敌方基地",
+        "accent": "#FB7185",
+        "accentLight": "#FDA4AF",
+        "accentDeep": "#881337"
+      }
+    },
+    "feedback": {
+      "hitPenetrateLife": 0.34,
+      "hitDeflectLife": 0.26,
+      "turretBurstLife": 0.62,
+      "barFlashLife": 0.5,
+      "shakeDeflect": 2.4,
+      "shakePenetrate": 4.6,
+      "shakeTurretHitDeflect": 1.6,
+      "shakeTurretHitPenetrate": 3,
+      "shakeTurretBurst": 3.2,
+      "shakeDestroyed": 14,
+      "shakeLife": 0.42,
+      "explodeShakeLife": 0.7,
+      "impactScale": 1.05,
+      "deflectScale": 0.92,
+      "turretImpactScale": 0.62,
+      "breachLifeByLevel": true,
+      "ambientMaxParticles": 160,
+      "maxScorches": 4,
+      "scorchCoolSeconds": 8
+    },
+    "hitImpacts": {
+      "penetrate": {
+        "kind": "penetrate",
+        "label": "击穿基地核心",
+        "nameEn": "CORE PENETRATED",
+        "accent": "#FB923C",
+        "coreRadius": 13,
+        "spikes": 11,
+        "burstOuter": 33,
+        "burstInner": 13,
+        "ringRadius": 43,
+        "ringSegments": 4,
+        "ringSpanDeg": 58,
+        "ringWidth": 5.4,
+        "outerRingRadius": 53,
+        "outerRingSegments": 8,
+        "outerRingSpanDeg": 22,
+        "outerRingWidth": 2.4,
+        "shards": 8,
+        "sparks": 14,
+        "energyArcs": 3,
+        "designNote": "炮弹击穿基地核心：白热弹着点 + 11 尖锯齿爆闪 + 四段破甲环 + 八段外圈刻度弧（呼应八角基座）+ 陶瓷装甲瓣 / 机械蓝灰 / 阵营色警戒斜纹破片 + 熔融火花 + 阵营色反应堆能量外泄弧，暖色表示有效伤害。"
+      },
+      "deflect": {
+        "kind": "deflect",
+        "label": "基地装甲偏转",
+        "nameEn": "ARMOR DEFLECTED",
+        "accent": "#93C5FD",
+        "coreRadius": 9,
+        "spikes": 7,
+        "burstOuter": 23,
+        "burstInner": 10,
+        "ringRadius": 45,
+        "ringSegments": 8,
+        "ringSpanDeg": 31,
+        "ringWidth": 4.2,
+        "outerRingRadius": 54,
+        "outerRingSegments": 8,
+        "outerRingSpanDeg": 14,
+        "outerRingWidth": 1.8,
+        "shards": 3,
+        "sparks": 10,
+        "energyArcs": 0,
+        "designNote": "穿深不足被基地高防装甲挡下：冷白钢蓝闪点 + 朝入射反向拉长的弹开火花束 + 八段护盾涟漪双环（呼应八角基座与八片装甲瓣）+ 少量陶瓷碎屑，冷色表示 0 伤害。"
+      }
+    },
+    "turretBurst": {
+      "key": "turret-burst",
+      "file": "base-turret-burst.png",
+      "label": "炮塔被摧毁",
+      "nameEn": "TURRET DESTROYED",
+      "accent": "#FB923C",
+      "coreRadius": 12,
+      "spikes": 9,
+      "burstOuter": 30,
+      "burstInner": 12,
+      "fireballRadius": 23,
+      "ringRadius": 46,
+      "ringSegments": 8,
+      "ringSpanDeg": 20,
+      "ringWidth": 2.6,
+      "shards": 8,
+      "sparks": 13,
+      "smokePuffs": 4,
+      "life": 0.62,
+      "designNote": "防御炮塔被摧毁：紧凑火球 + 飞出的八角切面炮房顶盖（陶瓷装甲 + 机械蓝灰 + 深缝）+ 齿环弧段碎片 + 切角陶瓷 / 机械 / 警戒斜纹破片 + 火星 + 烟团。"
+    },
+    "breach": {
+      "1": {
+        "level": 1,
+        "key": "damaged",
+        "label": "受损跃迁",
+        "nameEn": "BREACH · DAMAGED",
+        "shockRadius": 106,
+        "flashRadius": 46,
+        "chunks": 3,
+        "shards": 8,
+        "smokePuffs": 5,
+        "embers": 10,
+        "arcs": 1,
+        "life": 0.8,
+        "shake": 5,
+        "designNote": "HP 跌破 70% 进入受损档：少量装甲碎块崩落、一圈八段冲击环、5 团烟尘与 10 颗余烬，1 道反应堆电弧外泄。"
+      },
+      "2": {
+        "level": 2,
+        "key": "crippled",
+        "label": "重创跃迁",
+        "nameEn": "BREACH · CRIPPLED",
+        "shockRadius": 126,
+        "flashRadius": 58,
+        "chunks": 5,
+        "shards": 12,
+        "smokePuffs": 7,
+        "embers": 16,
+        "arcs": 2,
+        "life": 0.95,
+        "shake": 7,
+        "designNote": "HP 跌破 40% 进入重创档：5 块装甲瓣崩落、更大冲击环与闪光、更浓烟尘与 16 颗余烬、2 道反应堆电弧。"
+      },
+      "3": {
+        "level": 3,
+        "key": "critical",
+        "label": "濒毁跃迁",
+        "nameEn": "BREACH · CRITICAL",
+        "shockRadius": 148,
+        "flashRadius": 70,
+        "chunks": 7,
+        "shards": 16,
+        "smokePuffs": 9,
+        "embers": 24,
+        "arcs": 4,
+        "life": 1.15,
+        "shake": 9.5,
+        "designNote": "HP 跌破 15% 进入濒毁档：7 块装甲瓣崩落、最大冲击环与闪光、9 团浓烟、24 颗余烬、4 道反应堆电弧，只差最后一击。"
+      }
+    },
+    "ambient": [
+      {
+        "level": 0,
+        "smokePerSecond": 0,
+        "emberPerSecond": 0,
+        "arcPerSecond": 0,
+        "smokeSize": 13,
+        "emberSize": 2.2,
+        "note": "完好：无持续战损表现。"
+      },
+      {
+        "level": 1,
+        "smokePerSecond": 1.4,
+        "emberPerSecond": 0.8,
+        "arcPerSecond": 0,
+        "smokeSize": 13,
+        "emberSize": 2.2,
+        "note": "受损：稀薄烟团与零星余烬。"
+      },
+      {
+        "level": 2,
+        "smokePerSecond": 2.4,
+        "emberPerSecond": 1.8,
+        "arcPerSecond": 0.35,
+        "smokeSize": 16,
+        "emberSize": 2.6,
+        "note": "重创：持续烟团 + 余烬，偶发反应堆电弧。"
+      },
+      {
+        "level": 3,
+        "smokePerSecond": 3.4,
+        "emberPerSecond": 3,
+        "arcPerSecond": 0.9,
+        "smokeSize": 19,
+        "emberSize": 3,
+        "note": "濒毁：浓烟 + 密集余烬 + 频繁电弧。"
+      },
+      {
+        "level": 4,
+        "smokePerSecond": 2.4,
+        "emberPerSecond": 1.8,
+        "arcPerSecond": 0.3,
+        "smokeSize": 18,
+        "emberSize": 2.6,
+        "note": "已毁：残骸持续冒烟、余烬与偶发电弧。"
+      }
+    ],
+    "explosion": {
+      "key": "explosion",
+      "name": "基地摧毁爆炸",
+      "nameEn": "BASE DESTRUCTION EXPLOSION",
+      "cols": 4,
+      "rows": 2,
+      "frameCount": 8,
+      "frameSize": 512,
+      "atlasWidth": 2048,
+      "atlasHeight": 1024,
+      "frameDuration": 0.13,
+      "totalDuration": 1.04,
+      "hold": 0.24,
+      "life": 1.28,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "maxRadius": 240,
+      "safeMargin": 12,
+      "seed": 20261226,
+      "pxPerCell": 40,
+      "designNote": "俯视正交 8 帧翻转书：核心过载闪爆（白热 + 阵营色四段能量环）→ 火球绽放 → 峰值火球（12 向爆裂尖刺）→ 八段冲击环扩张 + 八角基座崩解 → 火球碎裂 + 装甲瓣 / 炮塔顶盖 / 警戒斜纹碎片抛射 → 烟尘翻涌 → 余烬浓烟 → 残火散尽。",
+      "usage": "按帧间隔 0.13s 顺序播放 8 帧（4×2 图集，单帧 512×512，锚点即帧中心）；播完后保持末帧淡出 0.24s，并叠加永久焦痕与残骸。",
+      "frames": [
+        {
+          "index": 0,
+          "key": "ignition",
+          "label": "核心过载闪爆",
+          "nameEn": "IGNITION",
+          "time": 0,
+          "fireRadius": 56,
+          "intensity": 1,
+          "shockRadius": 70,
+          "shockAlpha": 0.92,
+          "smoke": 0.04,
+          "debris": 0.08,
+          "flash": 1,
+          "energyRadius": 92,
+          "energyAlpha": 1
+        },
+        {
+          "index": 1,
+          "key": "bloom",
+          "label": "火球绽放",
+          "nameEn": "BLOOM",
+          "time": 0.13,
+          "fireRadius": 112,
+          "intensity": 0.98,
+          "shockRadius": 118,
+          "shockAlpha": 0.84,
+          "smoke": 0.12,
+          "debris": 0.36,
+          "flash": 0.66,
+          "energyRadius": 142,
+          "energyAlpha": 0.86
+        },
+        {
+          "index": 2,
+          "key": "peak",
+          "label": "峰值火球",
+          "nameEn": "PEAK",
+          "time": 0.26,
+          "fireRadius": 158,
+          "intensity": 0.92,
+          "shockRadius": 166,
+          "shockAlpha": 0.68,
+          "smoke": 0.24,
+          "debris": 0.7,
+          "flash": 0.3,
+          "energyRadius": 186,
+          "energyAlpha": 0.56
+        },
+        {
+          "index": 3,
+          "key": "shockwave",
+          "label": "八段冲击环",
+          "nameEn": "SHOCKWAVE",
+          "time": 0.39,
+          "fireRadius": 172,
+          "intensity": 0.76,
+          "shockRadius": 206,
+          "shockAlpha": 0.5,
+          "smoke": 0.42,
+          "debris": 0.96,
+          "flash": 0.08,
+          "energyRadius": 216,
+          "energyAlpha": 0.28
+        },
+        {
+          "index": 4,
+          "key": "burst",
+          "label": "火球碎裂",
+          "nameEn": "BURST",
+          "time": 0.52,
+          "fireRadius": 156,
+          "intensity": 0.58,
+          "shockRadius": 224,
+          "shockAlpha": 0.26,
+          "smoke": 0.66,
+          "debris": 1,
+          "flash": 0,
+          "energyRadius": 0,
+          "energyAlpha": 0
+        },
+        {
+          "index": 5,
+          "key": "collapse",
+          "label": "烟尘翻涌",
+          "nameEn": "COLLAPSE",
+          "time": 0.65,
+          "fireRadius": 114,
+          "intensity": 0.4,
+          "shockRadius": 234,
+          "shockAlpha": 0.08,
+          "smoke": 0.88,
+          "debris": 0.7,
+          "flash": 0,
+          "energyRadius": 0,
+          "energyAlpha": 0
+        },
+        {
+          "index": 6,
+          "key": "smoke",
+          "label": "余烬浓烟",
+          "nameEn": "SMOKE",
+          "time": 0.78,
+          "fireRadius": 70,
+          "intensity": 0.24,
+          "shockRadius": 0,
+          "shockAlpha": 0,
+          "smoke": 0.86,
+          "debris": 0.42,
+          "flash": 0,
+          "energyRadius": 0,
+          "energyAlpha": 0
+        },
+        {
+          "index": 7,
+          "key": "embers",
+          "label": "残火散尽",
+          "nameEn": "EMBERS",
+          "time": 0.91,
+          "fireRadius": 34,
+          "intensity": 0.12,
+          "shockRadius": 0,
+          "shockAlpha": 0,
+          "smoke": 0.54,
+          "debris": 0.16,
+          "flash": 0,
+          "energyRadius": 0,
+          "energyAlpha": 0
+        }
+      ]
+    },
+    "scorch": {
+      "key": "scorch",
+      "name": "殉爆焦痕",
+      "nameEn": "SCORCH DECAL",
+      "file": "base-explosion-scorch.png",
+      "size": 512,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "maxRadius": 240,
+      "crackCount": 11,
+      "hotCrackCount": 5,
+      "shardCount": 14,
+      "seed": 20261227,
+      "designNote": "不规则放射状焦黑冲击痕：中心炭核 + 外圈烟熏渐变 + 14 道烧灼楔形 + 11 条放射裂纹（5 条残留橙色余温）+ 14 块切角装甲 / 机械 / 警戒斜纹残片，完整落在 512 帧内且四角全透明。",
+      "usage": "爆炸序列播完后永久叠加在基地残骸下方（锚点对齐基地核心中心，直径约 409 px = 12.8 格），余温随时间从 1 冷却到 0.35。"
+    },
+    "checks": {
+      "sprites": [
+        {
+          "key": "hit-penetrate-player",
+          "file": "base-hit-penetrate-player.png",
+          "bounds": {
+            "minX": 74,
+            "minY": 74,
+            "maxX": 437,
+            "maxY": 437
+          },
+          "opaquePx": 102065,
+          "cornersTransparent": true,
+          "withinSafeRadius": true
+        },
+        {
+          "key": "hit-penetrate-enemy",
+          "file": "base-hit-penetrate-enemy.png",
+          "bounds": {
+            "minX": 74,
+            "minY": 74,
+            "maxX": 437,
+            "maxY": 437
+          },
+          "opaquePx": 102068,
+          "cornersTransparent": true,
+          "withinSafeRadius": true
+        },
+        {
+          "key": "hit-deflect-player",
+          "file": "base-hit-deflect-player.png",
+          "bounds": {
+            "minX": 74,
+            "minY": 74,
+            "maxX": 437,
+            "maxY": 437
+          },
+          "opaquePx": 88608,
+          "cornersTransparent": true,
+          "withinSafeRadius": true
+        },
+        {
+          "key": "hit-deflect-enemy",
+          "file": "base-hit-deflect-enemy.png",
+          "bounds": {
+            "minX": 74,
+            "minY": 74,
+            "maxX": 437,
+            "maxY": 437
+          },
+          "opaquePx": 88608,
+          "cornersTransparent": true,
+          "withinSafeRadius": true
+        },
+        {
+          "key": "turret-burst",
+          "file": "base-turret-burst.png",
+          "bounds": {
+            "minX": 93,
+            "minY": 93,
+            "maxX": 418,
+            "maxY": 429
+          },
+          "opaquePx": 84270,
+          "cornersTransparent": true,
+          "withinSafeRadius": true
+        }
+      ],
+      "explosion": [
+        {
+          "side": "player",
+          "index": 0,
+          "bounds": {
+            "minX": 33,
+            "minY": 33,
+            "maxX": 478,
+            "maxY": 478
+          },
+          "opaquePx": 156735,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 1,
+          "bounds": {
+            "minX": 72,
+            "minY": 74,
+            "maxX": 438,
+            "maxY": 439
+          },
+          "opaquePx": 87789,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 2,
+          "bounds": {
+            "minX": 62,
+            "minY": 62,
+            "maxX": 449,
+            "maxY": 449
+          },
+          "opaquePx": 119740,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 3,
+          "bounds": {
+            "minX": 32,
+            "minY": 32,
+            "maxX": 479,
+            "maxY": 479
+          },
+          "opaquePx": 154526,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 4,
+          "bounds": {
+            "minX": 27,
+            "minY": 27,
+            "maxX": 484,
+            "maxY": 484
+          },
+          "opaquePx": 121346,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 5,
+          "bounds": {
+            "minX": 21,
+            "minY": 20,
+            "maxX": 490,
+            "maxY": 491
+          },
+          "opaquePx": 90430,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 6,
+          "bounds": {
+            "minX": 62,
+            "minY": 43,
+            "maxX": 466,
+            "maxY": 472
+          },
+          "opaquePx": 69724,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "player",
+          "index": 7,
+          "bounds": {
+            "minX": 61,
+            "minY": 40,
+            "maxX": 466,
+            "maxY": 471
+          },
+          "opaquePx": 46425,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 0,
+          "bounds": {
+            "minX": 33,
+            "minY": 33,
+            "maxX": 478,
+            "maxY": 478
+          },
+          "opaquePx": 156735,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 1,
+          "bounds": {
+            "minX": 72,
+            "minY": 74,
+            "maxX": 438,
+            "maxY": 439
+          },
+          "opaquePx": 87789,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 2,
+          "bounds": {
+            "minX": 62,
+            "minY": 62,
+            "maxX": 449,
+            "maxY": 449
+          },
+          "opaquePx": 119740,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 3,
+          "bounds": {
+            "minX": 32,
+            "minY": 32,
+            "maxX": 479,
+            "maxY": 479
+          },
+          "opaquePx": 154526,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 4,
+          "bounds": {
+            "minX": 27,
+            "minY": 27,
+            "maxX": 484,
+            "maxY": 484
+          },
+          "opaquePx": 121346,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 5,
+          "bounds": {
+            "minX": 21,
+            "minY": 20,
+            "maxX": 490,
+            "maxY": 491
+          },
+          "opaquePx": 90430,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 6,
+          "bounds": {
+            "minX": 62,
+            "minY": 43,
+            "maxX": 466,
+            "maxY": 472
+          },
+          "opaquePx": 69724,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        },
+        {
+          "side": "enemy",
+          "index": 7,
+          "bounds": {
+            "minX": 61,
+            "minY": 40,
+            "maxX": 466,
+            "maxY": 471
+          },
+          "opaquePx": 46425,
+          "cornersTransparent": true,
+          "withinMaxRadius": true
+        }
+      ],
+      "scorch": {
+        "bounds": {
+          "minX": 34,
+          "minY": 40,
+          "maxX": 476,
+          "maxY": 476
+        },
+        "opaquePx": 133533,
+        "cornersTransparent": true,
+        "withinMaxRadius": true
+      },
+      "diff": {
+        "hitPenetratePlayerVsEnemy": 11267,
+        "hitDeflectPlayerVsEnemy": 5032,
+        "hitPenetrateVsDeflect": 109879,
+        "explosionPlayerVsEnemy": 7724,
+        "explosionFrame0VsFrame7": 167978,
+        "explosionFrame2VsFrame5": 146291,
+        "scorchVsTransparent": 0
+      }
+    }
+  },
+  "sprites": {
+    "hit-penetrate-player": {
+      "file": "base-hit-penetrate-player.png",
+      "group": "hit",
+      "side": "player",
+      "kind": "penetrate",
+      "label": "我方基地 · 击穿基地核心",
+      "nameEn": "CORE PENETRATED · PLAYER",
+      "accent": "#FB923C",
+      "size": {
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "bounds": {
+        "minX": 74,
+        "minY": 74,
+        "maxX": 437,
+        "maxY": 437
+      },
+      "note": "炮弹击穿基地核心：白热弹着点 + 11 尖锯齿爆闪 + 四段破甲环 + 八段外圈刻度弧（呼应八角基座）+ 陶瓷装甲瓣 / 机械蓝灰 / 阵营色警戒斜纹破片 + 熔融火花 + 阵营色反应堆能量外泄弧，暖色表示有效伤害。"
+    },
+    "hit-penetrate-enemy": {
+      "file": "base-hit-penetrate-enemy.png",
+      "group": "hit",
+      "side": "enemy",
+      "kind": "penetrate",
+      "label": "敌方基地 · 击穿基地核心",
+      "nameEn": "CORE PENETRATED · ENEMY",
+      "accent": "#FB923C",
+      "size": {
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "bounds": {
+        "minX": 74,
+        "minY": 74,
+        "maxX": 437,
+        "maxY": 437
+      },
+      "note": "炮弹击穿基地核心：白热弹着点 + 11 尖锯齿爆闪 + 四段破甲环 + 八段外圈刻度弧（呼应八角基座）+ 陶瓷装甲瓣 / 机械蓝灰 / 阵营色警戒斜纹破片 + 熔融火花 + 阵营色反应堆能量外泄弧，暖色表示有效伤害。"
+    },
+    "hit-deflect-player": {
+      "file": "base-hit-deflect-player.png",
+      "group": "hit",
+      "side": "player",
+      "kind": "deflect",
+      "label": "我方基地 · 基地装甲偏转",
+      "nameEn": "ARMOR DEFLECTED · PLAYER",
+      "accent": "#93C5FD",
+      "size": {
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "bounds": {
+        "minX": 74,
+        "minY": 74,
+        "maxX": 437,
+        "maxY": 437
+      },
+      "note": "穿深不足被基地高防装甲挡下：冷白钢蓝闪点 + 朝入射反向拉长的弹开火花束 + 八段护盾涟漪双环（呼应八角基座与八片装甲瓣）+ 少量陶瓷碎屑，冷色表示 0 伤害。"
+    },
+    "hit-deflect-enemy": {
+      "file": "base-hit-deflect-enemy.png",
+      "group": "hit",
+      "side": "enemy",
+      "kind": "deflect",
+      "label": "敌方基地 · 基地装甲偏转",
+      "nameEn": "ARMOR DEFLECTED · ENEMY",
+      "accent": "#93C5FD",
+      "size": {
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "bounds": {
+        "minX": 74,
+        "minY": 74,
+        "maxX": 437,
+        "maxY": 437
+      },
+      "note": "穿深不足被基地高防装甲挡下：冷白钢蓝闪点 + 朝入射反向拉长的弹开火花束 + 八段护盾涟漪双环（呼应八角基座与八片装甲瓣）+ 少量陶瓷碎屑，冷色表示 0 伤害。"
+    },
+    "turret-burst": {
+      "file": "base-turret-burst.png",
+      "group": "turret",
+      "side": "both",
+      "kind": "burst",
+      "label": "炮塔被摧毁",
+      "nameEn": "TURRET DESTROYED",
+      "accent": "#FB923C",
+      "size": {
+        "w": 512,
+        "h": 512
+      },
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "bounds": {
+        "minX": 93,
+        "minY": 93,
+        "maxX": 418,
+        "maxY": 429
+      },
+      "note": "防御炮塔被摧毁：紧凑火球 + 飞出的八角切面炮房顶盖（陶瓷装甲 + 机械蓝灰 + 深缝）+ 齿环弧段碎片 + 切角陶瓷 / 机械 / 警戒斜纹破片 + 火星 + 烟团。"
+    }
+  },
+  "explosion": {
+    "playerAtlas": "base-explosion-player-atlas.png",
+    "enemyAtlas": "base-explosion-enemy-atlas.png",
+    "atlasWidth": 2048,
+    "atlasHeight": 1024,
+    "cols": 4,
+    "rows": 2,
+    "frameCount": 8,
+    "frameSize": 512,
+    "frameDuration": 0.13,
+    "totalDuration": 1.04,
+    "hold": 0.24,
+    "life": 1.28,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "maxRadius": 240,
+    "frames": [
+      {
+        "index": 0,
+        "key": "ignition",
+        "label": "核心过载闪爆",
+        "time": 0,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 1,
+        "key": "bloom",
+        "label": "火球绽放",
+        "time": 0.13,
+        "rect": {
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 2,
+        "key": "peak",
+        "label": "峰值火球",
+        "time": 0.26,
+        "rect": {
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 3,
+        "key": "shockwave",
+        "label": "八段冲击环",
+        "time": 0.39,
+        "rect": {
+          "x": 1536,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 4,
+        "key": "burst",
+        "label": "火球碎裂",
+        "time": 0.52,
+        "rect": {
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 5,
+        "key": "collapse",
+        "label": "烟尘翻涌",
+        "time": 0.65,
+        "rect": {
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 6,
+        "key": "smoke",
+        "label": "余烬浓烟",
+        "time": 0.78,
+        "rect": {
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      {
+        "index": 7,
+        "key": "embers",
+        "label": "残火散尽",
+        "time": 0.91,
+        "rect": {
+          "x": 1536,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      }
+    ]
+  },
+  "scorch": {
+    "file": "base-explosion-scorch.png",
+    "size": 512,
+    "anchor": {
+      "x": 256,
+      "y": 256
+    },
+    "maxRadius": 240,
+    "crackCount": 11,
+    "hotCrackCount": 5,
+    "shardCount": 14
+  },
+  "files": [
+    {
+      "file": "base-hit-penetrate-player.png",
+      "label": "我方基地 · 击穿基地核心",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "CORE PENETRATED · PLAYER"
+    },
+    {
+      "file": "base-hit-penetrate-enemy.png",
+      "label": "敌方基地 · 击穿基地核心",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "CORE PENETRATED · ENEMY"
+    },
+    {
+      "file": "base-hit-deflect-player.png",
+      "label": "我方基地 · 基地装甲偏转",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "ARMOR DEFLECTED · PLAYER"
+    },
+    {
+      "file": "base-hit-deflect-enemy.png",
+      "label": "敌方基地 · 基地装甲偏转",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "ARMOR DEFLECTED · ENEMY"
+    },
+    {
+      "file": "base-turret-burst.png",
+      "label": "炮塔被摧毁",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "TURRET DESTROYED"
+    },
+    {
+      "file": "base-explosion-player-atlas.png",
+      "label": "基地摧毁爆炸图集 · 我方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 × 2 帧翻转书 · 阵营色反应堆过载环为天蓝"
+    },
+    {
+      "file": "base-explosion-enemy-atlas.png",
+      "label": "基地摧毁爆炸图集 · 敌方",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "4 × 2 帧翻转书 · 阵营色反应堆过载环为玫红"
+    },
+    {
+      "file": "base-explosion-scorch.png",
+      "label": "殉爆焦痕",
+      "size": "512 × 512",
+      "kind": "decal",
+      "note": "爆炸结束后永久叠加在残骸下方"
+    },
+    {
+      "file": "base-fx-atlas.json",
+      "label": "图集元数据",
+      "size": "JSON",
+      "kind": "metadata",
+      "note": "帧矩形、锚点、色板、反馈规则与像素自检结果"
+    },
+    {
+      "file": "base-fx-sheet.png",
+      "label": "美术总览图",
+      "size": "1920 × 1160",
+      "kind": "sheet",
+      "note": "受击爆点 / 炮塔殉爆 / 爆炸 8 帧 / 焦痕 / 色板总览"
+    }
+  ]
+}

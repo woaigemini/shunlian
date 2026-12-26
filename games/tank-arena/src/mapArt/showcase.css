@@ -1,0 +1,227 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Inter', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  background: #070c17;
+  color: #e2e8f0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.07), transparent 42%), #070c17;
+  min-height: 100vh;
+}
+
+a { color: #7dd3fc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.ms-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 28px;
+  border-bottom: 1px solid #162238;
+  background: rgba(11, 20, 36, 0.9);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  backdrop-filter: blur(8px);
+}
+
+.ms-brand { display: flex; align-items: center; gap: 11px; }
+.ms-mark { display: inline-flex; }
+.ms-title { margin: 0; font-size: 16px; letter-spacing: 0.08em; }
+.ms-divider { width: 1px; height: 16px; background: #263550; }
+.ms-sub { font-size: 13px; color: #94a3b8; }
+.ms-nav { display: flex; align-items: center; gap: 16px; font-size: 12px; }
+.ms-nav a { color: #cbd5e1; border: 1px solid #1f3350; border-radius: 999px; padding: 4px 12px; }
+.ms-nav a:hover { border-color: #38bdf8; color: #7dd3fc; text-decoration: none; }
+.ms-code { font: 11px Consolas, monospace; color: #38bdf8; letter-spacing: 0.16em; margin-left: 6px; }
+
+.ms-main { max-width: 1440px; margin: 0 auto; padding: 26px 28px 56px; }
+
+.ms-hero { margin-bottom: 26px; }
+.eyebrow { margin: 0 0 8px; font: 11px Consolas, monospace; letter-spacing: 0.18em; color: #38bdf8; }
+.ms-hero-title { margin: 0 0 10px; font-size: 30px; color: #edf3fb; letter-spacing: 0.02em; }
+.ms-hero-desc { margin: 0; max-width: 900px; font-size: 13.5px; line-height: 1.75; color: #93a5bf; }
+.ms-hero-desc code, .ms-footer code { font: 12px Consolas, monospace; color: #7dd3fc; background: #0e1a2e; border: 1px solid #1b2940; border-radius: 4px; padding: 1px 5px; }
+
+.ms-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.ms-stats span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+  background: #0b1424;
+  border: 1px solid #1b2940;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+.ms-stats b { font-size: 15px; color: #7dd3fc; font-family: Consolas, monospace; }
+
+.ms-section { margin-top: 30px; }
+.ms-sec-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.ms-sec-title { margin: 0 0 12px; font-size: 17px; color: #e2e8f0; font-weight: 600; }
+.ms-sec-head .ms-sec-title { margin-bottom: 0; }
+.ms-sec-desc { margin: -4px 0 16px; font-size: 12.5px; line-height: 1.7; color: #8ea0ba; max-width: 1020px; }
+.ms-sub-title { margin: 22px 0 12px; font-size: 14px; color: #cbd5e1; font-weight: 600; }
+
+/* ── 地图切换与主视图 ── */
+.ms-map-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-map-tabs button {
+  font: 12px 'Microsoft YaHei', sans-serif;
+  color: #cbd5e1;
+  background: #0e1a2e;
+  border: 1px solid #1f3350;
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.ms-map-tabs button:hover { border-color: #38bdf8; color: #e0f2fe; }
+.ms-map-tabs button.active { background: rgba(56, 189, 248, 0.16); border-color: #38bdf8; color: #7dd3fc; }
+
+.ms-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+
+.ms-map-stage {
+  background: #0b1424;
+  border: 1px solid #1b2940;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ms-map-stage canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #0e1a2e; border: 1px solid #16243b; }
+.ms-map-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #94a3b8; }
+.ms-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.ms-check input { accent-color: #38bdf8; }
+.ms-map-meta { margin-left: auto; font: 11px Consolas, monospace; color: #64748b; }
+
+.ms-map-info {
+  background: #0b1424;
+  border: 1px solid #1b2940;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: sticky;
+  top: 74px;
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+}
+.ms-info-badge { align-self: flex-start; font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+.ms-info-title { margin: 0; font-size: 19px; color: #edf3fb; }
+.ms-info-sub { margin: -4px 0 0; font: 12px Consolas, monospace; color: #7dd3fc; }
+.ms-info-tagline { margin: 2px 0 0; font-size: 12.5px; line-height: 1.65; color: #cbd5e1; }
+.ms-info-list { margin: 2px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.6; color: #93a5bf; }
+.ms-info-block-title { margin: 8px 0 0; font-size: 11px; letter-spacing: 0.08em; color: #64748b; font-weight: 600; }
+.ms-info-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ms-info-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #cbd5e1;
+  background: #0e1a2e;
+  border: 1px solid #1b2940;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.ms-info-chip i { width: 9px; height: 9px; border-radius: 2px; background: var(--s); display: inline-block; }
+.ms-info-chip em { font-style: normal; color: #64748b; font-size: 10px; }
+.ms-info-lm { display: flex; flex-direction: column; gap: 6px; }
+.ms-info-lm-row { font-size: 11.5px; line-height: 1.55; color: #8ea0ba; }
+.ms-info-lm-row b { color: #e2e8f0; font-weight: 600; }
+.ms-info-lm-tag { display: inline-block; font-size: 10px; border-radius: 4px; padding: 0 5px; margin-right: 5px; color: #0b1424; font-weight: 700; }
+.ms-info-src { margin-top: 6px; padding-top: 10px; border-top: 1px dashed #1b2940; font-size: 11px; color: #64748b; line-height: 1.6; }
+
+/* ── 七图缩略总览 ── */
+.ms-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.ms-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #0b1424;
+  border: 1px solid #1b2940;
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.ms-thumb:hover { border-color: #38bdf8; transform: translateY(-1px); }
+.ms-thumb.active { border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35) inset; }
+.ms-thumb canvas { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #16243b; }
+.ms-thumb-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ms-thumb-cap b { font-size: 13px; color: #edf3fb; }
+.ms-thumb-cap span { font-size: 11px; color: #8ea0ba; }
+
+/* ── 墙体材质卡片 ── */
+.ms-wall-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ms-card {
+  background: #0b1424;
+  border: 1px solid #1b2940;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.ms-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--c, #38bdf8); }
+.ms-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ms-card-head h4 { margin: 0; font-size: 15px; color: #edf3fb; }
+.ms-tag { font: 11px Consolas, monospace; color: var(--c, #7dd3fc); border: 1px solid #1f3350; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.ms-stage { border-radius: 8px; overflow: hidden; border: 1px solid #16243b; background: #0e1a2e; }
+.ms-stage canvas { display: block; width: 100%; height: auto; }
+.ms-wall-states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ms-wall-state { display: flex; flex-direction: column; gap: 5px; }
+.ms-wall-state canvas { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #16243b; }
+.ms-wall-state small { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: #94a3b8; }
+.ms-wall-state small b { color: #e2e8f0; }
+.ms-wall-stats { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #94a3b8; }
+.ms-wall-stats span { background: #0e1a2e; border: 1px solid #1b2940; border-radius: 4px; padding: 2px 6px; }
+.ms-wall-stats b { color: #e2e8f0; }
+.ms-note { margin: 0; font-size: 12px; line-height: 1.65; color: #8ea0ba; }
+
+/* ── 贴图库 ── */
+.ms-tile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ms-tile-grid-ground { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.ms-tile-card { background: #0b1424; border: 1px solid #1b2940; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; }
+.ms-tile-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--c, #38bdf8); }
+.ms-tile-card canvas { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #16243b; }
+.ms-tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ms-tile-head b { font-size: 13px; color: #edf3fb; }
+.ms-tile-head span { font: 10px Consolas, monospace; color: var(--c, #7dd3fc); }
+.ms-tile-note { margin: 0; font-size: 11.5px; line-height: 1.6; color: #8ea0ba; }
+.ms-tile-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ms-tile-tags span { font-size: 10.5px; color: #cbd5e1; background: #12203a; border: 1px solid #1f3350; border-radius: 4px; padding: 1px 5px; }
+.ms-tile-tags span.is-danger { color: #fecaca; background: #3a1414; border-color: #7f1d1d; }
+
+.ms-footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid #162238; font-size: 12px; color: #64748b; line-height: 1.8; }
+
+@media (max-width: 1180px) {
+  .ms-map-layout { grid-template-columns: minmax(0, 1fr); }
+  .ms-map-info { position: static; max-height: none; }
+}
+
+@media (max-width: 900px) {
+  .ms-wall-grid { grid-template-columns: 1fr; }
+  .ms-tile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .ms-main { padding: 18px 14px 40px; }
+  .ms-topbar { padding: 12px 14px; }
+  .ms-code { display: none; }
+  .ms-tile-grid, .ms-tile-grid-ground { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-hero-title { font-size: 23px; }
+}

@@ -1,0 +1,118 @@
+{
+  "meta": {
+    "image": "flight-atlas.png",
+    "format": "RGBA",
+    "size": {
+      "w": 512,
+      "h": 256
+    },
+    "frameWidth": 256,
+    "frameHeight": 128,
+    "scale": 2,
+    "masterSize": {
+      "w": 128,
+      "h": 64
+    },
+    "anchor": {
+      "x": 172,
+      "y": 64
+    },
+    "anchorDescription": "弹体质心/碰撞中心在精灵中的像素位置（旋转与绘制对齐用此锚点，不是画布几何中心）",
+    "facing": "+X (direction of flight, rotation = atan2(vy, vx))",
+    "straightLineOnly": true
+  },
+  "frames": {
+    "machine-gun": {
+      "file": "flight-machine-gun.png",
+      "name": "机枪曳光弹",
+      "tracerColor": "#a3e635",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 172,
+        "y": 64
+      },
+      "anchorNorm": {
+        "x": 0.671875,
+        "y": 0.5
+      },
+      "noseOffsetPx": 16,
+      "bodyLengthPx": 26,
+      "collisionRadiusPx": 3.6,
+      "recommendedScaleAt40PxCell": 0.48
+    },
+    "light-cannon": {
+      "file": "flight-light-cannon.png",
+      "name": "轻炮弹丸",
+      "tracerColor": "#34d399",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 172,
+        "y": 64
+      },
+      "anchorNorm": {
+        "x": 0.671875,
+        "y": 0.5
+      },
+      "noseOffsetPx": 20,
+      "bodyLengthPx": 30,
+      "collisionRadiusPx": 4.8,
+      "recommendedScaleAt40PxCell": 0.48
+    },
+    "standard-cannon": {
+      "file": "flight-standard-cannon.png",
+      "name": "标准炮长杆穿甲弹",
+      "tracerColor": "#38bdf8",
+      "frame": {
+        "x": 0,
+        "y": 128,
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 172,
+        "y": 64
+      },
+      "anchorNorm": {
+        "x": 0.671875,
+        "y": 0.5
+      },
+      "noseOffsetPx": 26,
+      "bodyLengthPx": 48,
+      "collisionRadiusPx": 3.8,
+      "recommendedScaleAt40PxCell": 0.48
+    },
+    "heavy-cannon": {
+      "file": "flight-heavy-cannon.png",
+      "name": "重炮攻坚榴弹",
+      "tracerColor": "#fb923c",
+      "frame": {
+        "x": 256,
+        "y": 128,
+        "w": 256,
+        "h": 128
+      },
+      "anchor": {
+        "x": 172,
+        "y": 64
+      },
+      "anchorNorm": {
+        "x": 0.671875,
+        "y": 0.5
+      },
+      "noseOffsetPx": 20,
+      "bodyLengthPx": 34,
+      "collisionRadiusPx": 7.6,
+      "recommendedScaleAt40PxCell": 0.48
+    }
+  }
+}

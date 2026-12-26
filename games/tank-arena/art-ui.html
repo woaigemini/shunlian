@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M4 15.5 8.5 11H17l3 4.5V19H4z' fill='%2338bdf8'/%3E%3Crect x='10' y='8' width='8' height='3.6' rx='1' fill='%23bae6fd'/%3E%3Cpath d='M18 9.6h3.4' stroke='%23bae6fd' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>美术 UI · 精密沙盘界面系统</title>
+  </head>
+  <body>
+    <div class="au-shell">
+      <header class="au-topbar">
+        <div class="au-brand">
+          <span class="au-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="7" y="11" width="7" height="4" rx="1.5" fill="#BAE6FD" />
+              <rect x="3" y="8" width="12" height="10" rx="3" fill="#38BDF8" />
+              <rect x="4.5" y="8.8" width="9" height="2.4" rx="1.2" fill="#E0F2FE" fill-opacity="0.45" />
+              <circle cx="9" cy="13" r="3.5" fill="#081221" />
+              <circle cx="9" cy="13" r="1.5" fill="#38BDF8" />
+            </svg>
+          </span>
+          <h1 class="au-brand-name">坦克对战</h1>
+          <span class="au-brand-divider" aria-hidden="true"></span>
+          <span class="au-brand-sub">美术 UI</span>
+        </div>
+        <nav class="au-nav" aria-label="相关页面">
+          <a href="/beta.html">测试版 →</a>
+          <span class="au-code" aria-hidden="true">ART UI LAB / 10</span>
+        </nav>
+      </header>
+
+      <main class="au-main">
+        <section class="au-hero" aria-label="美术 UI 简介">
+          <div class="au-hero-copy">
+            <p class="au-eyebrow">PRECISION SANDBOX / ART UI SYSTEM</p>
+            <h2 class="au-hero-title">美术 UI · 精密沙盘界面系统</h2>
+            <p class="au-hero-desc">
+              独立于游戏页面之外的界面美术总览：以项目现有的「精密沙盘」美术规范为基准——方盒切角轮廓、陶瓷装甲与机械蓝灰材质、
+              天蓝 / 玫红阵营识别色——把游戏里需要的 HUD、面板、按钮、徽章、状态条、表单与读数统一成一套可复用的美术 UI。
+              页面里的坦克、武器、探测器、基地与小地图图标全部由 <code>src/chassis</code>、<code>src/weapons</code>、
+              <code>src/detectorArt</code>、<code>src/baseArt</code>、<code>src/minimapArt</code> 的真实绘制函数实时绘制，色板与规格直接读取自源码。
+            </p>
+          </div>
+          <ul class="au-hero-legend" aria-label="关键识别色">
+            <li><i style="--c: #38bdf8"></i>我方 #38BDF8</li>
+            <li><i style="--c: #fb7185"></i>敌方 #FB7185</li>
+            <li><i style="--c: #ff7a2f"></i>红外 #FF7A2F</li>
+            <li><i style="--c: #22d3ee"></i>雷达 #22D3EE</li>
+            <li><i style="--c: #c7d3e4"></i>陶瓷装甲 #C7D3E4</li>
+          </ul>
+        </section>
+
+        <section class="au-sec" id="hud" aria-label="实战 HUD 演示">
+          <header class="au-sec-head">
+            <span class="au-sec-index">01</span>
+            <h3>实战 HUD 演示</h3>
+            <span class="au-sec-sub">双方基地耐久 · 战术雷达 · 车体状态 · 武器槽位 · 转盘探测器 · 战场日志 · 操作提示</span>
+          </header>
+
+          <div class="au-hud-bar" role="group" aria-label="演示控制">
+            <button id="hud-fire" class="au-btn primary" type="button">试射当前武器</button>
+            <button id="hud-hit" class="au-btn secondary" type="button">我方基地受击 -500</button>
+            <button id="hud-hit-enemy" class="au-btn secondary" type="button">命中敌方基地 -240</button>
+            <button id="hud-reset" class="au-btn ghost" type="button">重置演示</button>
+            <span class="au-hud-bar-note">演示数据 · 独立页面 · 不写入任何游戏状态</span>
+          </div>
+
+          <div class="au-hud" id="hud-stage">
+            <div class="au-hud-top">
+              <div class="au-basebar player" id="base-player">
+                <div class="au-basebar-head">
+                  <span class="au-basebar-side">我方基地</span>
+                  <span class="au-basebar-value" id="base-player-text">6000 / 6000 · 炮塔 3/3</span>
+                </div>
+                <div class="au-basebar-track">
+                  <i id="base-player-fill"></i>
+                  <span class="au-basebar-ticks" aria-hidden="true"></span>
+                </div>
+              </div>
+
+              <div class="au-hud-clock">
+                <span class="au-clock-label">BATTLE TIME</span>
+                <span class="au-clock-value" id="hud-clock">02:47</span>
+              </div>
+
+              <div class="au-basebar enemy" id="base-enemy">
+                <div class="au-basebar-head">
+                  <span class="au-basebar-side">敌方基地</span>
+                  <span class="au-basebar-value" id="base-enemy-text">6000 / 6000 · 炮塔 3/3</span>
+                </div>
+                <div class="au-basebar-track">
+                  <i id="base-enemy-fill"></i>
+                  <span class="au-basebar-ticks" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="au-hud-field" aria-hidden="true">
+              <svg class="au-field-rings" viewBox="0 0 400 400" fill="none">
+                <circle cx="200" cy="200" r="70" stroke="rgba(148, 163, 184, 0.18)" stroke-dasharray="4 6" />
+                <circle cx="200" cy="200" r="128" stroke="rgba(56, 189, 248, 0.16)" stroke-dasharray="2 8" />
+                <circle cx="200" cy="200" r="184" stroke="rgba(148, 163, 184, 0.1)" stroke-dasharray="10 10" />
+                <path d="M200 14v34M200 352v34M14 200h34M352 200h34" stroke="rgba(148, 163, 184, 0.32)" stroke-width="1.2" />
+                <path d="M200 170l30 30-30 30-30-30z" stroke="rgba(56, 189, 248, 0.5)" stroke-width="1.4" fill="rgba(56, 189, 248, 0.05)" />
+                <path d="M200 186v28M186 200h28" stroke="rgba(186, 230, 253, 0.6)" stroke-width="1.2" />
+                <circle cx="200" cy="200" r="4" fill="rgba(56, 189, 248, 0.65)" />
+              </svg>
+              <span class="au-field-tag tl">SECTOR 07 · PLAINS</span>
+              <span class="au-field-tag tr">ZOOM 1.0× · 演示画面</span>
+              <span class="au-field-tag bl">HUD OVERLAY · 非最终界面</span>
+              <span class="au-field-tag br">TARGET LOCK · 接触 1</span>
+            </div>
+
+            <aside class="au-hud-col left" aria-label="雷达与车体状态">
+              <div class="au-panel au-radar">
+                <div class="au-panel-head">
+                  <span class="au-panel-title">战术雷达</span>
+                  <span class="au-panel-tag" id="radar-tag">RADAR</span>
+                </div>
+                <canvas id="hud-radar" width="220" height="220" aria-label="战术雷达小地图"></canvas>
+                <div class="au-radar-foot">
+                  <span id="radar-mode">雷达 · 360° 圆波脉冲</span>
+                  <span id="radar-contact">接触 1 · 带 IFF</span>
+                </div>
+              </div>
+
+              <div class="au-panel au-hull">
+                <div class="au-panel-head">
+                  <span class="au-panel-title">车体状态</span>
+                  <span class="au-panel-tag" id="hull-tag">MEDIUM TANK</span>
+                </div>
+                <div class="au-hull-stage">
+                  <canvas id="hud-tank" width="320" height="200" aria-label="当前底盘、武器与探测器组合"></canvas>
+                </div>
+                <div class="au-hull-name">
+                  <strong id="hull-name">中型坦克</strong>
+                  <span class="au-chip" id="hull-accent">钢青蓝 #60A5FA</span>
+                </div>
+                <div class="au-bar-row">
+                  <span class="au-bar-label">装甲耐久</span>
+                  <div class="au-bar"><i id="hull-hp-fill" class="cyan" style="width: 86%"></i></div>
+                  <span class="au-bar-value" id="hull-hp-text">860 / 1000</span>
+                </div>
+                <ul class="au-keywords" id="hull-keywords"></ul>
+              </div>
+            </aside>
+
+            <aside class="au-hud-col right" aria-label="武器、探测器与日志">
+              <div class="au-panel au-weapons">
+                <div class="au-panel-head">
+                  <span class="au-panel-title">武器槽位</span>
+                  <span class="au-panel-tag">MAIN · SLOT 0</span>
+                </div>
+                <div class="au-weapon-list" id="hud-weapons" role="radiogroup" aria-label="选择武器"></div>
+                <div class="au-reload-row">
+                  <span class="au-reload-label" id="hud-reload-label">标准炮 · 装填就绪</span>
+                  <div class="au-bar"><i id="hud-reload-fill" class="cyan" style="width: 100%"></i></div>
+                </div>
+              </div>
+
+              <div class="au-panel au-detector">
+                <div class="au-panel-head">
+                  <span class="au-panel-title">转盘探测器</span>
+                  <span class="au-panel-tag">HOLD <kbd>F</kbd></span>
+                </div>
+                <div class="au-seg" id="hud-detector-seg" role="group" aria-label="选择探测器">
+                  <button type="button" data-det="infrared" data-tone="ir">红外 · ±30°</button>
+                  <button type="button" data-det="radar" data-tone="radar" class="active">雷达 · 360°</button>
+                </div>
+                <dl class="au-spec-list" id="hud-detector-spec"></dl>
+              </div>
+
+              <div class="au-panel au-log">
+                <div class="au-panel-head">
+                  <span class="au-panel-title">战场日志</span>
+                  <span class="au-panel-tag">EVENTS</span>
+                </div>
+                <ul class="au-log-list" id="hud-log"></ul>
+              </div>
+            </aside>
+
+            <div class="au-hint-pill" aria-hidden="true">
+              <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶 · 鼠标瞄准 · <kbd>左键</kbd> / <kbd>空格</kbd> 开火 · 按住 <kbd>F</kbd> 探测 · <kbd>R</kbd> 重置 · <kbd>P</kbd> 暂停
+            </div>
+          </div>
+        </section>
+
+        <section class="au-sec" id="kit" aria-label="界面组件库">
+          <header class="au-sec-head">
+            <span class="au-sec-index">02</span>
+            <h3>界面组件库</h3>
+            <span class="au-sec-sub">按钮 · 页签与分段 · 表单控件 · 徽章标签 · 状态条与读数 · 提示与反馈</span>
+          </header>
+
+          <div class="au-kit-grid">
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">A</span>
+                <h4>按钮 Buttons</h4>
+                <span class="au-kit-tag">方盒切角 · 45°</span>
+              </header>
+              <div class="au-kit-body au-btn-row">
+                <button type="button" class="au-btn primary">
+                  <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M2.4 1.6 10.4 6l-8 4.4V1.6Z" /></svg>
+                  <span>开始战斗</span>
+                </button>
+                <button type="button" class="au-btn secondary">重置战场 <kbd>R</kbd></button>
+                <button type="button" class="au-btn ghost">查看数据</button>
+                <button type="button" class="au-btn danger">撤离战场</button>
+                <button type="button" class="au-btn secondary icon" aria-label="刷新" title="刷新">
+                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                    <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.8v2.6h-2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <button type="button" class="au-btn primary" disabled>装填中 1.4s</button>
+                <button type="button" class="au-btn ghost sm">小型按钮</button>
+              </div>
+            </article>
+
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">B</span>
+                <h4>页签与分段 Tabs · Segmented</h4>
+              </header>
+              <div class="au-kit-body">
+                <div class="au-tabs" id="kit-tabs" role="tablist" aria-label="模式选择">
+                  <button type="button" class="au-tab active" role="tab" aria-selected="true">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                      <path d="M2 3.4 6 2l4 1.6L14 2v10.6L10 14l-4-1.6L2 14V3.4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                      <path d="M6 2v10.4M10 3.6V14" stroke="currentColor" stroke-width="1.1" />
+                    </svg>
+                    <span>战斗地图</span>
+                  </button>
+                  <button type="button" class="au-tab" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                      <rect x="2.2" y="9" width="10" height="4" rx="1.6" stroke="currentColor" stroke-width="1.3" />
+                      <rect x="5" y="6.2" width="5.6" height="3.2" rx="1" stroke="currentColor" stroke-width="1.3" />
+                      <path d="M10.4 7.2h3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                    </svg>
+                    <span>坦克调试</span>
+                  </button>
+                </div>
+                <div class="au-seg au-seg-demo" role="group" aria-label="探测器二选一">
+                  <button type="button" class="active" data-tone="ir">红外 · ±30°</button>
+                  <button type="button" data-tone="radar">雷达 · 360°</button>
+                </div>
+                <p class="au-kit-note">页签用于顶栏模式切换；分段控件用于互斥选项（如红外 / 雷达二选一），选中态带阵营或器件识别色。</p>
+              </div>
+            </article>
+
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">C</span>
+                <h4>表单控件 Form Controls</h4>
+              </header>
+              <div class="au-kit-body">
+                <label class="au-field">
+                  <span>战斗地图</span>
+                  <select aria-label="示例：选择战斗地图">
+                    <option>平原</option>
+                    <option>沙漠</option>
+                    <option>雪山</option>
+                    <option>城市</option>
+                    <option>火山口</option>
+                    <option>未来城</option>
+                    <option>霓虹城市</option>
+                  </select>
+                </label>
+                <label class="au-field">
+                  <span>坦克底盘</span>
+                  <select aria-label="示例：选择坦克底盘">
+                    <option>装甲车</option>
+                    <option>轻型坦克</option>
+                    <option selected>中型坦克</option>
+                    <option>重型坦克</option>
+                  </select>
+                </label>
+                <label class="au-field">
+                  <span>炮塔朝向</span>
+                  <input id="kit-range" type="range" min="0" max="360" value="45" aria-label="示例：炮塔朝向" />
+                  <output id="kit-range-out">45°</output>
+                </label>
+                <div class="au-checks">
+                  <label><input type="checkbox" checked /> 音效</label>
+                  <label><input type="checkbox" checked /> 敌方还击</label>
+                  <label><input type="checkbox" /> 辅助标记</label>
+                </div>
+                <label class="au-field">
+                  <span>区域名称</span>
+                  <input type="text" value="新地标区域" maxlength="24" aria-label="示例：区域名称" />
+                </label>
+              </div>
+            </article>
+
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">D</span>
+                <h4>徽章与标签 Badges</h4>
+              </header>
+              <div class="au-kit-body">
+                <p class="au-kit-label">阵营与版本</p>
+                <div class="au-chip-row">
+                  <span class="au-badge player"><i aria-hidden="true"></i>我方</span>
+                  <span class="au-badge enemy"><i aria-hidden="true"></i>敌方</span>
+                  <span class="au-badge version">V0.1 测试版</span>
+                </div>
+                <p class="au-kit-label">武器识别色</p>
+                <div class="au-chip-row" id="kit-weapon-badges"></div>
+                <p class="au-kit-label">探测器</p>
+                <div class="au-chip-row">
+                  <span class="au-badge ir"><i aria-hidden="true"></i>红外 · ±30°</span>
+                  <span class="au-badge radar"><i aria-hidden="true"></i>雷达 · 360°</span>
+                </div>
+                <p class="au-kit-label">状态</p>
+                <div class="au-chip-row">
+                  <span class="au-badge ok"><i aria-hidden="true"></i>就绪</span>
+                  <span class="au-badge warn"><i aria-hidden="true"></i>装填中</span>
+                  <span class="au-badge dim"><i aria-hidden="true"></i>冷却</span>
+                  <span class="au-badge dead"><i aria-hidden="true"></i>已毁</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">E</span>
+                <h4>状态条与读数 Bars · Readout</h4>
+              </header>
+              <div class="au-kit-body">
+                <div class="au-bar-row">
+                  <span class="au-bar-label">装甲耐久</span>
+                  <div class="au-bar"><i class="cyan" style="width: 86%"></i></div>
+                  <span class="au-bar-value">860 / 1000</span>
+                </div>
+                <div class="au-bar-row">
+                  <span class="au-bar-label">装填进度</span>
+                  <div class="au-bar"><i class="amber" style="width: 62%"></i></div>
+                  <span class="au-bar-value">1.05s</span>
+                </div>
+                <div class="au-bar-row">
+                  <span class="au-bar-label">探测冷却</span>
+                  <div class="au-bar"><i class="rose" style="width: 38%"></i></div>
+                  <span class="au-bar-value">1.7s</span>
+                </div>
+                <div class="au-readout">核心功率 0.84 PU · 转盘功率 0.42 PU · 探测器 0.025 PU
+炮塔转速 42°/s · 装填 1.7s · 探测冷却 4.5s</div>
+                <dl class="au-spec-list">
+                  <div><dt>质量 / 惯量</dt><dd>0.20 t · I_fac 1.05</dd></div>
+                  <div><dt>功耗</dt><dd>0.025 PU</dd></div>
+                  <div><dt>辐射 / 射程</dt><dd>360° 圆波 · 60 格</dd></div>
+                </dl>
+                <p class="au-telemetry">当前转盘朝向 45° · 探测器随转盘一起旋转 · 遥测 60 fps</p>
+              </div>
+            </article>
+
+            <article class="au-kit-card">
+              <header class="au-kit-head">
+                <span class="au-kit-index">F</span>
+                <h4>提示与反馈 Feedback</h4>
+              </header>
+              <div class="au-kit-body">
+                <div class="au-hint-pill static">
+                  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶 · 鼠标瞄准 · 左键开火
+                </div>
+                <div class="au-toast ok"><i aria-hidden="true"></i><span>已保存调试参数到代码</span></div>
+                <div class="au-toast warn"><i aria-hidden="true"></i><span>探测器冷却中 · 剩余 1.8s</span></div>
+                <div class="au-toast danger"><i aria-hidden="true"></i><span>我方探测器被击毁!</span></div>
+                <p class="au-kit-note">操作提示为胶囊样式；反馈提示用左侧色条与深底区分「成功 / 警告 / 危险」三档语义。</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="au-sec" id="tokens" aria-label="色彩与字体规范">
+          <header class="au-sec-head">
+            <span class="au-sec-index">03</span>
+            <h3>色彩 · 字体 · 材质</h3>
+            <span class="au-sec-sub">色板直接读取自 src/chassis · src/weapons · src/detectorArt · src/minimapArt</span>
+          </header>
+
+          <div class="au-token-grid">
+            <article class="au-token-card">
+              <h4>材质色板 <em>Material · CHASSIS_PALETTE / WEAPON_PALETTE</em></h4>
+              <div class="au-swatches" id="swatch-material"></div>
+            </article>
+            <article class="au-token-card">
+              <h4>语义与阵营色 <em>Semantic · MINIMAP_ART_PALETTE / DETECTOR_ART_PALETTE</em></h4>
+              <div class="au-swatches" id="swatch-semantic"></div>
+            </article>
+            <article class="au-token-card">
+              <h4>武器识别色 <em>Weapon Accent · WEAPON_ACCENT_COLORS</em></h4>
+              <div class="au-swatches" id="swatch-weapon"></div>
+            </article>
+            <article class="au-token-card">
+              <h4>底盘识别色 <em>Chassis Accent · CHASSIS_MODELS</em></h4>
+              <div class="au-swatches" id="swatch-chassis"></div>
+            </article>
+            <article class="au-token-card wide">
+              <h4>字体样张 <em>Typography</em></h4>
+              <div class="au-type-list">
+                <div class="au-type-row">
+                  <span class="au-type-key">Display · Bahnschrift / DIN Alternate / Segoe UI</span>
+                  <p class="au-type-display">坦克对战 · 精密沙盘 0123456789</p>
+                </div>
+                <div class="au-type-row">
+                  <span class="au-type-key">Sans · Segoe UI / PingFang SC / Microsoft YaHei</span>
+                  <p class="au-type-sans">界面正文：WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 按住 F 探测 · R 重置 · P 暂停</p>
+                </div>
+                <div class="au-type-row">
+                  <span class="au-type-key">Mono · Cascadia Code / JetBrains Mono / Consolas</span>
+                  <p class="au-type-mono">ART UI LAB / 10 · 6000 / 6000 · 0.025 PU · 360° · T+02:47</p>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="au-sec" id="assets" aria-label="美术资源速览">
+          <header class="au-sec-head">
+            <span class="au-sec-index">04</span>
+            <h3>美术资源速览</h3>
+            <span class="au-sec-sub">全部由真实绘制函数实时绘制 · 四类底盘 / 四种武器 / 两种探测器 / 双方基地 / 小地图精灵 / 核心殉爆序列帧 / 受击贴图与标记</span>
+          </header>
+
+          <h4 class="au-sub-title">四类底盘 <em>paintChassis</em></h4>
+          <div class="au-asset-grid chassis" id="asset-chassis"></div>
+
+          <h4 class="au-sub-title">四种武器 <em>paintWeapon</em></h4>
+          <div class="au-asset-grid weapons" id="asset-weapons"></div>
+
+          <h4 class="au-sub-title">探测器与基地 <em>paintDetector · paintBase</em></h4>
+          <div class="au-asset-grid duo" id="asset-duo"></div>
+
+          <h4 class="au-sub-title">小地图精灵 <em>renderMinimapSpriteCanvas · 9 张 128×128 母版</em></h4>
+          <div class="au-asset-grid sprites" id="asset-sprites"></div>
+
+          <h4 class="au-sub-title">坦克核心殉爆序列帧 <em>paintExplosionFrame · 8 帧 256×256 @2× · 我方殉爆 + 焦痕贴花</em></h4>
+          <div class="au-asset-grid explosion" id="asset-explosion"></div>
+
+          <h4 class="au-sub-title">受击贴图与反馈标记 <em>paintHitImpact · paintHitMarker · paintHitDirection · 256×256 @4×</em></h4>
+          <div class="au-asset-grid hit" id="asset-hit"></div>
+        </section>
+
+        <footer class="au-foot">
+          <span>ART UI LAB / 10 · 独立美术 UI 页面 · 不修改游戏内界面与既有页面</span>
+          <span>实时绘制：src/chassis · src/weapons · src/detectorArt · src/baseArt · src/minimapArt · src/explosionArt · src/hitArt · 色板与规格读取自源码</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/artUi/main.ts"></script>
+  </body>
+</html>
