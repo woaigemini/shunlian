@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+
+    <title>坦克对战 · 数值与机制调试台</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <rect x="7" y="11" width="7" height="4" rx="1.5" fill="#FDE68A" />
+              <rect x="3" y="8" width="12" height="10" rx="3" fill="#FBBF24" />
+              <rect x="4.5" y="8.8" width="9" height="2.4" rx="1.2" fill="#FEF3C7" fill-opacity="0.45" />
+              <circle cx="9" cy="13" r="3.5" fill="#081221" />
+              <circle cx="9" cy="13" r="1.5" fill="#38BDF8" />
+            </svg>
+          </span>
+          <h1 class="brand-name">坦克对战</h1>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-sub">数值与机制调试</span>
+        </div>
+        <div class="topbar-right">
+          <nav class="top-nav" aria-label="调试工具切换">
+            <a class="top-nav-link" href="/index.html">地图调试</a>
+            <a class="top-nav-link" href="/unit-debug.html">底盘与炮塔调试</a>
+            <a class="top-nav-link" href="/control-debug.html">按键操控调试</a>
+            <a class="top-nav-link active" href="/mechanics-debug.html" aria-current="page">数值与机制调试</a>
+            <a class="top-nav-link" href="/chassis-preview.html">贴图预览</a>
+          </nav>
+          <span class="shell-code" aria-hidden="true">MECHANICS LAB / DATA</span>
+        </div>
+      </header>
+
+      <main class="md-main">
+        <div class="md-intro-line">
+          <h2>新增机制 · 数值与调试工作台</h2>
+          <p>
+            星阶系统 / 炮台蓄力 / 副武器协同 / 反向换挡。全部数值实时读取
+            <code>src/game/mechanics.ts</code> 的统一出口，不复制、不缓存。
+          </p>
+        </div>
+        <div id="mechanics-debug-root"></div>
+      </main>
+    </div>
+    <script type="module" src="/src/mechanicsDebug/main.ts"></script>
+  </body>
+</html>

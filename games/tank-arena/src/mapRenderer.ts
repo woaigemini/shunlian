@@ -756,6 +756,7 @@ export function renderMapBase(
   map: MapState,
   rulerVisible: boolean,
   cellCssPx = 32,
+  borderVisible = true,
 ): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -777,7 +778,8 @@ export function renderMapBase(
 
   for (const t of map.terrains) drawTerrainShape(ctx, t, palette.groundColor);
   drawWallsLayer(ctx, map);
-  drawContinuousBorder(ctx, map);
+  // 战斗内不画外边界线：边界由物理空气墙承担（编辑器 / 预览默认仍绘制）
+  if (borderVisible) drawContinuousBorder(ctx, map);
 
   if (rulerVisible) drawRulerOverlay(ctx, map, cellCssPx);
 

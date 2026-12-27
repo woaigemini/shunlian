@@ -168,11 +168,11 @@ describe('1. 探测器独立耐久度标定与武器击毁阈值', () => {
     assert.equal(detectorKillEvaluation(LIGHT, IR, 26).shots, 3);
     assert.equal(detectorKillEvaluation(LIGHT, RADAR, 26).shots, 5);
 
-    // 标准炮 34 格外：单发 60，红外 1 发、雷达 2 发（1.9s）
+    // 标准炮 34 格外：单发 60，红外 1 发、雷达 2 发（换弹时间按当前标准炮装填值）
     assert.equal(detectorKillEvaluation(STANDARD, IR, 34).shots, 1);
     const stdFarRadar = detectorKillEvaluation(STANDARD, RADAR, 34);
     assert.equal(stdFarRadar.shots, 2);
-    near(stdFarRadar.timeToKill, 1.9, 1e-12);
+    near(stdFarRadar.timeToKill, STANDARD.reloadTime, 1e-12);
   });
 
   it('自定义 DEF 生效：高防御探测器可让机枪几乎打不动，重炮仍可击穿', () => {

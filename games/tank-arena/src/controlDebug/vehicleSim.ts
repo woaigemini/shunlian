@@ -60,6 +60,38 @@ export interface TurretSimState {
   targetRate?: number;
 }
 
+/** 反向换挡顿挫参数：让「行驶中突然反打方向」有一拍挂挡顿挫，而不是无缝滑进反向 */
+export interface ReverseShiftFeel {
+  /** 触发顿挫所需的最小速度（格/秒）：低于该速度的微调不触发 */
+  minSpeed: number;
+  /** 松开油门后多久内反向仍视为「突然反向」（秒） */
+  inputWindow: number;
+  /** 换向制动阶段的减速度倍率（>1 更快停住，形成点头感） */
+  brakeBoost: number;
+  /** 停稳后到反向给油前的静止时长（秒） */
+  pause: number;
+}
+
+/** 默认反向换挡手感：有一拍轻微顿挫，但不拖沓 */
+export const DEFAULT_REVERSE_SHIFT_FEEL: ReverseShiftFeel = {
+  minSpeed: 0.3,
+  inputWindow: 0.15,
+  brakeBoost: 1.25,
+  pause: 0.1,
+};
+
+/** 内部：反向换挡顿挫状态 */
+export interface ReverseShiftState {
+  /** brake = 正在增强制动；pause = 已停稳、等待传动接合 */
+  phase: 'brake' | 'pause';
+  /** pause 阶段剩余时间（秒） */
+  remaining: number;
+  /** 本次换向后的给油方向：+1 前进 / -1 倒车 */
+  command: 1 | -1;
+  /** 本次顿挫已持续时间（秒），供视觉表现读取 */
+  elapsed: number;
+}
+
 export interface VehicleSimState {
   x: number;
   y: number;
@@ -70,6 +102,12 @@ export interface VehicleSimState {
   rightTrackV: number;
   distanceTraveled: number;
   turrets: TurretSimState[];
+  /** 内部：反向换挡顿挫状态（undefined 表示不在换向中） */
+  reverseShift?: ReverseShiftState;
+  /** 内部：最近一次非零油门方向（-1/0/+1），用于识别「突然反向」 */
+  lastNonZeroDriveDir?: number;
+  /** 内部：松开油门后的累计时间（秒），用于判断是否为快速反向操作 */
+  driveNeutralTime?: number;
 }
 
 export interface StepVehicleOptions {
@@ -86,6 +124,10 @@ export interface StepVehicleOptions {
   trackGauge: number;
   chassisIntent: ChassisIntent;
   turretKeyTurn: number;
+  /** 可选：覆盖反向换挡顿挫手感（不传使用 DEFAULT_REVERSE_SHIFT_FEEL） */
+  reverseShiftFeel?: Partial<ReverseShiftFeel>;
+  /** 可选：车体移速倍率（默认 1；蓄力期间由调用方传入 debuff 值） */
+  moveSpeedScale?: number;
   /** 鼠标模式下的瞄准点（世界格坐标）；null 表示鼠标不在场地内（炮塔制动保持当前朝向） */
   mouseAim: { x: number; y: number } | null;
   /**
@@ -165,6 +207,75 @@ export function syncTurretSlots(state: VehicleSimState, slotIndices: readonly nu
   }
 }
 
+function resolveReverseShiftFeel(overrides?: Partial<ReverseShiftFeel>): ReverseShiftFeel {
+  const d = DEFAULT_REVERSE_SHIFT_FEEL;
+  if (!overrides) return d;
+  return {
+    minSpeed: Math.max(0, overrides.minSpeed ?? d.minSpeed),
+    inputWindow: Math.max(0, overrides.inputWindow ?? d.inputWindow),
+    brakeBoost: Math.max(1, overrides.brakeBoost ?? d.brakeBoost),
+    pause: Math.max(0, overrides.pause ?? d.pause),
+  };
+}
+
+/**
+ * WASD 模式的反向换挡顿挫：
+ * - 行驶中突然反向（直接换向，或松开后 inputWindow 内快速反向）时，先以增强制动把车停稳；
+ * - 速度归零后再保持 pause 秒「挂挡」停顿，之后才允许反向给油。
+ * 返回 true 表示本子步速度已由顿挫状态机接管。
+ */
+function stepReverseShift(
+  state: VehicleSimState,
+  drive: number,
+  brakeAcc: number,
+  feel: ReverseShiftFeel,
+  dt: number,
+): boolean {
+  const dir = drive > 0 ? 1 : drive < 0 ? -1 : 0;
+
+  // 玩家松开或改变方向：立即解除顿挫，避免把车辆锁死
+  if (state.reverseShift && state.reverseShift.command !== dir) {
+    state.reverseShift = undefined;
+  }
+
+  // 识别「突然反向」：最近一次给油方向相反，且仍在滑行或刚松开油门不久
+  if (!state.reverseShift && dir !== 0 && state.lastNonZeroDriveDir === -dir) {
+    const stillRolling = state.hullV * dir < 0 && Math.abs(state.hullV) >= feel.minSpeed;
+    const quickReverse = (state.driveNeutralTime ?? Number.POSITIVE_INFINITY) <= feel.inputWindow;
+    if (stillRolling || quickReverse) {
+      state.reverseShift = {
+        phase: stillRolling ? 'brake' : 'pause',
+        remaining: stillRolling ? 0 : feel.pause,
+        command: dir,
+        elapsed: 0,
+      };
+    }
+  }
+
+  const shift = state.reverseShift;
+  if (!shift) return false;
+
+  shift.elapsed += dt;
+
+  if (shift.phase === 'brake') {
+    const next = state.hullV + shift.command * brakeAcc * feel.brakeBoost * dt;
+    if (next * shift.command <= 0) {
+      state.hullV = 0;
+      shift.phase = 'pause';
+      shift.remaining = feel.pause;
+    } else {
+      state.hullV = next;
+    }
+    return true;
+  }
+
+  // pause：停稳等传动接合，期间锁住速度；计时结束后才允许反向加速
+  state.hullV = 0;
+  shift.remaining -= dt;
+  if (shift.remaining <= 0) state.reverseShift = undefined;
+  return true;
+}
+
 function stepTrackSpeed(
   v: number,
   throttle: number,
@@ -196,27 +307,47 @@ function stepTrackSpeed(
   return moveToward(v, 0, brakeAcc * dt);
 }
 
-function stepHullSubstep(state: VehicleSimState, opts: StepVehicleOptions, dt: number): void {
+function stepHullSubstep(
+  state: VehicleSimState,
+  opts: StepVehicleOptions,
+  feel: ReverseShiftFeel,
+  dt: number,
+): void {
   const { hull, chassisIntent } = opts;
-  const maxFwd = Math.max(0, hull.maxSpeed);
-  const maxRev = clamp(hull.maxReverseSpeed, 0, maxFwd);
+  const baseMaxFwd = Math.max(0, hull.maxSpeed);
+  const moveSpeedScale = clamp(opts.moveSpeedScale ?? 1, 0.05, 1);
+  const maxFwd = baseMaxFwd * moveSpeedScale;
+  const maxRev = clamp(hull.maxReverseSpeed, 0, baseMaxFwd) * moveSpeedScale;
   const brakeAcc = Math.max(2, hull.launchAcceleration) * 1.5;
 
   if (opts.hullMode === 'wasd') {
     const drive = clamp(chassisIntent.drive, -1, 1);
     const turn = clamp(chassisIntent.turn, -1, 1);
+    const dir = drive > 0 ? 1 : drive < 0 ? -1 : 0;
 
-    if (drive > 0) {
-      const acc = state.hullV < 0 ? brakeAcc : Math.max(0, hull.hullAccelerationAt(state.hullV));
-      state.hullV += acc * dt;
-    } else if (drive < 0) {
-      const acc = state.hullV > 0 ? brakeAcc : Math.max(0, hull.hullAccelerationAt(Math.abs(state.hullV)));
-      state.hullV -= acc * dt;
-    } else {
-      // 与现有调试台一致：松开 W/S 立即刹停，按 A/D 原地纯转动不往前滑
-      state.hullV = 0;
+    // 反向换挡顿挫：接管本子步的速度推进（增强制动 → 短暂停稳 → 再反向给油）
+    const shifting = stepReverseShift(state, drive, brakeAcc, feel, dt);
+    if (!shifting) {
+      if (drive > 0) {
+        const acc = state.hullV < 0 ? brakeAcc : Math.max(0, hull.hullAccelerationAt(state.hullV));
+        state.hullV += acc * dt;
+      } else if (drive < 0) {
+        const acc = state.hullV > 0 ? brakeAcc : Math.max(0, hull.hullAccelerationAt(Math.abs(state.hullV)));
+        state.hullV -= acc * dt;
+      } else {
+        // 与现有调试台一致：松开 W/S 立即刹停，按 A/D 原地纯转动不往前滑
+        state.hullV = 0;
+      }
     }
     state.hullV = clamp(state.hullV, -maxRev, maxFwd);
+
+    // 记录油门历史，供下一次「突然反向」识别（每个子步）
+    if (dir !== 0) {
+      state.lastNonZeroDriveDir = dir;
+      state.driveNeutralTime = 0;
+    } else {
+      state.driveNeutralTime = (state.driveNeutralTime ?? 0) + dt;
+    }
 
     if (turn !== 0) {
       let alpha = Math.max(0, hull.hullTurnAccelerationAt(Math.abs(state.hullOmega)));
@@ -232,6 +363,11 @@ function stepHullSubstep(state: VehicleSimState, opts: StepVehicleOptions, dt: n
     state.leftTrackV = state.hullV + state.hullOmega * halfGauge;
     state.rightTrackV = state.hullV - state.hullOmega * halfGauge;
   } else {
+    // 履带模式不继承 WASD 的换挡状态，避免切换模式后残留顿挫
+    state.reverseShift = undefined;
+    state.lastNonZeroDriveDir = undefined;
+    state.driveNeutralTime = 0;
+
     const gauge = Math.max(0.2, opts.trackGauge);
     const leftIn = clamp(chassisIntent.leftTrack, -1, 1);
     const rightIn = clamp(chassisIntent.rightTrack, -1, 1);
@@ -392,9 +528,10 @@ export function stepVehicle(state: VehicleSimState, opts: StepVehicleOptions): v
   if (dt <= 0) return;
   const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
   const h = dt / steps;
+  const reverseShiftFeel = resolveReverseShiftFeel(opts.reverseShiftFeel);
 
   for (let i = 0; i < steps; i += 1) {
-    stepHullSubstep(state, opts, h);
+    stepHullSubstep(state, opts, reverseShiftFeel, h);
     stepSharedPlatformSubstep(state, opts, h);
   }
 }

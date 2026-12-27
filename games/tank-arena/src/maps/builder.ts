@@ -33,9 +33,10 @@ export type PointTuple = readonly [number, number];
  * 放大以地图中心为基准（各主题地图设计稿中心均在设计稿正中），保证左右镜像公平性不变。
  */
 export interface DesignSize {
-  designWidth: number;
-  designHeight: number;
+  readonly designWidth: number;
+  readonly designHeight: number;
 }
+
 
 export interface DoorSpec {
   side: 'N' | 'S' | 'E' | 'W';
@@ -60,6 +61,9 @@ function hash01(i: number, seed: number): number {
   h = (h ^ (h >>> 13)) * 1274126177;
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
+
+/** 全局地图尺寸缩放：设计稿坐标不变，实际地图按 0.6 缩小；坦克实际尺寸不变，因此相对地图更显大 */
+
 
 export class ContinuousMapBuilder {
   readonly map: MapState;

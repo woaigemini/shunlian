@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>加载界面战斗音效 · TANK ARENA</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050a12;
+        --panel: rgba(10, 18, 31, 0.9);
+        --line: rgba(125, 160, 200, 0.18);
+        --text: #e8effa;
+        --muted: #93a5bf;
+        --dim: #5c718e;
+        --cyan: #38bdf8;
+        --amber: #fbbf24;
+        --rose: #fb7185;
+        --sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 48px 24px 64px;
+        color: var(--text);
+        font-family: var(--sans);
+        background:
+          radial-gradient(900px 520px at 82% -10%, rgba(56, 189, 248, 0.12), transparent 62%),
+          radial-gradient(800px 480px at 12% 112%, rgba(251, 113, 133, 0.06), transparent 64%),
+          var(--bg);
+      }
+      .wrap {
+        width: min(1080px, 94vw);
+        margin: 0 auto;
+      }
+      .kicker {
+        color: var(--cyan);
+        font: 600 10px/1.4 var(--mono);
+        letter-spacing: 0.22em;
+      }
+      h1 {
+        margin: 12px 0 6px;
+        font-size: 32px;
+        letter-spacing: 0.08em;
+      }
+      .sub {
+        margin: 0 0 28px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      .demo {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 24px;
+        padding: 14px 18px;
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 12px;
+        background: linear-gradient(180deg, rgba(13, 24, 40, 0.9), rgba(6, 11, 19, 0.95));
+      }
+      .demo button {
+        padding: 9px 20px;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.12);
+        color: #bae6fd;
+        font: 600 12px/1.4 var(--sans);
+        letter-spacing: 0.08em;
+        cursor: pointer;
+      }
+      .demo button:hover {
+        background: rgba(56, 189, 248, 0.22);
+      }
+      .demo span {
+        color: var(--dim);
+        font: 500 10px/1.5 var(--mono);
+        letter-spacing: 0.12em;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        padding: 18px 20px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        clip-path: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+      }
+      .card-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 0.04em;
+      }
+      .card code {
+        color: var(--dim);
+        font: 500 9px/1.4 var(--mono);
+        letter-spacing: 0.1em;
+      }
+      .card p {
+        min-height: 32px;
+        margin: 8px 0 14px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .play {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 16px;
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.08);
+        color: #bae6fd;
+        font: 600 11px/1.4 var(--sans);
+        cursor: pointer;
+      }
+      .play:hover,
+      .play.is-playing {
+        background: rgba(56, 189, 248, 0.2);
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+      .meta {
+        color: var(--dim);
+        font: 500 9px/1.5 var(--mono);
+        letter-spacing: 0.08em;
+      }
+      footer {
+        margin-top: 30px;
+        color: var(--dim);
+        font: 500 10px/1.7 var(--mono);
+        letter-spacing: 0.08em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="kicker">TANK ARENA · LOADING BATTLE AUDIO</div>
+      <h1>加载界面战斗音效</h1>
+      <p class="sub">
+        炮击 / 装甲命中 / 跳弹 / 殉爆 / 加载完成确认，与加载界面的坦克互射动画同源。
+        音频由 <code>src/loading/loadingAudio.ts</code> 离线合成，可用 <code>npm run bake:loading-audio</code> 重新生成。
+      </p>
+
+      <div class="demo">
+        <button type="button" id="demo-play">播放全流程演示</button>
+        <span>玩家炮击 → 命中 → 跳弹 → 敌方重炮 → 殉爆 → 战术确认</span>
+      </div>
+
+      <div class="grid" id="grid"></div>
+      <footer>BUILD 2026.12 · 44.1 kHz / 16-bit / stereo WAV · runtime 使用 Web Audio 实时合成</footer>
+    </div>
+
+    <script type="module">
+      import { LOADING_SFX_META } from '/src/loading/loadingAudio.ts';
+
+      const grid = document.getElementById('grid');
+      const players = new Map();
+      let current = null;
+
+      function stopCurrent() {
+        if (!current) return;
+        current.audio.pause();
+        current.audio.currentTime = 0;
+        current.button.classList.remove('is-playing');
+        current = null;
+      }
+
+      function playFile(id, button, file) {
+        stopCurrent();
+        let audio = players.get(id);
+        if (!audio) {
+          audio = new Audio(file);
+          audio.preload = 'auto';
+          audio.addEventListener('ended', () => button.classList.remove('is-playing'));
+          players.set(id, audio);
+        }
+        button.classList.add('is-playing');
+        current = { audio, button };
+        void audio.play().catch(() => button.classList.remove('is-playing'));
+      }
+
+      for (const meta of LOADING_SFX_META) {
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-head">
+            <h2>${meta.name}</h2>
+            <code>${meta.id}</code>
+          </div>
+          <p>${meta.usage}</p>
+          <div class="card-foot">
+            <button type="button" class="play">▶ 试听</button>
+            <span class="meta">${meta.duration.toFixed(2)}s · PEAK ${meta.targetPeak.toFixed(2)}</span>
+          </div>
+        `;
+        const button = card.querySelector('.play');
+        button.addEventListener('click', () => playFile(meta.id, button, `./assets/loading/audio/${meta.id}.wav`));
+        grid.appendChild(card);
+      }
+
+      document.getElementById('demo-play').addEventListener('click', (event) => {
+        playFile('demo', event.currentTarget, './assets/loading/audio/loading-combat-demo.wav');
+      });
+    </script>
+  </body>
+</html>

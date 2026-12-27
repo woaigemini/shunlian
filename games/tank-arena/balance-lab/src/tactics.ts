@@ -12,7 +12,12 @@ export type TacticId =
   | 'focus-weak'
   | 'defend'
   | 'flank'
-  | 'brawler';
+  | 'brawler'
+  | 'charge-volley'
+  | 'kite'
+  | 'skirmish'
+  | 'all-in'
+  | 'star-chaser';
 
 export interface TacticDef {
   id: TacticId;
@@ -32,6 +37,10 @@ export interface TacticDef {
   engageRangeFactor: number;
   /** 守家半径（格，仅 defend 使用） */
   defendRadius?: number;
+  /** 是否使用炮台蓄力齐射（需模拟层 charge 开关；冷却期照常普通射击） */
+  charge?: boolean;
+  /** 星阶开启时是否所有玩家都主动抢星（默认仅每队 1 号玩家抢） */
+  starFocus?: boolean;
 }
 
 export const TACTICS: readonly TacticDef[] = [
@@ -112,6 +121,63 @@ export const TACTICS: readonly TacticDef[] = [
     movement: 'advance',
     orbit: true,
     engageRangeFactor: 0.45,
+  },
+  {
+    id: 'charge-volley',
+    name: '蓄力齐射',
+    description: '保持 80% 有效射程，平台蓄满后四类武器同帧齐射；蓄力冷却期用普通射击过渡（需模拟层 charge 开关）。',
+    targetPriority: 'nearest',
+    focusFire: false,
+    basePriority: 'after-tanks',
+    movement: 'advance',
+    orbit: true,
+    engageRangeFactor: 0.8,
+    charge: true,
+  },
+  {
+    id: 'kite',
+    name: '拉扯风筝',
+    description: '始终保持在主武器 100% 有效射程上沿，敌人逼近就后撤，利用射程差消耗对手。',
+    targetPriority: 'nearest',
+    focusFire: false,
+    basePriority: 'after-tanks',
+    movement: 'advance',
+    orbit: true,
+    engageRangeFactor: 1.0,
+  },
+  {
+    id: 'skirmish',
+    name: '游击消耗',
+    description: '控中场打游击：保持 70% 有效射程绕圈，优先补刀残血目标，不主动冲基地。',
+    targetPriority: 'lowest-hp',
+    focusFire: false,
+    basePriority: 'after-tanks',
+    movement: 'hold-mid',
+    orbit: true,
+    engageRangeFactor: 0.7,
+  },
+  {
+    id: 'all-in',
+    name: '全军突击',
+    description: '不绕圈、直线压上，45% 有效射程内集火最近目标；基地模式为基地优先的强攻策略。',
+    targetPriority: 'nearest',
+    focusFire: true,
+    basePriority: 'first',
+    movement: 'rush-base',
+    orbit: false,
+    engageRangeFactor: 0.45,
+  },
+  {
+    id: 'star-chaser',
+    name: '抢星战术',
+    description: '星阶开启时全队主动抢己方近角星，拿星后回中接战；无星时按均衡推进。',
+    targetPriority: 'nearest',
+    focusFire: false,
+    basePriority: 'after-tanks',
+    movement: 'advance',
+    orbit: true,
+    engageRangeFactor: 0.75,
+    starFocus: true,
   },
 ];
 

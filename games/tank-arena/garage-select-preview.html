@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c17" />
+    <title>坦克对战 · 车库选择美术预览</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #030812;
+        color: #cbd5e1;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      }
+
+      .garage-preview-toolbar {
+        position: fixed;
+        top: 16px;
+        right: 18px;
+        z-index: 200;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 8px 7px 12px;
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        border-radius: 10px;
+        background: rgba(5, 11, 20, 0.86);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(6px);
+      }
+
+      .garage-preview-toolbar span {
+        color: #6f86a3;
+        font: 10px/1.4 Consolas, monospace;
+        letter-spacing: 0.08em;
+      }
+
+      .garage-preview-toolbar button {
+        appearance: none;
+        padding: 6px 10px;
+        border: 1px solid rgba(94, 241, 192, 0.4);
+        border-radius: 7px;
+        background: rgba(94, 241, 192, 0.1);
+        color: #d1fae5;
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      .garage-preview-toolbar button:hover {
+        border-color: rgba(94, 241, 192, 0.8);
+        background: rgba(94, 241, 192, 0.18);
+      }
+
+      .garage-preview-note {
+        position: fixed;
+        left: 18px;
+        bottom: 16px;
+        z-index: 200;
+        margin: 0;
+        color: #475569;
+        font: 10px/1.5 Consolas, monospace;
+        letter-spacing: 0.12em;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="garage-select-overlay" id="garage-select-overlay"></div>
+    <div class="garage-preview-toolbar">
+      <span>GARAGE SELECT · ART PREVIEW</span>
+      <button type="button" id="garage-preview-reopen">重新播放</button>
+    </div>
+    <p class="garage-preview-note">程序化美术 · 无音效 · 背景 / 卡片 / 锁定过场</p>
+    <script type="module" src="/src/garageArtPreview/main.ts"></script>
+  </body>
+</html>

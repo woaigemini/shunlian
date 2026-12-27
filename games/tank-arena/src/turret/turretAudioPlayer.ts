@@ -15,6 +15,9 @@ import type { TurretReloadInput, TurretReloadTelemetry } from './turretReloadAud
 import { TurretVoiceMixer, type TurretMixerMessage, type TurretTelemetryMessage } from './turretAudioWorklet';
 import turretWorkletUrl from './turretAudioWorklet.ts?worker&url';
 
+/** 换弹提示短音：lock = 闭锁落座，tick = 装填节拍棘轮咔哒 */
+export type TurretReloadCueKind = 'lock' | 'tick';
+
 export class TurretAudioPlayer {
   private ctx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
@@ -34,6 +37,8 @@ export class TurretAudioPlayer {
   private readonly localReloading = new Map<string, { earliestClear: number; expires: number }>();
   private mixer: TurretVoiceMixer | null = null;
   private volume = 0.85;
+  /** 短提示音复用的白噪声缓冲（金属瞬态刷，按采样率缓存） */
+  private cueNoiseBuffer: AudioBuffer | null = null;
 
   get isRunning(): boolean {
     return this.ctx !== null && this.ctx.state === 'running';
@@ -187,6 +192,103 @@ export class TurretAudioPlayer {
     this.dispatch({ type: 'stopReload', key });
   }
 
+  /**
+   * 换弹提示短音（与现有 TurretReloadSynth 共用同一条压缩 / 主音量链）：
+   * - lock：换弹完成的一记“闭锁落座”短金属声，与视觉闭锁闪光同步；
+   * - tick：装填进度每 1/4 的极轻棘轮齿咔哒，与换弹环的棘轮齿 / 武器进度弧同步。
+   * 只做轻微叠加提示，不替代 triggerReload 的完整换弹长音。
+   */
+  triggerReloadCue(key: string, cue: TurretReloadCueKind): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const dest = this.compressor ?? this.masterGain;
+    if (!dest) return;
+    const isLock = cue === 'lock';
+    // 以炮位 key 做极小的音高差，多个炮位同时换弹时不至于完全同相
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    const vary = 1 + ((hash % 7) - 3) * 0.012;
+    const t0 = ctx.currentTime + 0.004;
+
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(isLock ? 0.17 : 0.045, t0 + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0001, t0 + (isLock ? 0.2 : 0.05));
+    out.connect(dest);
+
+    // 与 turretReloadAudio 闭锁声同族的分音：480/1120/2380/3620 Hz 金属泛音
+    const partials = isLock
+      ? [
+          { f: 480, tau: 0.09, gain: 0.62, type: 'triangle' as OscillatorType },
+          { f: 1120, tau: 0.06, gain: 0.42, type: 'triangle' as OscillatorType },
+          { f: 2380, tau: 0.04, gain: 0.3, type: 'sine' as OscillatorType },
+          { f: 3620, tau: 0.03, gain: 0.18, type: 'sine' as OscillatorType },
+        ]
+      : [
+          { f: 1150, tau: 0.035, gain: 0.55, type: 'square' as OscillatorType },
+          { f: 2350, tau: 0.022, gain: 0.28, type: 'sine' as OscillatorType },
+        ];
+    for (const p of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = p.type;
+      osc.frequency.setValueAtTime(p.f * vary, t0);
+      const pg = ctx.createGain();
+      pg.gain.setValueAtTime(p.gain, t0);
+      pg.gain.exponentialRampToValueAtTime(0.0001, t0 + p.tau);
+      osc.connect(pg);
+      pg.connect(out);
+      osc.start(t0);
+      osc.stop(t0 + p.tau + 0.02);
+    }
+
+    // 短促宽带噪声刷：给“咔—锵”补上金属瞬态
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.cueNoise(ctx);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(isLock ? 0.2 : 0.06, t0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + (isLock ? 0.055 : 0.022));
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.setValueAtTime(isLock ? 900 : 1600, t0);
+    noise.connect(highpass);
+    highpass.connect(noiseGain);
+    noiseGain.connect(out);
+    noise.start(t0);
+    noise.stop(t0 + (isLock ? 0.07 : 0.03));
+
+    if (isLock) {
+      // 低频落座“砰”：与视觉上膛火花/闭锁闪光同一瞬间
+      const thump = ctx.createOscillator();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(118 * vary, t0);
+      thump.frequency.exponentialRampToValueAtTime(66 * vary, t0 + 0.065);
+      const thumpGain = ctx.createGain();
+      thumpGain.gain.setValueAtTime(0.14, t0);
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      thump.connect(thumpGain);
+      thumpGain.connect(out);
+      thump.start(t0);
+      thump.stop(t0 + 0.14);
+    }
+  }
+
+  private cueNoise(ctx: AudioContext): AudioBuffer {
+    if (this.cueNoiseBuffer && this.cueNoiseBuffer.sampleRate === ctx.sampleRate) return this.cueNoiseBuffer;
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.08));
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let seed = 0x9e3779b9;
+    for (let i = 0; i < len; i += 1) {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      data[i] = ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1) * (1 - i / len);
+    }
+    this.cueNoiseBuffer = buffer;
+    return buffer;
+  }
+
   getReloadTelemetry(key: string): TurretReloadTelemetry | null {
     if (this.worklet) {
       return this.remoteReload.get(key) ?? this.ensureMixer().getReloadTelemetry(key);
@@ -241,6 +343,7 @@ export class TurretAudioPlayer {
     this.remoteTraverse.clear();
     this.remoteReload.clear();
     this.localReloading.clear();
+    this.cueNoiseBuffer = null;
     this.mixer = null;
   }
 }

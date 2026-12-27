@@ -10,8 +10,109 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
     />
     <title>坦克对战 · 主菜单</title>
+    <!-- 加载界面样式独立引入：先于所有模块脚本加载，保证首屏立即有视觉反馈 -->
+    <style>
+      html {
+        background: #050a12;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/loading/loadingScreen.css" />
   </head>
   <body class="mn-body" data-screen="login">
+    <!-- 进入游戏加载界面（静态骨架，JS 接管后显示真实初始化进度） -->
+    <div class="boot-screen" id="boot-screen" data-variant="boot" role="status" aria-live="polite" aria-label="正在进入坦克对战">
+      <div class="boot-backdrop" aria-hidden="true">
+        <span class="boot-grid"></span>
+        <span class="boot-glow"></span>
+        <span class="boot-scanlines"></span>
+        <span class="boot-beam"></span>
+      </div>
+      <div class="boot-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+      <section class="boot-panel">
+        <header class="boot-head">
+          <span class="boot-kicker"><i class="boot-signal-dot"></i>TACTICAL SYSTEM BOOT</span>
+          <span class="boot-version">V1.1 · BUILD 2026.12</span>
+        </header>
+
+        <div class="boot-main">
+          <div class="boot-emblem" aria-hidden="true">
+            <span class="boot-radar"></span>
+            <span class="boot-rings"></span>
+            <svg viewBox="0 0 64 64" class="boot-tank">
+              <rect x="20" y="24" width="20" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="2" />
+              <rect x="14" y="28" width="8" height="22" rx="2" fill="currentColor" opacity=".35" />
+              <rect x="42" y="28" width="8" height="22" rx="2" fill="currentColor" opacity=".35" />
+              <rect x="24" y="20" width="12" height="12" rx="3" fill="currentColor" opacity=".8" />
+              <rect x="29" y="6" width="2.6" height="16" rx="1.3" fill="currentColor" />
+              <circle cx="30" cy="26" r="2" fill="var(--ls-bg)" />
+            </svg>
+            <span class="boot-emblem-code">T/A</span>
+          </div>
+          <div class="boot-brand">
+            <h1 class="boot-title">坦克对战</h1>
+            <p class="boot-subtitle">TANK ARENA</p>
+            <p class="boot-mode" id="boot-mode">战术终端启动中</p>
+          </div>
+        </div>
+
+        <!-- 实时战斗画面：加载进度 = 敌方装甲条，血条归零即加载完成 -->
+        <div class="boot-arena" id="boot-arena" aria-hidden="true">
+          <div class="boot-arena-top">
+            <span class="boot-arena-live"><i></i>LIVE COMBAT FEED</span>
+            <span class="boot-arena-tag">TARGET LOCKED</span>
+          </div>
+          <div class="boot-arena-stage">
+            <img class="boot-arena-tank is-player" src="./assets/loading/tank-player.webp" alt="" draggable="false" />
+            <img class="boot-arena-tank is-enemy" src="./assets/loading/tank-enemy.webp" alt="" draggable="false" />
+            <canvas id="boot-battle-canvas"></canvas>
+          </div>
+          <div class="boot-hp" id="boot-hp">
+            <div class="boot-hp-head">
+              <span class="boot-hp-label">敌方装甲 · ENEMY ARMOR</span>
+              <span class="boot-hp-value"><b id="boot-hp-number">100</b><small>HP</small></span>
+            </div>
+            <div class="boot-hp-track" id="boot-hp-track">
+              <i class="boot-hp-fill" id="boot-hp-fill" data-level="ok"></i>
+              <span class="boot-hp-ticks" aria-hidden="true"></span>
+              <span class="boot-hp-hit" id="boot-hp-hit" aria-hidden="true"></span>
+            </div>
+            <div class="boot-hp-foot">
+              <span id="boot-hp-note">装甲完整 · SUPPRESSING</span>
+              <span class="boot-hp-code">T/A-13</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="boot-progress">
+          <div class="boot-progress-head">
+            <span class="boot-stage" id="boot-stage">正在启动战术终端…</span>
+            <span class="boot-percent"><em>LOAD</em><b id="boot-percent">00</b><small>%</small></span>
+          </div>
+          <div class="boot-meta">
+            <span class="boot-detail" id="boot-detail">正在唤醒战场核心</span>
+            <span class="boot-step" id="boot-step">BOOT</span>
+          </div>
+        </div>
+
+        <div class="boot-context" id="boot-context" hidden>
+          <span class="boot-chip"><em>战场</em><b id="boot-map">—</b></span>
+          <span class="boot-chip"><em>模式</em><b id="boot-mode-name">—</b></span>
+          <span class="boot-chip"><em>出战</em><b id="boot-vehicle">—</b></span>
+        </div>
+
+        <div class="boot-error" id="boot-error" hidden>
+          <p id="boot-error-msg">加载失败</p>
+          <button type="button" id="boot-retry">重新加载</button>
+        </div>
+      </section>
+
+      <footer class="boot-footer">
+        <span class="boot-tip" id="boot-tip">提示 · WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火</span>
+        <span class="boot-status"><i></i>SECURE LINK · LOCAL</span>
+      </footer>
+    </div>
+
     <a class="mn-login-back" id="mn-login-back-library" href="../../index.html#/game/tank-arena" hidden>← 返回游戏库</a>
     <div class="mn-shell">
       <header class="mn-topbar">
@@ -307,7 +408,7 @@
                       </svg>
                       人机对战
                     </span>
-                    <small>四档 AI 难度 · 自选战场 · 1–3 辆敌车</small>
+                    <small>四档 AI 难度 · 12 套作战程序 · 1v1 / 2v2 / 3v3</small>
                   </button>
                 </div>
 
@@ -437,7 +538,7 @@
             <header class="mn-screen-head">
               <span class="mn-screen-index">02</span>
               <h2>人机对战</h2>
-              <p>选择 AI 难度、战场地图与敌方数量，用当前配置的坦克开战。</p>
+              <p>选择 AI 难度、作战程序与战斗规模：1v1 / 2v2 / 3v3 会自动编入相应数量的我方 AI 队友。</p>
             </header>
 
             <div class="mn-bot">
@@ -448,17 +549,23 @@
                 </div>
 
                 <div class="mn-field-block">
+                  <p class="mn-label">AI 作战程序 <em>TACTIC</em></p>
+                  <div class="mn-tactic-grid" id="mn-bot-tactics" role="group" aria-label="选择 AI 作战程序"></div>
+                  <p class="mn-tactic-desc" id="mn-bot-tactic-desc">—</p>
+                </div>
+
+                <div class="mn-field-block">
                   <p class="mn-label">战场地图 <em>BATTLE MAP</em></p>
                   <div class="mn-map-grid" id="mn-bot-maps" role="group" aria-label="选择战场地图"></div>
                 </div>
 
                 <div class="mn-field-block two-col">
                   <div class="mn-field-block">
-                    <p class="mn-label">敌方坦克数量 <em>ENEMIES</em></p>
-                    <div class="mn-seg" id="mn-bot-enemies" role="group" aria-label="选择敌方坦克数量">
-                      <button type="button" data-count="1" class="active">1 辆</button>
-                      <button type="button" data-count="2">2 辆</button>
-                      <button type="button" data-count="3">3 辆</button>
+                    <p class="mn-label">战斗规模 <em>TEAM SIZE</em></p>
+                    <div class="mn-seg" id="mn-bot-enemies" role="group" aria-label="选择战斗规模">
+                      <button type="button" data-count="1" class="active">1v1</button>
+                      <button type="button" data-count="2">2v2</button>
+                      <button type="button" data-count="3">3v3</button>
                     </div>
                   </div>
                   <div class="mn-bot-loadout">
@@ -508,7 +615,7 @@
             <header class="mn-screen-head">
               <span class="mn-screen-index">03</span>
               <h2>坦克库</h2>
-              <p>一个车库 = 一次战斗上场的 6 台坦克（轻 / 装甲 3 · 中型 2 · 重型 1）：点选车位后在上方为每台车单独配置底盘、主武器与探测器，可保存多套车库方案并选择出战方案。</p>
+              <p>一个车库 = 一次战斗上场的 6 台坦克（轻 / 装甲 3 · 中型 2 · 重型 1）：点选车位后在上方为每台车单独配置底盘、主武器、副武器与探测器，可保存多套车库方案并选择出战方案。</p>
             </header>
 
             <div class="mn-garage">
@@ -528,6 +635,14 @@
                 <div class="mn-pick-group">
                   <p class="mn-label">主武器 <em>WEAPON</em></p>
                   <div class="mn-pick-grid weapons" id="mn-pick-weapons" role="group" aria-label="选择主武器"></div>
+                </div>
+                <div class="mn-pick-group">
+                  <p class="mn-label">副武器 <em>SECONDARY</em></p>
+                  <p class="mn-pick-note" id="mn-secondary-note">
+                    中 / 重型坦克的第 2 炮位可自由选择武器或空置；副武器单发伤害与穿深保持武器目录值，
+                    射速 ×50% · 散布 ×140%（重炮副武器射速 ×35%），且每门副武器会让主武器射速 -20% · 散布 +30%。
+                  </p>
+                  <div class="mn-pick-grid weapons" id="mn-pick-secondary" role="group" aria-label="选择副武器"></div>
                 </div>
                 <div class="mn-pick-group">
                   <p class="mn-label">转盘探测器 <em>DETECTOR</em></p>
@@ -678,6 +793,57 @@
       <div class="mn-toasts" id="mn-toasts" aria-live="polite"></div>
     </div>
 
+    <script>
+      // 慢网络兜底：模块脚本下载期间显示明确状态，超时提供重试，避免无限空白加载
+      (() => {
+        const root = document.getElementById('boot-screen');
+        if (!root) return;
+        const started = performance.now();
+        const stage = document.getElementById('boot-stage');
+        const detail = document.getElementById('boot-detail');
+        const error = document.getElementById('boot-error');
+        const message = document.getElementById('boot-error-msg');
+        const retry = document.getElementById('boot-retry');
+        let stopped = false;
+        const stop = () => {
+          stopped = true;
+          clearInterval(timer);
+        };
+        const failed = (text) => {
+          if (stopped) return;
+          stop();
+          root.classList.add('is-error');
+          if (error) error.hidden = false;
+          if (message) message.textContent = text;
+          if (stage) stage.textContent = '加载失败';
+        };
+        const timer = setInterval(() => {
+          if (
+            stopped ||
+            root.hidden ||
+            root.classList.contains('is-hidden') ||
+            root.classList.contains('is-leaving') ||
+            root.classList.contains('is-done') ||
+            window.__menuUiReady
+          ) {
+            stop();
+            return;
+          }
+          const seconds = (performance.now() - started) / 1000;
+          if (seconds > 6 && detail) detail.textContent = '网络较慢，正在下载菜单核心资源…';
+          if (seconds > 15 && stage) stage.textContent = '仍在加载菜单模块，请稍候…';
+          if (seconds > 30) failed('加载超时：请检查网络连接后重试');
+        }, 1000);
+        retry?.addEventListener('click', () => location.reload());
+        window.addEventListener(
+          'error',
+          (event) => {
+            if (event.target instanceof HTMLScriptElement) failed('核心脚本加载失败：请检查网络后重试');
+          },
+          true,
+        );
+      })();
+    </script>
     <script type="module" src="/src/menuUi/main.ts"></script>
   </body>
 </html>

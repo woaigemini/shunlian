@@ -170,6 +170,12 @@
   touch-action: none;
 }
 
+/* 鼠标指针默认隐藏：按住 Alt 时移除该类恢复系统指针 */
+body.ta-cursor-hidden,
+body.ta-cursor-hidden * {
+  cursor: none !important;
+}
+
 /* 左上角战术小地图（位于顶部基地耐久 HUD 下方，不拦截鼠标瞄准） */
 .game-minimap {
   position: absolute;

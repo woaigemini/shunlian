@@ -134,9 +134,13 @@
  * - DetectorContact 已是可直接绘制的世界坐标（格）+ 语义字段：
  *   · 红外（approx=false, errorRadius=0, iff='unknown'）：在 (x,y) 画精确标记，按 targetHeading 画朝向箭头（方位），
  *     也可用 azimuth 从探测器位置连测向线；所有接触同一套样式，不按敌我分色。
- *   · 雷达（approx=true, errorRadius>0, iff='friendly' | 'enemy'）：在 (x,y) 画圆点，enemy / friendly 分色
- *     （或只显示 enemy）；errorRadius 可作为圆点外的误差圈。
+ *   · 雷达（approx=true, errorRadius>0, iff='friendly' | 'enemy' | 'neutral'）：在 (x,y) 画圆点，
+ *     enemy / friendly / neutral（星 = 中立资源）分色（或只显示 enemy）；
+ *     errorRadius 可作为圆点外的误差圈。
  *   · 接触在 expiresAt 之前有效（红外 0.5s；雷达 2.0s = 2 个脉冲周期），超时自动从状态中移除。
+ * - DetectorContact.targetClass 区分 vehicle / star / base：
+ *   地图可给星接触画资源标记、给基地画战略标记，
+ *   蓄力火控（./chargeLock.ts）只消费 vehicle 接触。
  * - 本模块不关心小地图是否存在，也不实现任何 Canvas 绘制。
  *
  * 【八、特异性与耦合（与炮塔—底盘连接同一套设计）】
@@ -159,6 +163,25 @@
  *   把场上坦克投影成 DetectorTarget[]，每帧调用 stepDetector 并把返回的 contacts 交给大地图 / 小地图层即可。
  *   炮弹命中：在弹道命中阶段（墙体 / 基地 / 车体之前或一并）用 resolveDetectorShellHit 检测是否先命中转盘上的探测器，
  *   命中则调用 applyWeaponHitToDetector 结算并把该发炮弹消耗在探测器上；被打掉后按 detectorOperationalSpec 回退平台负载。
+ *
+ * 【十、星目标与蓄力锁定联动（模块外接入口径）】
+ * - 星道具是中立探测目标：整合层把场上星投影为
+ *   DetectorTarget{ category:'star' }（不需要 side）。
+ *   红外扫到星 → targetClass='star'、iff='unknown'（与车辆同一套未知接触样式）；
+ *   雷达扫到星 → targetClass='star'、iff='neutral'（星无 IFF 应答器，不能分敌我）。
+ *   星不移动、不阻挡弹道；探测到星只提供“资源点位置 / 是否仍存在”的态势信息，
+ *   不产生任何战斗数值收益。
+ * - 星位在四角、离双方出生点远：红外 80 格 / 雷达 60 格的战略探测尺度
+ *   决定它通常在接近角落时才能探到，
+ *   属于“深入星区前的路线侦察”，而不是开局全图透视。
+ * - 蓄力锁定：蓄力期间（GameSim TankRuntime.chargeActive）若探测器存在新鲜车辆接触，
+ *   火控可把蓄力瞄准点切到接触位置（见 ./chargeLock.ts 的 selectChargeLock）：
+ *     · 红外：精确接触，但无 IFF → 只按“车辆接触”锁定
+ *       （团队模式可能锁到友军车辆，是既有设计代价）；
+ *     · 雷达：iff='enemy' 才锁，坐标是量化圆点
+ *       （2.0–3.3 格误差 + ≤1 个脉冲周期滞后），只能“朝那个方向打”；
+ *     · 星 / 基地接触永远不参与蓄力锁定；
+ *     · 锁定不改变武器参数，平台仍按自身方向机转速转向，不做瞬时锁头。
  */
 
 import {
@@ -189,8 +212,21 @@ import {
 /** 探测器种类：红外 / 雷达 */
 export type DetectorKind = 'infrared' | 'radar';
 
-/** 接触的敌我识别结果：unknown = 不区分敌我（红外）；friendly / enemy = 可区分（雷达 IFF） */
-export type ContactIff = 'unknown' | 'friendly' | 'enemy';
+/**
+ * 探测目标类别：
+ * - vehicle：坦克等战斗车辆（蓄力锁定的唯一合法目标）；
+ * - star：地图上的星道具（中立资源，不参与蓄力锁定）；
+ * - base：基地核心（战略目标，不参与蓄力锁定）。
+ */
+export type DetectorTargetClass = 'vehicle' | 'star' | 'base';
+
+/**
+ * 接触的敌我识别结果：
+ * - unknown = 不区分敌我（红外，所有车辆同口径）；
+ * - friendly / enemy = 可区分（雷达 IFF）；
+ * - neutral = 无 IFF 应答的中立目标（雷达扫描到的星道具；星不属于任何阵营）。
+ */
+export type ContactIff = 'unknown' | 'friendly' | 'enemy' | 'neutral';
 
 /** 按键触发阶段：ready 待机（可按） / active 探测中（按住） / cooldown 冷却中（按键无效） */
 export type DetectorPhase = 'ready' | 'active' | 'cooldown';
@@ -254,11 +290,13 @@ export interface RadarDetectorSpec extends DetectorCommonSpec {
 
 export type DetectorSpec = InfraredDetectorSpec | RadarDetectorSpec;
 
-/** 探测目标（由整合层把场上坦克投影成纯数据传入） */
+/** 探测目标（由整合层把场上坦克 / 星道具 / 基地投影成纯数据传入） */
 export interface DetectorTarget {
   readonly id: string;
-  /** 阵营标识（与 DetectorPlatform.ownerSide 比较得到雷达 IFF） */
-  readonly side: WallOwnerSide;
+  /** 目标类别（缺省 'vehicle'）：车辆 / 星道具 / 基地核心；蓄力锁定只使用车辆 */
+  readonly category?: DetectorTargetClass;
+  /** 阵营标识（与 DetectorPlatform.ownerSide 比较得到雷达 IFF）；星等中立目标可省略，雷达按 neutral 输出 */
+  readonly side?: WallOwnerSide;
   readonly x: number;
   readonly y: number;
   /** 目标车体朝向（弧度）：红外接触用于显示目标方位 */
@@ -285,6 +323,8 @@ export interface DetectorContactBase {
   readonly kind: DetectorKind;
   /** 不透明航迹编号（按探测器内部顺序生成，不含目标 id / 阵营，避免泄露敌我） */
   readonly trackId: string;
+  /** 目标类别：车辆 / 星道具 / 基地核心（只给类别，不泄露目标 id / 阵营） */
+  readonly targetClass: DetectorTargetClass;
   /** 地图标记坐标（格）：红外 = 目标真实坐标；雷达 = 极坐标量化后的圆点位置 */
   readonly x: number;
   readonly y: number;
@@ -318,10 +358,10 @@ export interface InfraredContact extends DetectorContactBase {
   readonly targetTurretHeading: number | null;
 }
 
-/** 雷达接触：量化圆点 + 敌我识别 */
+/** 雷达接触：量化圆点 + 敌我识别（neutral = 无 IFF 应答的星道具等中立目标） */
 export interface RadarContact extends DetectorContactBase {
   readonly kind: 'radar';
-  readonly iff: 'friendly' | 'enemy';
+  readonly iff: 'friendly' | 'enemy' | 'neutral';
   readonly approx: true;
   /** 该圆点来自第几次脉冲 */
   readonly pulseIndex: number;
@@ -412,7 +452,8 @@ export interface RadarPendingHit {
   readonly targetId: string;
   readonly arrival: number;
   readonly approx: RadarApproxPosition;
-  readonly iff: 'friendly' | 'enemy';
+  readonly iff: 'friendly' | 'enemy' | 'neutral';
+  readonly targetClass: DetectorTargetClass;
   readonly pulseIndex: number;
 }
 
@@ -869,6 +910,18 @@ function irCrossingDelay(
   return best * period;
 }
 
+/**
+ * 雷达 IFF 判定：
+ * - 星道具是中立资源，不带 IFF 应答器 → 恒为 neutral（即使整合层误传了 side 也不会被分到敌我）；
+ * - 其余目标按 target.side 与探测器阵营比较：同阵营 friendly、异阵营 enemy；
+ * - 缺省 side 的目标（未标注阵营的中立物体）也按 neutral 处理，避免把未知物误判为敌军。
+ */
+function radarIffOf(target: DetectorTarget, ownerSide: WallOwnerSide): 'friendly' | 'enemy' | 'neutral' {
+  if ((target.category ?? 'vehicle') === 'star') return 'neutral';
+  if (target.side === undefined) return 'neutral';
+  return target.side === ownerSide ? 'friendly' : 'enemy';
+}
+
 /** 雷达圆点的位置误差半径（格）：e(d) = √((Δr/2)² + (d·sin(Δθ/2))²)，随距离增大 */
 export function radarErrorRadius(
   distance: number,
@@ -1272,6 +1325,7 @@ function stepInfrared(
         detectorId: spec.id,
         kind: 'infrared',
         trackId: `infrared-${trackNumber}`,
+        targetClass: target.category ?? 'vehicle',
         iff: 'unknown',
         x: target.x,
         y: target.y,
@@ -1313,8 +1367,9 @@ function registerRadarContact(
   state: RadarDetectorState,
   spec: RadarDetectorSpec,
   targetId: string,
+  targetClass: DetectorTargetClass,
   approx: RadarApproxPosition,
-  iff: 'friendly' | 'enemy',
+  iff: 'friendly' | 'enemy' | 'neutral',
   pulseIndex: number,
   detectedAt: number,
   touched: Set<string>,
@@ -1326,6 +1381,7 @@ function registerRadarContact(
     detectorId: spec.id,
     kind: 'radar',
     trackId: `radar-${trackNumber}`,
+    targetClass,
     iff,
     x: approx.x,
     y: approx.y,
@@ -1375,14 +1431,22 @@ function stepRadar(
         if (!canRadarSee(map, platform, target)) continue;
 
         const approx = radarApproxPosition(platform.x, platform.y, target.x, target.y, spec);
-        const iff: 'friendly' | 'enemy' = target.side === platform.ownerSide ? 'friendly' : 'enemy';
+        const iff = radarIffOf(target, platform.ownerSide);
+        const targetClass = target.category ?? 'vehicle';
         // 光速传播：圆波到达目标的时刻 = 脉冲发射时刻 + 距离 / 光速
         const arrival = pulseAt + d / waveSpeed;
         if (arrival <= t1 + 1e-15) {
-          registerRadarContact(state, spec, target.id, approx, iff, state.pulseIndex, arrival, touched);
+          registerRadarContact(state, spec, target.id, targetClass, approx, iff, state.pulseIndex, arrival, touched);
         } else {
           // 步长比光速传播时间还小时（仅微步测试会出现）：登记待定，波前到达的那一步再落图
-          state.pending.push({ targetId: target.id, arrival, approx, iff, pulseIndex: state.pulseIndex });
+          state.pending.push({
+            targetId: target.id,
+            arrival,
+            approx,
+            iff,
+            targetClass,
+            pulseIndex: state.pulseIndex,
+          });
         }
       }
       state.nextPulseAt += interval;
@@ -1392,7 +1456,17 @@ function stepRadar(
     for (let i = state.pending.length - 1; i >= 0; i -= 1) {
       const hit = state.pending[i];
       if (!hit || hit.arrival > t1 + 1e-15) continue;
-      registerRadarContact(state, spec, hit.targetId, hit.approx, hit.iff, hit.pulseIndex, hit.arrival, touched);
+      registerRadarContact(
+        state,
+        spec,
+        hit.targetId,
+        hit.targetClass,
+        hit.approx,
+        hit.iff,
+        hit.pulseIndex,
+        hit.arrival,
+        touched,
+      );
       state.pending.splice(i, 1);
     }
 

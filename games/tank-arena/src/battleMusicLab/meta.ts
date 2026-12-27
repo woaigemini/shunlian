@@ -240,3 +240,23 @@ export function getBattleVariantMeta(id: string): BattleVariantMeta {
   if (!found) throw new Error(`未知战斗音乐重设计曲目：${id}`);
   return found;
 }
+/**
+ * 正式版按地图自动选曲表：
+ * - 六首保留曲目覆盖七张地图，火山口沿用「V1 铁幕压境」的工业重压氛围；
+ * - 其他地图均使用各自 suggestedBiomes 中的首选曲目，避免同图随机换曲。
+ * 该表是 GameApp 自动战斗音乐的唯一口径，试听页与测试也读取它。
+ */
+export const BIOME_BATTLE_MUSIC: Readonly<Record<BiomeId, string>> = Object.freeze({
+  desert: 'sandstorm-overdrive',
+  plains: 'iron-curtain',
+  snow: 'cold-steel-in-seven',
+  volcano: 'iron-curtain',
+  city: 'contact-shock',
+  neon: 'heartbeat-contact',
+  future: 'endgame-protocol',
+});
+
+/** 取某张地图进入战斗时应自动播放的战斗音乐 ID */
+export function getBattleMusicForBiome(biome: BiomeId): string {
+  return BIOME_BATTLE_MUSIC[biome] ?? 'iron-curtain';
+}

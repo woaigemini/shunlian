@@ -47,6 +47,7 @@ import {
   createHullLifeState,
   repairHull,
   resolveCoreExplosion,
+  syncHullMaxHp,
   type AssembledUnit,
   type HullLifeState,
   type UnitBlueprint,
@@ -55,8 +56,20 @@ import {
 import { WeaponFireFeedback, type WeaponFireVisualState } from '../weapons/fireFeedback';
 import { evaluateHit, maxFlightDistance } from '../weapons/formulas';
 import { WEAPON_MODELS } from '../weapons/weaponModel';
+import { WEAPON_CATALOG } from '../weapons/catalog';
 import type { WeaponKind, WeaponSpec } from '../weapons/types';
 import type { ResolvedTurretSpecifics } from '../turret/spec';
+import {
+  chargeFanOffsets,
+  chargeRateScale,
+  chargeShotCountByRatio,
+  getTurretChargeSpec,
+  TURRET_CHARGE_HIT_VULNERABILITY,
+  TURRET_CHARGE_MAGAZINE,
+  TURRET_CHARGE_MIN_HOLD,
+  TURRET_CHARGE_MOVE_DEBUFF,
+  type TurretChargeSpec,
+} from '../turret/charge';
 import {
   applyTurretAimAssist,
   convergeSecondaryWeaponAngle,
@@ -77,15 +90,44 @@ import {
   type DetectorTarget,
 } from '../turret/detector';
 import { resolveDetectorSpec } from '../turret/detectorSpec';
+import { selectChargeLock, type ChargeLockResult } from '../turret/chargeLock';
 import {
+  BASE_PARKING_SLOTS,
   BASE_SIDES,
   BaseBattle,
+  baseLocalToWorld,
+  baseSpecForMode,
   buildBaseWalls,
   otherBaseSide,
   type BaseSide,
   type BaseTurretTarget,
 } from '../base';
 import { getWallSpec } from '../mapTerrain';
+import {
+  BotController,
+  type BotDecision,
+  type BotSelfSnapshot,
+  type BotUnitSnapshot,
+  type BotWorldSnapshot,
+} from './bot/controller';
+import {
+  assignTeamTactics,
+  defaultTacticForDifficulty,
+  type BotDifficultyId,
+  type BotTacticId,
+} from './bot/tactics';
+import {
+  STAR_MAX_LEVEL,
+  STAR_RULES,
+  StarField,
+  normalizeStarLevel,
+  starHullSpeedMultiplier,
+  starMaxHpMultiplier,
+  starReloadMultiplier,
+  starTurretSpeedMultiplier,
+  type StarLevel,
+  type StarPickup,
+} from './starSystem';
 
 /* ───────────────────────── 常量 ───────────────────────── */
 
@@ -110,9 +152,18 @@ export const HULL_LENGTH_GRIDS: Readonly<Record<ChassisProfileId, number>> = {
 
 const ZERO_INTENT: ChassisIntent = { drive: 0, turn: 0, leftTrack: 0, rightTrack: 0 };
 
+function clampInt(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
 /* ───────────────────────── 运行时类型 ───────────────────────── */
 
-export type TankKey = 'player' | 'enemy';
+/** 战斗单位唯一键：'player' 为玩家本人，'ally-N' 为友方 AI，'enemy' / 'enemy-N' 为敌方 AI */
+export type TankKey = string;
+
+/** 阵营：player = 玩家队伍，enemy = 敌方队伍 */
+export type BattleSide = 'player' | 'enemy';
 
 export interface TurretRuntime {
   slotIndex: number;
@@ -131,6 +182,7 @@ export interface TurretRuntime {
   ammo: number;
   cooldown: number;
   reloadLeft: number;
+
   feedback: WeaponFireFeedback | null;
   fireState: WeaponFireVisualState | null;
 }
@@ -161,19 +213,59 @@ export interface TankRuntime {
   motionPhase: number;
   armorLevel: 0 | 1 | 2;
   turrets: TurretRuntime[];
+  /**
+   * 炮台平台共享蓄力（同一炮台的所有武器共用一套蓄力键 / 蓄力弹库 / 蓄力冷却）。
+   * 各武器按自己的 chargeTime 充能，松开时同帧释放各自弹幕，平台只消耗 1 发蓄力弹。
+   */
+  charge: number;
+  /** 平台满蓄时长：取平台上所有蓄力武器中最长的有效蓄力时间 */
+  chargeDuration: number;
+  /** 平台满蓄后的保持上限：取平台上所有蓄力武器中最大的 fullHoldTime */
+  chargeFullHoldLimit: number;
+  /** 平台是否正在蓄力 */
+  chargeActive: boolean;
+  /** 平台满蓄后已继续保持的时间（秒） */
+  chargeFullHeld: number;
+  /** 上一步蓄力键是否按住（平台级按下沿 / 松开沿） */
+  chargeHeld: boolean;
+  /** 平台共享蓄力冷却剩余（秒） */
+  chargeCooldown: number;
+  /** 上次释放的平台蓄力冷却总时长（秒，供 HUD 画进度环） */
+  chargeCooldownDuration: number;
+  /** 炮台专属蓄力弹库：当前弹量（与普通弹匣完全分开） */
+  chargeAmmo: number;
+  /** 炮台专属蓄力弹库容量 */
+  chargeAmmoMax: number;
+  /** 蓄力锁定（探测器接触 → 蓄力自瞄）：null = 未锁定；
+   * 仅在蓄力中由探测器新鲜车辆接触刷新 */
+  chargeLock: ChargeLockResult | null;
   /** 炮台转盘探测器（红外 / 雷达二选一；未装为 null） */
   detector: DetectorRuntime | null;
   alive: boolean;
   respawnAt: number;
+  /** 本局星阶 0–3：永久数值加成；被击毁时全部掉落清零，且掉落的星不可拾取 */
+  starLevel: StarLevel;
+  /** 星辉超载截止时间（simTime，0 = 无） */
+  overdriveUntil: number;
+  /** 是否正在超载（动力学与武器节奏读取；与 overdriveUntil 同步维护） */
+  overdriveActive: boolean;
+  /** 团队模式：待转移的溢出星数量 */
+  pendingOverflowStars: number;
+  /** 团队模式：溢出星可转移截止时间（simTime） */
+  pendingOverflowUntil: number;
 }
 
 export interface ShellState {
   ownerKey: TankKey;
+  /** 开火方阵营（用于基地城墙 / 基地炮塔 / 统计口径） */
+  ownerSide: BattleSide;
   slotIndex: number;
   /** 若由基地防御炮塔发射：记录炮塔序号（0 主炮塔，1.. 副炮塔）；坦克炮弹为 undefined */
   baseTurretIndex?: number;
   weaponId: WeaponKind;
   weapon: WeaponSpec;
+  /** 蓄力弹体视觉种类（普通射击为 undefined；蓄力弹不是普通炮弹） */
+  chargeVisual?: 'pellet' | 'salvo' | 'ap';
   x: number;
   y: number;
   vx: number;
@@ -197,6 +289,28 @@ export interface GameStats {
 export type SimEvent =
   | { type: 'shot'; owner: TankKey; slotIndex: number; weaponId: WeaponKind; x: number; y: number; angle: number }
   | { type: 'reloadStart'; owner: TankKey; slotIndex: number; weaponId: WeaponKind; reloadTime: number }
+  | { type: 'reloadEnd'; owner: TankKey; slotIndex: number; weaponId: WeaponKind }
+  | {
+      type: 'chargeStart';
+      owner: TankKey;
+      slotIndex: number;
+      weaponId: WeaponKind;
+      /** 本次满蓄时长（秒，含副武器惩罚） */
+      chargeTime: number;
+    }
+  | { type: 'chargeReady'; owner: TankKey; slotIndex: number; weaponId: WeaponKind }
+  | {
+      type: 'chargeRelease';
+      owner: TankKey;
+      slotIndex: number;
+      weaponId: WeaponKind;
+      x: number;
+      y: number;
+      /** 本次齐射弹丸数 */
+      shots: number;
+      /** 释放时的蓄力进度 [0,1] */
+      chargeRatio: number;
+    }
   | {
       type: 'hitWall';
       x: number;
@@ -255,6 +369,29 @@ export type SimEvent =
   | { type: 'detectorDestroyed'; target: TankKey; kind: DetectorKind; x: number; y: number }
   | { type: 'respawn'; owner: TankKey; x: number; y: number }
   | { type: 'lethal'; owner: TankKey; x: number; y: number }
+  | { type: 'starSpawn'; starId: string; x: number; y: number; pair: 0 | 1 | 2 }
+  | { type: 'starExpire'; starId: string; x: number; y: number }
+  | {
+      type: 'starPickup';
+      owner: TankKey;
+      starId: string;
+      x: number;
+      y: number;
+      /** 拾取后的星阶（溢出时保持 3） */
+      level: StarLevel;
+      /** 是否满星溢出的星 */
+      overflow: boolean;
+    }
+  | {
+      type: 'starDrop';
+      owner: TankKey;
+      x: number;
+      y: number;
+      /** 本次死亡掉落的星数（掉落物不可拾取，随坦克一起消失） */
+      stars: number;
+    }
+  | { type: 'starOverdrive'; owner: TankKey; x: number; y: number; duration: number }
+  | { type: 'starTransfer'; from: TankKey; to: TankKey; x: number; y: number; level: StarLevel }
   | { type: 'baseShot'; owner: BaseSide; turretIndex: number; x: number; y: number; angle: number }
   | {
       type: 'hitBase';
@@ -281,12 +418,16 @@ export interface StepInput {
   mouseAim: { x: number; y: number } | null;
   /** 玩家是否扣住扳机 */
   fireHeld: boolean;
+  /** 玩家是否按住蓄力键（默认鼠标右键 / C）：长按蓄力，松开释放齐射 */
+  chargeHeld?: boolean;
   /** 敌方是否还击（单机 AI 模式使用；enemyControlled 为 true 时忽略） */
   enemyFire?: boolean;
   /** 玩家是否按住探测器操作键（操控方案 detector，默认 F）：按下去才探测，松开 / 到点进入冷却 */
   detectorHeld?: boolean;
   /** 敌方是否按住探测器按键（敌方 AI 预留；缺省不按） */
   enemyDetectorHeld?: boolean;
+  /** 联机模式：远程玩家是否按住蓄力键 */
+  enemyChargeHeld?: boolean;
   /** 联机模式：敌方由远程玩家控制（关闭本地 AI 自动瞄准与自动还击） */
   enemyControlled?: boolean;
   /** 联机模式：远程玩家的底盘控制意图 */
@@ -322,6 +463,38 @@ export interface GameSimOptions {
   deterministic?: boolean;
   /** 自定义随机源（返回 [0,1)）；确定性模式缺省为零散布 */
   rng?: () => number;
+  /**
+   * 团队模式队友映射（可选）：开启后，满星溢出的星会进入 20s 转移窗口，
+   * 可由调用方通过 transferOverflowStar(from, to) 转给映射中的队友；
+   * 缺省（1v1）直接转为星辉超载。
+   */
+  starAllies?: Partial<Record<TankKey, TankKey>>;
+  /**
+   * 人机对战团队配置（可选）：
+   * - 缺省不创建任何 AI（保持旧行为，供既有纯逻辑测试使用）；
+   * - GameApp 单人模式总会传入，按菜单选择生成 1v1 / 2v2 / 3v3。
+   */
+  team?: TeamBattleOptions;
+}
+
+/** 人机对战团队配置 */
+export interface TeamBattleOptions {
+  /** 敌方 AI 数量（1-3）；默认 1 */
+  enemies?: number;
+  /** 友方 AI 数量；默认 = enemies - 1（1v1 / 2v2 / 3v3 对称） */
+  allies?: number;
+  /** AI 操作水平（瞄准 / 反应 / 提前量） */
+  difficulty?: BotDifficultyId;
+  /** 玩家本人之外的友方 AI 蓝图（缺省使用玩家蓝图） */
+  allyBlueprints?: UnitBlueprint[];
+  /** 敌方 AI 蓝图（缺省使用 enemyBlueprint） */
+  enemyBlueprints?: UnitBlueprint[];
+  /** 友方 AI 作战程序（缺省按阵营轮转分配） */
+  allyTactics?: BotTacticId[];
+  /** 敌方 AI 作战程序（缺省按阵营轮转分配） */
+  enemyTactics?: BotTacticId[];
+  /** 战术轮转种子：不同战斗会话可不同，同一会话内固定 */
+  tacticSeed?: number;
 }
 
 /* ───────────────────────── 单位运行时构建 ───────────────────────── */
@@ -376,6 +549,7 @@ export function createTankRuntime(key: TankKey, blueprint: UnitBlueprint): TankR
       ammo: weapon ? weapon.magazineSize : 0,
       cooldown: 0,
       reloadLeft: 0,
+
       feedback,
       fireState: feedback ? feedback.update(0) : null,
     });
@@ -400,35 +574,77 @@ export function createTankRuntime(key: TankKey, blueprint: UnitBlueprint): TankR
     motionPhase: 0,
     armorLevel: armorLevelOf(assembled.blueprint.armorThickness),
     turrets,
+    charge: 0,
+    chargeDuration: 0,
+    chargeFullHoldLimit: 0,
+    chargeActive: false,
+    chargeFullHeld: 0,
+    chargeHeld: false,
+    chargeCooldown: 0,
+    chargeCooldownDuration: 0,
+    chargeAmmo: TURRET_CHARGE_MAGAZINE,
+    chargeAmmoMax: TURRET_CHARGE_MAGAZINE,
+    chargeLock: null,
     detector,
     alive: true,
     respawnAt: 0,
+    starLevel: 0,
+    overdriveUntil: 0,
+    overdriveActive: false,
+    pendingOverflowStars: 0,
+    pendingOverflowUntil: 0,
   };
 }
 
 export function hullDynamicsOf(tank: TankRuntime): HullDynamics {
   const u = tank.assembled;
   const s = u.summary;
+  // 星阶 / 星辉超载只提升机动，不改变车体尺寸与碰撞口径
+  const speedMul = starHullSpeedMultiplier(tank.starLevel, tank.overdriveActive);
   return {
-    maxSpeed: s.maxSpeed,
-    maxReverseSpeed: s.maxSpeed * 0.65,
-    launchAcceleration: s.launchAcceleration,
-    maxTurnSpeed: s.maxTurnSpeed,
-    maxTurnAcceleration: s.maxTurnAcceleration,
-    hullAccelerationAt: (v) => u.hullAccelerationAt(v),
-    hullTurnAccelerationAt: (w) => u.hullTurnAccelerationAt(w),
+    maxSpeed: s.maxSpeed * speedMul,
+    maxReverseSpeed: s.maxSpeed * 0.65 * speedMul,
+    launchAcceleration: s.launchAcceleration * speedMul,
+    maxTurnSpeed: s.maxTurnSpeed * speedMul,
+    maxTurnAcceleration: s.maxTurnAcceleration * speedMul,
+    hullAccelerationAt: (v) => u.hullAccelerationAt(v / speedMul) * speedMul,
+    hullTurnAccelerationAt: (w) => u.hullTurnAccelerationAt(w / speedMul) * speedMul,
   };
 }
 
 /** 全部炮塔共用的转动平台动力学：所有已装炮塔合并为一个平台方向机，共用一个平台转角 */
 export function platformDynamicsOf(tank: TankRuntime): TurretSlotDynamics {
   const p = tank.assembled.platform;
+  const speedMul = starTurretSpeedMultiplier(tank.starLevel, tank.overdriveActive);
   return {
     index: tank.turrets[0]?.slotIndex ?? 0,
-    maxTurnSpeed: p.maxTurnSpeed,
-    maxTurnAcceleration: p.maxTurnAcceleration,
-    turnAccelerationAt: (w: number) => p.turnAccelerationAt(w),
+    maxTurnSpeed: p.maxTurnSpeed * speedMul,
+    maxTurnAcceleration: p.maxTurnAcceleration * speedMul,
+    turnAccelerationAt: (w: number) => p.turnAccelerationAt(w / speedMul) * speedMul,
   };
+}
+
+/**
+ * 设置坦克星阶（0–3）并同步血条上限：
+ * - 升星按比例保留当前血量（满血升星 = 直接回满新增上限）；
+ * - 降星（死亡掉落 / 重置）只下调上限，当前血量不凭空增加。
+ */
+export function applyTankStarLevel(tank: TankRuntime, level: number): StarLevel {
+  const next = normalizeStarLevel(level);
+  if (next === tank.starLevel) return next;
+  tank.starLevel = next;
+  syncHullMaxHp(tank.life, tank.survival.maxHullHp * starMaxHpMultiplier(next), true);
+  return next;
+}
+
+/** 清空坦克的全部星阶与临时星状态（整局重置时使用） */
+export function clearTankStars(tank: TankRuntime): void {
+  tank.starLevel = 0;
+  tank.overdriveUntil = 0;
+  tank.overdriveActive = false;
+  tank.pendingOverflowStars = 0;
+  tank.pendingOverflowUntil = 0;
+  syncHullMaxHp(tank.life, tank.survival.maxHullHp, false);
 }
 
 export function innerBoundsOf(map: MapState): { minX: number; maxX: number; minY: number; maxY: number } {
@@ -491,6 +707,9 @@ export function resetTankState(
   sim.leftTrackV = 0;
   sim.rightTrackV = 0;
   sim.distanceTraveled = 0;
+  sim.reverseShift = undefined;
+  sim.lastNonZeroDriveDir = undefined;
+  sim.driveNeutralTime = 0;
   for (const turret of tank.turrets) {
     const ts = sim.turrets.find((t) => t.slotIndex === turret.slotIndex);
     if (ts) {
@@ -505,6 +724,17 @@ export function resetTankState(
     turret.feedback?.reset();
     if (turret.feedback) turret.fireState = turret.feedback.update(0);
   }
+  tank.charge = 0;
+  tank.chargeDuration = 0;
+  tank.chargeFullHoldLimit = 0;
+  tank.chargeActive = false;
+  tank.chargeFullHeld = 0;
+  tank.chargeHeld = false;
+  tank.chargeCooldown = 0;
+  tank.chargeCooldownDuration = 0;
+  tank.chargeAmmo = TURRET_CHARGE_MAGAZINE;
+  tank.chargeAmmoMax = TURRET_CHARGE_MAGAZINE;
+  tank.chargeLock = null;
   if (tank.detector) {
     tank.detector.state = createDetectorState(tank.detector.spec);
     tank.detector.frame = null;
@@ -586,6 +816,29 @@ function createEmptyStats(): GameStats {
   };
 }
 
+/** 对局最长时长（秒）：20 分钟仍未分出胜负直接判平局 */
+export const MATCH_DRAW_TIME = 1200;
+
+/** 单个战斗单位（玩家 / 友方 AI / 敌方 AI）的完整运行时 */
+export interface BattleUnit {
+  readonly key: TankKey;
+  readonly side: BattleSide;
+  /** 是否玩家本人操控 */
+  readonly isPlayer: boolean;
+  tank: TankRuntime;
+  sim: VehicleSimState;
+  hullDyn: HullDynamics;
+  platformDyn: TurretSlotDynamics;
+  readonly spawn: Point;
+  readonly face: number;
+  /** 当前瞄准点（玩家为鼠标吸附后的点，AI 为控制器输出） */
+  aimPoint: Point | null;
+  /** AI 控制器（玩家本人为 null） */
+  bot: BotController | null;
+  /** 本帧 AI 决策（玩家单位 / 已阵亡单位可能为 null） */
+  botDecision: BotDecision | null;
+}
+
 export class GameSim {
   /**
    * 有效地图：基地系统启用时 = 原地图 + 双方基地城墙体（碰撞 / 视线 / 弹道 / 渲染统一口径）；
@@ -596,90 +849,233 @@ export class GameSim {
   readonly baseBattle: BaseBattle;
   /** 全图墙体可破坏状态（key = wall.id）：按墙体类型拥有独立 HP / DEF，归零后从 this.map.walls 移除 */
   readonly wallStates: Map<string, WallRuntimeState> = new Map();
-  player: TankRuntime;
-  enemy: TankRuntime;
-  playerSim: VehicleSimState;
-  enemySim: VehicleSimState;
+  /** 星场：地图四角星位、成对刷新、拾取竞争与超时
+   * （P2P 确定性，不依赖外部随机源） */
+  readonly stars: StarField;
+  /** 全部参战单位（顺序：玩家本人 → 友方 AI → 敌方 AI） */
+  readonly units: BattleUnit[] = [];
   shells: ShellState[] = [];
   simTime = 0;
   stats: GameStats = createEmptyStats();
 
+  private readonly unitIndex = new Map<TankKey, BattleUnit>();
   private events: SimEvent[] = [];
+  /** 团队模式队友映射：仅当 from → to 在此映射中时允许转移溢出星 */
+  private readonly starAllies: Partial<Record<TankKey, TankKey>>;
+  private readonly starTeamMode: boolean;
   /** 总攻阶段提示事件是否已派发（reset 时清零） */
   private baseOverloadAnnounced = false;
-  private playerHullDyn: HullDynamics;
-  /** 全部炮塔共用的转动平台动力学（合并玩家所有已装炮塔） */
-  private playerPlatformDyn: TurretSlotDynamics;
-  private enemyHullDyn: HullDynamics;
-  /** 全部炮塔共用的转动平台动力学（合并敌方所有已装炮塔） */
-  private enemyPlatformDyn: TurretSlotDynamics;
-  private readonly playerSpawn: Point;
-  private readonly enemySpawn: Point;
-  private readonly playerFace: number;
-  private readonly enemyFace: number;
+  /** 20 分钟平局是否已判定（reset 时清零） */
+  private matchEnded = false;
   /** 确定性联机模式：禁用随机散布 */
   private readonly deterministic: boolean;
   /** 随机源：开火散布与基地炮塔散布共用 */
   private readonly rng: () => number;
-  /** 玩家主武器当前瞄准点（微自动吸附后的点，也是副武器微微靠拢的基准）；无鼠标瞄准时为 null */
-  private playerAimPoint: Point | null = null;
-  /** 敌方主武器当前瞄准点（玩家车体中心）；玩家阵亡时为 null */
-  private enemyAimPoint: Point | null = null;
+  /** 本帧团队集火目标（每方一个） */
+  private focusTarget: Record<BattleSide, TankKey | null> = { player: null, enemy: null };
 
   constructor(options: GameSimOptions) {
     this.deterministic = options.deterministic === true;
     this.rng = options.rng ?? (this.deterministic ? () => 0.5 : Math.random);
+    this.starAllies = options.starAllies ?? {};
+    this.starTeamMode = Object.keys(this.starAllies).length > 0;
+    const team = options.team;
+    const enemyCount = team ? clampInt(team.enemies ?? 1, 1, 3) : 1;
+    const allyCount = team ? clampInt(team.allies ?? Math.max(0, enemyCount - 1), 0, 2) : 0;
+    const teamSize = Math.max(enemyCount, allyCount + 1);
     this.baseBattle = new BaseBattle({
       map: options.map,
       ...(options.baseEnabled !== undefined ? { active: options.baseEnabled } : {}),
-      // 同帧双毁且基地伤害完全相同时的第二判定：剩余坦克血量更高的一方获胜
+      // 团队模式基地 HP 与 balance-lab 同口径：1v1 3000 / 2v2 4200 / 3v3 4800
+      spec: baseSpecForMode(teamSize),
+      // 同帧双毁且基地伤害完全相同时的第二判定：剩余坦克总血量更高的一方获胜
       tieBreakStrength: (side) => {
-        const tank = side === 'player' ? this.player : this.enemy;
-        if (!tank || !tank.alive || tank.life.coreDestroyed) return 0;
-        return Math.max(0, tank.life.hp);
+        let total = 0;
+        for (const unit of this.units) {
+          if (unit.side !== side || !unit.tank.alive || unit.tank.life.coreDestroyed) continue;
+          total += Math.max(0, unit.tank.life.hp);
+        }
+        return total;
       },
     });
     this.map = this.baseBattle.map;
+    this.stars = new StarField(this.map);
     this.initWallStates();
-    const pSpawn = this.baseBattle.getSpawn('player');
-    const eSpawn = this.baseBattle.getSpawn('enemy');
-    this.playerSpawn = { x: pSpawn.x, y: pSpawn.y };
-    this.enemySpawn = { x: eSpawn.x, y: eSpawn.y };
-    this.playerFace = pSpawn.faceAngle;
-    this.enemyFace = eSpawn.faceAngle;
 
-    this.player = createTankRuntime('player', options.playerBlueprint);
-    this.enemy = createTankRuntime('enemy', options.enemyBlueprint);
-    this.playerSim = createVehicleSimState(
-      this.playerSpawn.x,
-      this.playerSpawn.y,
-      this.player.turrets.map((t) => t.slotIndex),
-    );
-    this.enemySim = createVehicleSimState(
-      this.enemySpawn.x,
-      this.enemySpawn.y,
-      this.enemy.turrets.map((t) => t.slotIndex),
-    );
-    resetTankState(this.player, this.playerSim, this.playerSpawn, this.playerFace);
-    resetTankState(this.enemy, this.enemySim, this.enemySpawn, this.enemyFace);
-    this.playerHullDyn = hullDynamicsOf(this.player);
-    this.playerPlatformDyn = platformDynamicsOf(this.player);
-    this.enemyHullDyn = hullDynamicsOf(this.enemy);
-    this.enemyPlatformDyn = platformDynamicsOf(this.enemy);
+    const difficulty: BotDifficultyId = team?.difficulty ?? 'normal';
+    const tacticSeed = team?.tacticSeed ?? 0;
+    const allyTactics = !team
+      ? []
+      : team.allyTactics && team.allyTactics.length > 0
+        ? team.allyTactics
+        : assignTeamTactics('player', allyCount, tacticSeed, difficulty);
+    const enemyTactics = !team
+      ? []
+      : team.enemyTactics && team.enemyTactics.length > 0
+        ? team.enemyTactics
+        : assignTeamTactics('enemy', enemyCount, tacticSeed + 1, difficulty);
+
+    // 玩家本人
+    const playerSpawn = this.spawnForUnit('player', 0, allyCount + 1);
+    this.addUnit('player', 'player', true, options.playerBlueprint, playerSpawn, null, null);
+    // 友方 AI
+    for (let i = 0; i < allyCount; i += 1) {
+      const blueprint = team?.allyBlueprints?.[i] ?? options.playerBlueprint;
+      const spawn = this.spawnForUnit('player', i + 1, allyCount + 1);
+      const tactic = allyTactics.length === 1 ? allyTactics[0]! : allyTactics[i] ?? defaultTacticForDifficulty(difficulty);
+      this.addUnit(`ally-${i + 1}`, 'player', false, blueprint, spawn, tactic, difficulty);
+    }
+    // 敌方 AI：第一个沿用 'enemy' 键保持既有事件 / 渲染兼容
+    for (let i = 0; i < enemyCount; i += 1) {
+      const blueprint = team?.enemyBlueprints?.[i] ?? options.enemyBlueprint;
+      const spawn = this.spawnForUnit('enemy', i, enemyCount);
+      const tactic = team
+        ? enemyTactics.length === 1
+          ? enemyTactics[0]!
+          : enemyTactics[i] ?? defaultTacticForDifficulty(difficulty)
+        : null;
+      this.addUnit(i === 0 ? 'enemy' : `enemy-${i + 1}`, 'enemy', false, blueprint, spawn, tactic, team ? difficulty : null);
+    }
+
+    // 团队模式自动建立溢出星转移映射：所有 AI 都向本队队长（玩家 or 第一个敌人）转移
+    if (!options.starAllies && (allyCount > 0 || enemyCount > 1)) {
+      const map: Partial<Record<TankKey, TankKey>> = {};
+      for (const unit of this.units) {
+        if (unit.isPlayer) continue;
+        map[unit.key] = unit.side === 'player' ? 'player' : 'enemy';
+      }
+      this.starAllies = map;
+      this.starTeamMode = true;
+    }
   }
 
-  /** 玩家单位重新组装（换底盘 / 换武器）：回到出生点满状态 */
+  /** 兼容旧 API：玩家本人 */
+  get player(): TankRuntime {
+    return this.unitByKey('player').tank;
+  }
+
+  /** 兼容旧 API：第一台敌方坦克 */
+  get enemy(): TankRuntime {
+    return this.firstEnemyUnit().tank;
+  }
+
+  get playerSim(): VehicleSimState {
+    return this.unitByKey('player').sim;
+  }
+
+  get enemySim(): VehicleSimState {
+    return this.firstEnemyUnit().sim;
+  }
+
+  get playerUnit(): BattleUnit {
+    return this.unitByKey('player');
+  }
+
+  /** 兼容 / 调试：第一台敌方单位 */
+  get enemyUnit(): BattleUnit {
+    return this.firstEnemyUnit();
+  }
+
+  /** 按单位键查询（不存在时抛错，避免静默走错单位） */
+  unitByKey(key: TankKey): BattleUnit {
+    const unit = this.unitIndex.get(key);
+    if (!unit) throw new Error(`未知战斗单位：${key}`);
+    return unit;
+  }
+
+  /** 查找单位；不存在返回 undefined */
+  findUnit(key: TankKey): BattleUnit | undefined {
+    return this.unitIndex.get(key);
+  }
+
+  /** 某阵营全部存活单位 */
+  aliveUnitsOf(side: BattleSide): BattleUnit[] {
+    return this.units.filter((unit) => unit.side === side && unit.tank.alive);
+  }
+
+  private firstEnemyUnit(): BattleUnit {
+    const unit = this.units.find((candidate) => candidate.side === 'enemy');
+    if (!unit) throw new Error('战场缺少敌方单位');
+    return unit;
+  }
+
+  private addUnit(
+    key: TankKey,
+    side: BattleSide,
+    isPlayer: boolean,
+    blueprint: UnitBlueprint,
+    spawn: { x: number; y: number; faceAngle: number },
+    tactic: BotTacticId | null,
+    difficulty: BotDifficultyId | null,
+  ): BattleUnit {
+    const tank = createTankRuntime(key, blueprint);
+    const sim = createVehicleSimState(spawn.x, spawn.y, tank.turrets.map((t) => t.slotIndex));
+    resetTankState(tank, sim, { x: spawn.x, y: spawn.y }, spawn.faceAngle);
+    const unit: BattleUnit = {
+      key,
+      side,
+      isPlayer,
+      tank,
+      sim,
+      hullDyn: hullDynamicsOf(tank),
+      platformDyn: platformDynamicsOf(tank),
+      spawn: { x: spawn.x, y: spawn.y },
+      face: spawn.faceAngle,
+      aimPoint: null,
+      bot:
+        tactic && difficulty
+          ? new BotController({
+              tactic,
+              difficulty,
+              teamIndex:
+                side === 'player'
+                  ? this.units.filter((u) => u.side === 'player').length
+                  : this.units.filter((u) => u.side === 'enemy').length,
+              seed: [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) * 0.37,
+            })
+          : null,
+      botDecision: null,
+    };
+    this.units.push(unit);
+    this.unitIndex.set(key, unit);
+    return unit;
+  }
+
+  /** 某阵营第 index 个单位的出生点：主出生点 + 城内停车位 / 出生点侧向偏移 */
+  private spawnForUnit(side: BattleSide, index: number, count: number): { x: number; y: number; faceAngle: number } {
+    const main = this.baseBattle.getSpawn(side);
+    if (count <= 1) return { x: main.x, y: main.y, faceAngle: main.faceAngle };
+    if (this.baseBattle.active) {
+      if (index === 0) return { x: main.x, y: main.y, faceAngle: main.faceAngle };
+      const placement = this.baseBattle.placements[side];
+      const order = [4, 0, 1, 3, 2];
+      const slot = BASE_PARKING_SLOTS[order[index % order.length]!] ?? BASE_PARKING_SLOTS[2]!;
+      const p = baseLocalToWorld(placement, slot.u, slot.v);
+      return { x: p.x, y: p.y, faceAngle: main.faceAngle };
+    }
+    const lateral = main.faceAngle + Math.PI / 2;
+    const offset = (index - (count - 1) / 2) * 3.2;
+    return {
+      x: main.x + Math.cos(lateral) * offset,
+      y: main.y + Math.sin(lateral) * offset,
+      faceAngle: main.faceAngle,
+    };
+  }
+
+  /** 玩家单位重新组装（换底盘 / 换武器）：回到出生点满状态，星阶在本局内保留 */
   setPlayerBlueprint(blueprint: UnitBlueprint): void {
-    this.player = createTankRuntime('player', blueprint);
-    this.playerSim = createVehicleSimState(
-      this.playerSpawn.x,
-      this.playerSpawn.y,
-      this.player.turrets.map((t) => t.slotIndex),
-    );
-    resetTankState(this.player, this.playerSim, this.playerSpawn, this.playerFace);
-    this.playerHullDyn = hullDynamicsOf(this.player);
-    this.playerPlatformDyn = platformDynamicsOf(this.player);
-    this.playerAimPoint = null;
+    const unit = this.playerUnit;
+    const starLevel = unit.tank.starLevel;
+    const tank = createTankRuntime('player', blueprint);
+    applyTankStarLevel(tank, starLevel);
+    const sim = createVehicleSimState(unit.spawn.x, unit.spawn.y, tank.turrets.map((t) => t.slotIndex));
+    resetTankState(tank, sim, unit.spawn, unit.face);
+    unit.tank = tank;
+    unit.sim = sim;
+    unit.hullDyn = hullDynamicsOf(tank);
+    unit.platformDyn = platformDynamicsOf(tank);
+    unit.aimPoint = null;
+    unit.botDecision = null;
   }
 
   /** 按当前有效地图墙体初始化可破坏状态（地图墙体 + 基地城墙体） */
@@ -714,15 +1110,19 @@ export class GameSim {
     this.initWallStates();
     this.baseBattle.reset();
     this.baseOverloadAnnounced = false;
-    // 恢复完整组装（含可能已被打掉的转盘探测器），再重置车辆状态与动力学
-    this.player.assembled = assembleUnit(this.player.blueprint);
-    this.enemy.assembled = assembleUnit(this.enemy.blueprint);
-    resetTankState(this.player, this.playerSim, this.playerSpawn, this.playerFace);
-    resetTankState(this.enemy, this.enemySim, this.enemySpawn, this.enemyFace);
-    this.syncTankDynamics('player');
-    this.syncTankDynamics('enemy');
-    this.playerAimPoint = null;
-    this.enemyAimPoint = null;
+    this.matchEnded = false;
+    this.stars.reset();
+    this.focusTarget = { player: null, enemy: null };
+    for (const unit of this.units) {
+      // 恢复完整组装（含可能已被打掉的转盘探测器），再重置车辆状态与动力学
+      unit.tank.assembled = assembleUnit(unit.tank.blueprint);
+      clearTankStars(unit.tank);
+      resetTankState(unit.tank, unit.sim, unit.spawn, unit.face);
+      this.syncTankDynamics(unit.key);
+      unit.aimPoint = null;
+      unit.botDecision = null;
+      unit.bot?.reset();
+    }
   }
 
   drainEvents(): SimEvent[] {
@@ -737,36 +1137,374 @@ export class GameSim {
     // 任意一方基地被毁 → 对局立即结束：冻结战场，等待 reset（R）重开
     if (this.baseBattle.isOver) return;
     this.simTime += dt;
+    if (!this.matchEnded && this.simTime >= MATCH_DRAW_TIME) {
+      this.matchEnded = true;
+      this.events.push({ type: 'victory', winner: null });
+      return;
+    }
 
+    this.stepStarTimers();
     this.stepRespawns();
-    this.stepPlayerHull(dt, input);
-    this.stepEnemyHull(dt, input);
+    this.updateFocusTargets();
+    this.updateBotDecisions(dt);
+    this.stepUnitHulls(dt, input);
     this.stepDetectors(dt, input);
-    this.stepTankWeapons(
-      this.player,
-      this.playerSim,
-      dt,
-      () => input.fireHeld && this.player.alive,
-      this.playerAimPoint,
-    );
-    this.stepTankWeapons(
-      this.enemy,
-      this.enemySim,
-      dt,
-      (turret, ts) =>
-        input.enemyControlled ? input.enemyFireHeld === true : this.enemyWantsFire(input, turret, ts),
-      this.enemyAimPoint,
-    );
+    this.stepStars();
+    for (const unit of this.units) {
+      const remoteControlled = input.enemyControlled === true && unit.key === 'enemy';
+      const isPlayer = unit.isPlayer;
+      const wantsFire = isPlayer
+        ? () => input.fireHeld && unit.tank.alive
+        : remoteControlled
+          ? () => input.enemyFireHeld === true
+          : (turret: TurretRuntime, ts: TurretSimState) =>
+              unit.bot ? this.botWantsFire(unit, turret, ts) : this.legacyWantsFire(unit, input, ts);
+      const wantsCharge = isPlayer
+        ? () => input.chargeHeld === true && unit.tank.alive
+        : remoteControlled
+          ? () => input.enemyChargeHeld === true
+          : (turret: TurretRuntime, ts: TurretSimState) =>
+              unit.bot ? this.botWantsCharge(unit, turret, ts) : this.legacyWantsCharge(unit, input, ts);
+      this.stepTankWeapons(unit.tank, unit.sim, dt, wantsFire, wantsCharge, unit.aimPoint);
+    }
     this.stepBaseTurrets(dt);
     this.stepShells(dt);
   }
 
+  /** 计算双方各自的团队集火目标（仅对开启 focusFire 的 AI 生效） */
+  private updateFocusTargets(): void {
+    for (const side of ['player', 'enemy'] as const) {
+      const mates = this.units.filter((unit) => unit.side === side && unit.tank.alive);
+      const enemies = this.units.filter((unit) => unit.side !== side && unit.tank.alive);
+      const focusTactics = mates.filter((unit) => unit.bot?.tactic.focusFire === true);
+      if (focusTactics.length === 0 || enemies.length === 0) {
+        this.focusTarget[side] = null;
+        continue;
+      }
+      const wantsWeak = focusTactics.some((unit) => unit.bot?.tactic.targetPriority === 'lowest-hp');
+      let best: BattleUnit | null = null;
+      if (wantsWeak) {
+        let bestHp = Number.POSITIVE_INFINITY;
+        for (const enemy of enemies) {
+          const hp = enemy.tank.life.hp;
+          if (hp < bestHp - 1e-6) {
+            bestHp = hp;
+            best = enemy;
+          }
+        }
+      } else {
+        const cx = mates.reduce((sum, unit) => sum + unit.sim.x, 0) / mates.length;
+        const cy = mates.reduce((sum, unit) => sum + unit.sim.y, 0) / mates.length;
+        let bestD = Number.POSITIVE_INFINITY;
+        for (const enemy of enemies) {
+          const d = Math.hypot(enemy.sim.x - cx, enemy.sim.y - cy);
+          if (d < bestD) {
+            bestD = d;
+            best = enemy;
+          }
+        }
+      }
+      this.focusTarget[side] = best?.key ?? null;
+    }
+  }
+
+  /** 为全部 AI 单位生成本帧决策（两阶段更新的第一阶段） */
+  private updateBotDecisions(dt: number): void {
+    for (const unit of this.units) {
+      if (!unit.bot) continue;
+      if (!unit.tank.alive) {
+        unit.botDecision = null;
+        continue;
+      }
+      const tank = unit.tank;
+      const leadSlot = tank.turrets[0]?.slotIndex ?? 0;
+      const self: BotSelfSnapshot = {
+        key: unit.key,
+        side: unit.side,
+        x: unit.sim.x,
+        y: unit.sim.y,
+        hullAngle: unit.sim.hullAngle,
+        hullV: unit.sim.hullV,
+        pivot: turretPivotWorld(tank, unit.sim, leadSlot),
+        alive: tank.alive,
+        turrets: tank.turrets.map((turret) => ({
+          weapon: turret.weapon,
+          chargeAmmo: tank.chargeAmmo,
+          chargeCooldown: tank.chargeCooldown,
+          chargeActive: tank.chargeActive,
+
+        })),
+      };
+      const snapshots: BotUnitSnapshot[] = this.units.map((candidate) => ({
+        key: candidate.key,
+        side: candidate.side,
+        x: candidate.sim.x,
+        y: candidate.sim.y,
+        hullAngle: candidate.sim.hullAngle,
+        hullV: candidate.sim.hullV,
+        hp: candidate.tank.life.hp,
+        alive: candidate.tank.alive,
+      }));
+      const ownBase = this.baseBattle.active ? this.baseBattle.placements[unit.side].center : null;
+      const enemyBase = this.baseBattle.active
+        ? this.baseBattle.placements[unit.side === 'player' ? 'enemy' : 'player'].center
+        : null;
+      const world: BotWorldSnapshot = {
+        map: this.map,
+        baseBattle: this.baseBattle,
+        stars: this.stars,
+        simTime: this.simTime,
+        self,
+        units: snapshots,
+        focusTargetKey: this.focusTarget[unit.side],
+        home: unit.spawn,
+        enemyBaseCenter: enemyBase,
+        ownBaseCenter: ownBase,
+        assaultPhase: this.baseBattle.inAssaultPhase,
+      };
+      unit.botDecision = unit.bot.update(dt, world);
+      unit.aimPoint = unit.botDecision.aimPoint;
+    }
+  }
+
+  /** 最近的敌对单位位置（无 AI 控制器的测试 / 旧行为兜底） */
+  private nearestOpponentPoint(unit: BattleUnit): Point | null {
+    let best: Point | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const other of this.units) {
+      if (other.side === unit.side || !other.tank.alive) continue;
+      const d = Math.hypot(other.sim.x - unit.sim.x, other.sim.y - unit.sim.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { x: other.sim.x, y: other.sim.y };
+      }
+    }
+    return best;
+  }
+
+  /** 全部单位车体推进：玩家用键鼠输入，AI 用控制器决策（第二阶段统一推进） */
+  private stepUnitHulls(dt: number, input: StepInput): void {
+    for (const unit of this.units) {
+      const tank = unit.tank;
+      if (!tank.alive) {
+        unit.aimPoint = null;
+        tank.chargeLock = null;
+        continue;
+      }
+      if (unit.isPlayer) {
+        this.stepPlayerHull(dt, input);
+        continue;
+      }
+      // 联机模式：敌方由远程玩家驾驶，使用远程输入而不是本地 AI
+      if (input.enemyControlled === true && unit.key === 'enemy') {
+        unit.aimPoint = input.enemyMouseAim ?? null;
+        const remoteLock = this.refreshChargeLock(tank);
+        if (remoteLock) unit.aimPoint = { x: remoteLock.x, y: remoteLock.y };
+        stepVehicle(unit.sim, {
+          dt,
+          hullMode: 'wasd',
+          turretMode: 'mouse',
+          hull: unit.hullDyn,
+          moveSpeedScale: tank.chargeActive ? TURRET_CHARGE_MOVE_DEBUFF : 1,
+          turretSlots: [unit.platformDyn],
+          platform: unit.platformDyn,
+          trackGauge: TRACK_GAUGE,
+          chassisIntent: input.enemyChassisIntent ?? ZERO_INTENT,
+          turretKeyTurn: 0,
+          mouseAim: unit.aimPoint,
+          turretPivot: (slotIndex) => turretPivotWorld(tank, unit.sim, slotIndex),
+          bounds: innerBoundsOf(this.map),
+          obstacles: [],
+          hullRadius: HULL_RADIUS,
+        });
+        this.resolveTankWalls(unit.key);
+        if (isLethalAtPoint(this.map, unit.sim.x, unit.sim.y)) {
+          this.events.push({ type: 'lethal', owner: unit.key, x: unit.sim.x, y: unit.sim.y });
+          this.explodeTank(unit.key);
+        }
+        continue;
+      }
+      const decision = unit.botDecision;
+      // 无 AI 控制器的单位保持旧行为：车体不动，但炮塔自动瞄准最近的敌对单位（供平衡 / 回归测试）
+      let aimPoint: Point | null = decision?.aimPoint ?? null;
+      if (!unit.bot) aimPoint = this.nearestOpponentPoint(unit);
+      unit.aimPoint = aimPoint;
+      const lock = this.refreshChargeLock(tank);
+      if (lock) unit.aimPoint = { x: lock.x, y: lock.y };
+      stepVehicle(unit.sim, {
+        dt,
+        hullMode: 'wasd',
+        turretMode: 'mouse',
+        hull: unit.hullDyn,
+        moveSpeedScale: tank.chargeActive ? TURRET_CHARGE_MOVE_DEBUFF : 1,
+        turretSlots: [unit.platformDyn],
+        platform: unit.platformDyn,
+        trackGauge: TRACK_GAUGE,
+        chassisIntent: decision?.intent ?? ZERO_INTENT,
+        turretKeyTurn: 0,
+        mouseAim: unit.aimPoint,
+        turretPivot: (slotIndex) => turretPivotWorld(tank, unit.sim, slotIndex),
+        bounds: innerBoundsOf(this.map),
+        obstacles: [],
+        hullRadius: HULL_RADIUS,
+      });
+      // 旧行为兜底：无 AI 控制器的测试单位不做墙体推挤 / 致命地形结算（保持测试摆位）
+      if (!unit.bot) continue;
+      this.resolveTankWalls(unit.key);
+      if (isLethalAtPoint(this.map, unit.sim.x, unit.sim.y)) {
+        this.events.push({ type: 'lethal', owner: unit.key, x: unit.sim.x, y: unit.sim.y });
+        this.explodeTank(unit.key);
+        continue;
+      }
+      const avgTrack = (Math.abs(unit.sim.leftTrackV) + Math.abs(unit.sim.rightTrackV)) / 2;
+      const dir = unit.sim.leftTrackV + unit.sim.rightTrackV >= 0 ? 1 : -1;
+      tank.motionPhase += avgTrack * dt * dir;
+    }
+    this.separateTanks();
+  }
+
+  /* ───── 星阶：刷新 / 拾取 / 溢出 ───── */
+
+  /** 推进星辉超载与团队转移窗口的计时（超时自动把溢出星转为超载） */
+  private stepStarTimers(): void {
+    for (const unit of this.units) {
+      const tank = unit.tank;
+      if (tank.overdriveActive && this.simTime >= tank.overdriveUntil) {
+        tank.overdriveActive = false;
+        tank.overdriveUntil = 0;
+        this.syncTankDynamics(unit.key);
+      }
+      if (tank.pendingOverflowStars > 0 && this.simTime >= tank.pendingOverflowUntil) {
+        tank.pendingOverflowStars = 0;
+        tank.pendingOverflowUntil = 0;
+        this.startOverdrive(unit.key, tank);
+      }
+    }
+  }
+
+  /** 推进星场刷新与拾取结算：拾取按最近距离竞争，同一帧可多车各拿一颗不同的星 */
+  private stepStars(): void {
+    for (const ev of this.stars.step(this.simTime)) {
+      if (ev.type === 'starSpawn') {
+        this.events.push({
+          type: 'starSpawn',
+          starId: ev.pickup.id,
+          x: ev.pickup.x,
+          y: ev.pickup.y,
+          pair: ev.pickup.pair,
+        });
+      } else {
+        this.events.push({ type: 'starExpire', starId: ev.pickup.id, x: ev.pickup.x, y: ev.pickup.y });
+      }
+    }
+    const picks = this.stars.collectAll(
+      this.simTime,
+      this.units.map((unit) => ({ id: unit.key, x: unit.sim.x, y: unit.sim.y, alive: unit.tank.alive })),
+    );
+    for (const pick of picks) {
+      if (!this.findUnit(pick.ownerId)) continue;
+      this.acquireStar(pick.ownerId, pick.pickup);
+    }
+  }
+
+  /** 拾取一颗星：未满 3 星 → 永久 +1 星阶；满 3 星 → 进入溢出流程 */
+  private acquireStar(key: TankKey, pickup: StarPickup): void {
+    const tank = this.unitByKey(key).tank;
+    const overflow = tank.starLevel >= STAR_MAX_LEVEL;
+    if (overflow) {
+      this.grantOverflowStar(key, tank);
+    } else {
+      applyTankStarLevel(tank, tank.starLevel + 1);
+      this.syncTankDynamics(key);
+    }
+    this.events.push({
+      type: 'starPickup',
+      owner: key,
+      starId: pickup.id,
+      x: pickup.x,
+      y: pickup.y,
+      level: tank.starLevel,
+      overflow,
+    });
+  }
+
+  /**
+   * 满星溢出：
+   * - 单人 / 1v1：直接转为 30s 星辉超载；
+   * - 团队模式：先进入 20s 待转移窗口，窗口结束自动转为超载
+   *   （或由 transferOverflowStar 转给队友）。
+   */
+  private grantOverflowStar(key: TankKey, tank: TankRuntime): void {
+    if (this.starTeamMode) {
+      tank.pendingOverflowStars += 1;
+      tank.pendingOverflowUntil = this.simTime + STAR_RULES.overflowTransferWindow;
+      return;
+    }
+    this.startOverdrive(key, tank);
+  }
+
+  /** 启动 / 刷新星辉超载（重复拾取只刷新持续时间，不叠加倍率） */
+  private startOverdrive(key: TankKey, tank: TankRuntime): void {
+    tank.overdriveUntil = this.simTime + STAR_RULES.overdriveDuration;
+    tank.overdriveActive = true;
+    this.syncTankDynamics(key);
+    const unit = this.unitByKey(key);
+    this.events.push({
+      type: 'starOverdrive',
+      owner: key,
+      x: unit.sim.x,
+      y: unit.sim.y,
+      duration: STAR_RULES.overdriveDuration,
+    });
+  }
+
+  /**
+   * 团队模式：把 from 的一颗待转移溢出星转给队友 to。
+   * 成功条件：starAllies[from] === to，且 from 正处在转移窗口内。
+   */
+  transferOverflowStar(from: TankKey, to: TankKey): boolean {
+    if (from === to) return false;
+    if (this.starAllies[from] !== to) return false;
+    const holderUnit = this.findUnit(from);
+    const targetUnit = this.findUnit(to);
+    if (!holderUnit || !targetUnit) return false;
+    const holder = holderUnit.tank;
+    const target = targetUnit.tank;
+    if (holder.pendingOverflowStars <= 0) return false;
+    if (this.simTime > holder.pendingOverflowUntil) return false;
+    if (!target.alive) return false;
+
+    holder.pendingOverflowStars -= 1;
+    if (holder.pendingOverflowStars === 0) holder.pendingOverflowUntil = 0;
+
+    if (target.starLevel < STAR_MAX_LEVEL) {
+      applyTankStarLevel(target, target.starLevel + 1);
+      this.syncTankDynamics(to);
+    } else {
+      this.startOverdrive(to, target);
+    }
+    this.events.push({
+      type: 'starTransfer',
+      from,
+      to,
+      x: targetUnit.sim.x,
+      y: targetUnit.sim.y,
+      level: target.starLevel,
+    });
+    return true;
+  }
+
   /** 推进双方基地全部防御炮塔，把开火炮弹并入既有弹道系统（与坦克炮弹同口径飞行 / 撞墙 / 命中） */
   private stepBaseTurrets(dt: number): void {
-    const targets: BaseTurretTarget[] = [
-      { id: 'player', side: 'player', x: this.playerSim.x, y: this.playerSim.y, alive: this.player.alive },
-      { id: 'enemy', side: 'enemy', x: this.enemySim.x, y: this.enemySim.y, alive: this.enemy.alive },
-    ];
+    const targets: BaseTurretTarget[] = this.units
+      .filter((unit) => unit.tank.alive)
+      .map((unit) => ({
+        id: unit.key,
+        side: unit.side,
+        x: unit.sim.x,
+        y: unit.sim.y,
+        alive: true,
+      }));
     const battle = this.baseBattle;
     const aliveBefore = { player: battle.bases.player.alive, enemy: battle.bases.enemy.alive };
     const shots = battle.step(dt, targets, this.rng);
@@ -792,6 +1530,7 @@ export class GameSim {
     for (const s of shots) {
       this.shells.push({
         ownerKey: s.ownerSide,
+        ownerSide: s.ownerSide,
         slotIndex: -1 - s.turretIndex,
         baseTurretIndex: s.turretIndex,
         weaponId: s.weaponId,
@@ -816,72 +1555,95 @@ export class GameSim {
 
   /** 按当前坦克组装状态重算车体 / 共用平台动力学（探测器被打掉或重生恢复后调用） */
   private syncTankDynamics(key: TankKey): void {
-    const tank = key === 'player' ? this.player : this.enemy;
-    const hull = hullDynamicsOf(tank);
-    const platform = platformDynamicsOf(tank);
-    if (key === 'player') {
-      this.playerHullDyn = hull;
-      this.playerPlatformDyn = platform;
-    } else {
-      this.enemyHullDyn = hull;
-      this.enemyPlatformDyn = platform;
-    }
+    const unit = this.findUnit(key);
+    if (!unit) return;
+    unit.hullDyn = hullDynamicsOf(unit.tank);
+    unit.platformDyn = platformDynamicsOf(unit.tank);
   }
 
   /**
-   * 步进双方转盘探测器（src/turret/detector.ts）：
-   * 探测原点与朝向随共用转盘（转盘中心 = 车体中心，角度 = 平台角）；
-   * 目标 = 对方坦克（存活时）+ 对方基地核心（基地系统启用且存活时）；
-   * 每帧接触与扫描形态（红外光束 / 雷达圆波）存入 tank.detector.frame 供渲染与读数使用。
-   * 按键系统：玩家按住 detectorHeld（操控方案 detector 键，默认 F）才探测，松开 / 到点进入冷却；
-   * 冷却结束需松开再按（新的按下沿）才会再次激活；被打掉后按键无效。
+   * 步进全部转盘探测器（src/turret/detector.ts）：
+   * 探测原点与朝向随共用转盘；目标 = 全部敌对单位 + 敌方基地 + 星道具。
    */
   private stepDetectors(dt: number, input: StepInput): void {
-    const keys: readonly TankKey[] = ['player', 'enemy'];
-    for (const key of keys) {
-      const tank = key === 'player' ? this.player : this.enemy;
-      const sim = key === 'player' ? this.playerSim : this.enemySim;
+    for (const unit of this.units) {
+      const tank = unit.tank;
+      const sim = unit.sim;
       const det = tank.detector;
       if (!det) continue;
       if (!tank.alive) {
         det.frame = null;
+        tank.chargeLock = null;
         continue;
       }
       const platform: DetectorPlatform = {
         x: sim.x,
         y: sim.y,
         angle: sim.turrets[0]?.angle ?? sim.hullAngle,
-        ownerSide: key,
+        ownerSide: unit.side,
       };
       const targets: DetectorTarget[] = [];
-      const otherKey: TankKey = key === 'player' ? 'enemy' : 'player';
-      const other = otherKey === 'player' ? this.player : this.enemy;
-      const otherSim = otherKey === 'player' ? this.playerSim : this.enemySim;
-      if (other.alive) {
+      for (const other of this.units) {
+        if (other.key === unit.key || !other.tank.alive) continue;
         targets.push({
-          id: `${otherKey}-tank`,
-          side: otherKey,
-          x: otherSim.x,
-          y: otherSim.y,
-          heading: otherSim.hullAngle,
-          turretHeading: otherSim.turrets[0]?.angle ?? otherSim.hullAngle,
+          id: `${other.key}-tank`,
+          category: 'vehicle',
+          side: other.side,
+          x: other.sim.x,
+          y: other.sim.y,
+          heading: other.sim.hullAngle,
+          turretHeading: other.sim.turrets[0]?.angle ?? other.sim.hullAngle,
           alive: true,
         });
       }
-      if (this.baseBattle.active && this.baseBattle.bases[otherKey].alive) {
-        const center = this.baseBattle.placements[otherKey].center;
+      const enemySide: BaseSide = unit.side === 'player' ? 'enemy' : 'player';
+      if (this.baseBattle.active && this.baseBattle.bases[enemySide].alive) {
+        const center = this.baseBattle.placements[enemySide].center;
         targets.push({
-          id: `${otherKey}-base`,
-          side: otherKey,
+          id: `${enemySide}-base`,
+          category: 'base',
+          side: enemySide,
           x: center.x,
           y: center.y,
           heading: 0,
           alive: true,
         });
       }
-      const held = key === 'player' ? input.detectorHeld === true : input.enemyDetectorHeld === true;
+      for (const pickup of this.stars.activePickups) {
+        targets.push({
+          id: `star:${pickup.id}`,
+          category: 'star',
+          x: pickup.x,
+          y: pickup.y,
+          heading: 0,
+          alive: true,
+        });
+      }
+      const held = unit.isPlayer
+        ? input.detectorHeld === true
+        : unit.botDecision?.wantsDetector === true || input.enemyDetectorHeld === true;
       det.frame = stepDetector(det.state, det.spec, platform, targets, this.map, dt, held);
     }
+  }
+
+  /* ───────────── 蓄力锁定（探测器 → 蓄力自瞄） ───────────── */
+
+  /**
+   * 刷新某坦克的蓄力锁定（探测器接触 → 蓄力瞄准点）：
+   * - 只有“存活 + 正在蓄力 + 探测器完好”时尝试；
+   * - selectChargeLock 按探测器种类挑选新鲜车辆接触：
+   *   红外无 IFF 锁 unknown 车辆、雷达只锁 enemy；
+   *   星 / 基地接触永不参与锁定；
+   * - 结果同步写入 tank.chargeLock（供渲染 / HUD / 调试读取），返回锁定点（null = 无锁定）。
+   */
+  private refreshChargeLock(tank: TankRuntime): ChargeLockResult | null {
+    const det = tank.detector;
+    const lock =
+      tank.alive && tank.chargeActive && det && isDetectorOperational(det.state)
+        ? selectChargeLock(det.frame)
+        : null;
+    tank.chargeLock = lock;
+    return lock;
   }
 
   /* ───────────── 玩家炮台微自动吸附 ───────────── */
@@ -892,21 +1654,25 @@ export class GameSim {
    */
   playerAssistedAim(_slotIndex: number, mouseAim: Point | null): TurretAimAssistResult | null {
     if (!mouseAim) return null;
-    // 全部炮塔共用一块转动平台：瞄准基准取首个已装炮塔的安装座（与 stepPlayerHull 的平台步进基准一致）
-    const leadSlot = this.player.turrets[0]?.slotIndex ?? 0;
-    const pivot = turretPivotWorld(this.player, this.playerSim, leadSlot);
+    if (!this.player.alive) return applyTurretAimAssist(mouseAim, null, DEFAULT_TURRET_AIM_ASSIST);
+    const playerUnit = this.playerUnit;
+    const leadSlot = playerUnit.tank.turrets[0]?.slotIndex ?? 0;
+    const pivot = turretPivotWorld(playerUnit.tank, playerUnit.sim, leadSlot);
     return this.assistAimFromPivot(pivot, mouseAim);
   }
 
-  /** 以炮塔枢轴为基准计算吸附后的瞄准点：只对存活且弹道无遮挡的敌方生效 */
+  /** 以炮塔枢轴为基准计算吸附后的瞄准点：对最近的存活且弹道无遮挡的敌方单位生效 */
   private assistAimFromPivot(pivot: Point, mouseAim: Point): TurretAimAssistResult {
     let target: Point | null = null;
-    if (this.player.alive && this.enemy.alive) {
-      const ex = this.enemySim.x;
-      const ey = this.enemySim.y;
-      // 炮口到敌方中心被墙体截断时不吸附（己方基地城墙不挡己方炮弹）；避免把准星吸向打不到的目标
-      if (raycastBulletWallDistance(this.map, pivot.x, pivot.y, ex, ey, 'player') === null) {
-        target = { x: ex, y: ey };
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const unit of this.units) {
+      if (unit.side !== 'enemy' || !unit.tank.alive) continue;
+      const d = Math.hypot(unit.sim.x - pivot.x, unit.sim.y - pivot.y);
+      if (d >= bestDist) continue;
+      // 炮口到敌方中心被墙体截断时不吸附（己方基地城墙不挡己方炮弹）
+      if (raycastBulletWallDistance(this.map, pivot.x, pivot.y, unit.sim.x, unit.sim.y, 'player') === null) {
+        target = { x: unit.sim.x, y: unit.sim.y };
+        bestDist = d;
       }
     }
     return applyTurretAimAssist(mouseAim, target, DEFAULT_TURRET_AIM_ASSIST);
@@ -926,7 +1692,7 @@ export class GameSim {
 
   /** 某坦克主武器当前瞄准点（副武器向它微微靠拢） */
   private aimPointOf(key: TankKey): Point | null {
-    return key === 'player' ? this.playerAimPoint : this.enemyAimPoint;
+    return this.findUnit(key)?.aimPoint ?? null;
   }
 
   /**
@@ -954,8 +1720,10 @@ export class GameSim {
 
   /** 对外查询某坦克某炮位当前开火方向角（供渲染炮口朝向与实际开火保持一致） */
   weaponFiringAngle(key: TankKey, slotIndex: number): number {
-    const tank = key === 'player' ? this.player : this.enemy;
-    const sim = key === 'player' ? this.playerSim : this.enemySim;
+    const unit = this.findUnit(key);
+    if (!unit) return 0;
+    const tank = unit.tank;
+    const sim = unit.sim;
     const ts = sim.turrets.find((t) => t.slotIndex === slotIndex);
     if (!ts) return sim.turrets[0]?.angle ?? sim.hullAngle;
     const turret = tank.turrets.find((t) => t.slotIndex === slotIndex);
@@ -966,49 +1734,54 @@ export class GameSim {
   /* ───────────── 车体运动 ───────────── */
 
   private stepPlayerHull(dt: number, input: StepInput): void {
-    const tank = this.player;
-    const sim = this.playerSim;
+    const unit = this.playerUnit;
+    const tank = unit.tank;
+    const sim = unit.sim;
     if (!tank.alive) {
-      this.playerAimPoint = null;
+      unit.aimPoint = null;
+      tank.chargeLock = null;
       return;
     }
-    this.playerAimPoint = null;
+    unit.aimPoint = null;
 
     stepVehicle(sim, {
       dt,
       hullMode: 'wasd',
       turretMode: 'mouse',
-      hull: this.playerHullDyn,
-      turretSlots: [this.playerPlatformDyn],
-      platform: this.playerPlatformDyn,
+      hull: unit.hullDyn,
+      moveSpeedScale: tank.chargeActive ? TURRET_CHARGE_MOVE_DEBUFF : 1,
+      turretSlots: [unit.platformDyn],
+      platform: unit.platformDyn,
       trackGauge: TRACK_GAUGE,
       chassisIntent: input.chassisIntent,
       turretKeyTurn: 0,
       mouseAim: input.mouseAim,
       resolveMouseAim: (_slotIndex, pivot) => {
+        // 蓄力锁定：蓄力中且探测器有新鲜车辆接触 → 自瞄锁定点优先于鼠标点
+        const lock = this.refreshChargeLock(tank);
+        if (lock) {
+          unit.aimPoint = { x: lock.x, y: lock.y };
+          return unit.aimPoint;
+        }
         if (!input.mouseAim) return null;
         const aim = this.assistAimFromPivot(pivot, input.mouseAim);
-        // 记录主武器当前瞄准点（微自动吸附后的点），供副武器开火时微微向它靠拢
-        this.playerAimPoint = aim;
+        unit.aimPoint = aim;
         return aim;
       },
-      // 全部炮塔共用一块转动平台：瞄准基准取首个已装炮塔的安装座（安装座随平台一起公转）
       turretPivot: (slotIndex) => turretPivotWorld(tank, sim, slotIndex),
       bounds: innerBoundsOf(this.map),
       obstacles: [],
       hullRadius: HULL_RADIUS,
     });
 
-    this.resolveTankWalls('player');
-    this.separateTanks();
+    this.resolveTankWalls(unit.key);
 
     if (isLethalAtPoint(this.map, sim.x, sim.y)) {
-      this.events.push({ type: 'lethal', owner: 'player', x: sim.x, y: sim.y });
-      this.explodeTank('player');
+      this.events.push({ type: 'lethal', owner: unit.key, x: sim.x, y: sim.y });
+      this.explodeTank(unit.key);
       return;
     }
 
-    // 履带/轮胎滚动相位：取两侧履带速度绝对均值，原地转向也能驱动贴图滚动
     const avgTrack = (Math.abs(sim.leftTrackV) + Math.abs(sim.rightTrackV)) / 2;
     const dir = sim.leftTrackV + sim.rightTrackV >= 0 ? 1 : -1;
     tank.motionPhase += avgTrack * dt * dir;
@@ -1016,8 +1789,9 @@ export class GameSim {
 
   /** 车体与地图墙体 / 基地核心的碰撞解算（己方基地城墙不阻挡己方坦克） */
   private resolveTankWalls(key: TankKey): void {
-    const sim = key === 'player' ? this.playerSim : this.enemySim;
-    const res = resolveHullAgainstMap(this.map, sim.x, sim.y, HULL_RADIUS, key);
+    const unit = this.unitByKey(key);
+    const sim = unit.sim;
+    const res = resolveHullAgainstMap(this.map, sim.x, sim.y, HULL_RADIUS, unit.side);
     let px = res.x;
     let py = res.y;
     let pushX = res.pushX;
@@ -1050,88 +1824,31 @@ export class GameSim {
     sim.y = py;
   }
 
+  /** 多车互相碰撞分离：任何两个存活单位都保持最小间距（双向推开） */
   private separateTanks(): void {
-    if (!this.enemy.alive) return;
-    const dx = this.playerSim.x - this.enemySim.x;
-    const dy = this.playerSim.y - this.enemySim.y;
-    const d = Math.hypot(dx, dy);
-    if (d >= TANK_MIN_DISTANCE) return;
-    if (d < 1e-4) {
-      this.playerSim.x += TANK_MIN_DISTANCE;
-    } else {
-      const push = TANK_MIN_DISTANCE - d;
-      this.playerSim.x += (dx / d) * push;
-      this.playerSim.y += (dy / d) * push;
-    }
-    const res = resolveHullAgainstMap(this.map, this.playerSim.x, this.playerSim.y, HULL_RADIUS, 'player');
-    let px = res.x;
-    let py = res.y;
-    const baseRes = this.baseBattle.resolveHull(px, py, HULL_RADIUS);
-    if (baseRes.hit) {
-      px = baseRes.x;
-      py = baseRes.y;
-    }
-    this.playerSim.x = px;
-    this.playerSim.y = py;
-  }
-
-  private stepEnemyHull(dt: number, input: StepInput): void {
-    const tank = this.enemy;
-    const sim = this.enemySim;
-    if (!tank.alive) {
-      this.enemyAimPoint = null;
-      return;
-    }
-
-    // 联机模式：敌方由远程玩家驾驶，使用远程输入替代本地 AI
-    if (input.enemyControlled) {
-      this.enemyAimPoint = input.enemyMouseAim ?? null;
-      stepVehicle(sim, {
-        dt,
-        hullMode: 'wasd',
-        turretMode: 'mouse',
-        hull: this.enemyHullDyn,
-        turretSlots: [this.enemyPlatformDyn],
-        platform: this.enemyPlatformDyn,
-        trackGauge: TRACK_GAUGE,
-        chassisIntent: input.enemyChassisIntent ?? ZERO_INTENT,
-        turretKeyTurn: 0,
-        mouseAim: input.enemyMouseAim ?? null,
-        turretPivot: (slotIndex) => turretPivotWorld(tank, sim, slotIndex),
-        bounds: innerBoundsOf(this.map),
-        obstacles: [],
-        hullRadius: HULL_RADIUS,
-      });
-      this.resolveTankWalls('enemy');
-      if (isLethalAtPoint(this.map, sim.x, sim.y)) {
-        this.events.push({ type: 'lethal', owner: 'enemy', x: sim.x, y: sim.y });
-        this.explodeTank('enemy');
-        return;
+    const alive = this.units.filter((unit) => unit.tank.alive);
+    for (let i = 0; i < alive.length; i += 1) {
+      for (let j = i + 1; j < alive.length; j += 1) {
+        const a = alive[i]!;
+        const b = alive[j]!;
+        const dx = b.sim.x - a.sim.x;
+        const dy = b.sim.y - a.sim.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= TANK_MIN_DISTANCE) continue;
+        const push = (TANK_MIN_DISTANCE - d) / 2;
+        if (d < 1e-4) {
+          a.sim.x -= TANK_MIN_DISTANCE / 2;
+          b.sim.x += TANK_MIN_DISTANCE / 2;
+        } else {
+          a.sim.x -= (dx / d) * push;
+          a.sim.y -= (dy / d) * push;
+          b.sim.x += (dx / d) * push;
+          b.sim.y += (dy / d) * push;
+        }
+        this.resolveTankWalls(a.key);
+        this.resolveTankWalls(b.key);
       }
-      const avgTrack = (Math.abs(sim.leftTrackV) + Math.abs(sim.rightTrackV)) / 2;
-      const dir = sim.leftTrackV + sim.rightTrackV >= 0 ? 1 : -1;
-      tank.motionPhase += avgTrack * dt * dir;
-      return;
     }
-
-    this.enemyAimPoint = this.player.alive ? { x: this.playerSim.x, y: this.playerSim.y } : null;
-    stepVehicle(sim, {
-      dt,
-      hullMode: 'wasd',
-      turretMode: 'mouse',
-      hull: this.enemyHullDyn,
-      turretSlots: [this.enemyPlatformDyn],
-      platform: this.enemyPlatformDyn,
-      trackGauge: TRACK_GAUGE,
-      chassisIntent: ZERO_INTENT,
-      turretKeyTurn: 0,
-      mouseAim: this.player.alive ? { x: this.playerSim.x, y: this.playerSim.y } : null,
-      // 全部炮塔共用一块转动平台：瞄准基准取首个已装炮塔的安装座（安装座随平台一起公转）
-      turretPivot: (slotIndex) => turretPivotWorld(tank, sim, slotIndex),
-      bounds: innerBoundsOf(this.map),
-      obstacles: [],
-      hullRadius: HULL_RADIUS,
-    });
   }
 
   /* ───────────── 武器开火 / 换弹 / 机械反馈 ───────────── */
@@ -1141,8 +1858,20 @@ export class GameSim {
     sim: VehicleSimState,
     dt: number,
     wantsFire: (turret: TurretRuntime, ts: TurretSimState) => boolean,
+    wantsCharge: (turret: TurretRuntime, ts: TurretSimState) => boolean,
     aimPoint: Point | null,
   ): void {
+    // 星阶 / 星辉超载：缩短装填与射击间隔
+    // （不影响单发伤害与穿深，避免跨过穿深阈值）
+    const cadence = starReloadMultiplier(tank.starLevel, tank.overdriveActive);
+
+    // 0. 炮台平台蓄力：共享弹库 / 共享冷却 / 所有武器同帧齐射
+    // 蓄力锁定：蓄力中若探测器有新鲜车辆接触，齐射基准射向使用锁定点
+    // （副武器汇聚同口径）
+    const chargeLock = this.refreshChargeLock(tank);
+    const chargeAimPoint = chargeLock ? { x: chargeLock.x, y: chargeLock.y } : aimPoint;
+    this.stepTankCharge(tank, sim, dt, wantsCharge, cadence, chargeAimPoint);
+
     for (const turret of tank.turrets) {
       const ts = sim.turrets.find((t) => t.slotIndex === turret.slotIndex) ?? null;
 
@@ -1154,6 +1883,15 @@ export class GameSim {
           turret.reloadLeft = 0;
           turret.ammo = turret.weapon ? turret.weapon.magazineSize : 0;
           turret.cooldown = 0;
+          // 换弹完成事件：表现层据此做上膛顿挫（轻微镜头 / 准星回弹），不影响任何战斗数值
+          if (turret.weapon) {
+            this.events.push({
+              type: 'reloadEnd',
+              owner: tank.key,
+              slotIndex: turret.slotIndex,
+              weaponId: turret.weapon.id,
+            });
+          }
         }
       } else if (turret.cooldown > EPS) {
         turret.cooldown = Math.max(0, turret.cooldown - dt);
@@ -1164,83 +1902,372 @@ export class GameSim {
       if (turret.feedback && turret.weapon) {
         const w = turret.weapon;
         const reloading = turret.reloadLeft > EPS;
+        const effectiveReload = Math.max(0.05, w.reloadTime * cadence);
         turret.feedback.setReloadState({
           active: reloading,
-          progress: reloading ? Math.min(1, Math.max(0, 1 - turret.reloadLeft / Math.max(0.05, w.reloadTime))) : 1,
+          progress: reloading ? Math.min(1, Math.max(0, 1 - turret.reloadLeft / effectiveReload)) : 1,
         });
         turret.fireState = turret.feedback.update(dt);
       }
 
-      // 3. 开火判定
+      // 3. 平台蓄力期间所有武器停火，等待统一齐射
+      if (tank.chargeActive) continue;
+
+      // 4. 普通开火判定（点射使用普通弹匣，与蓄力弹库完全分开）
       if (!tank.alive || !turret.weapon || !ts) continue;
       if (turret.reloadLeft > EPS || turret.cooldown > EPS || turret.ammo <= 0) continue;
       if (!wantsFire(turret, ts)) continue;
+      this.fireOrdinaryShot(tank, sim, turret, ts, aimPoint, cadence);
+    }
+  }
 
+  /** 平台蓄力可用炮塔列表（装有武器且配置了蓄力参数） */
+  private chargeTurretsOf(
+    tank: TankRuntime,
+    sim: VehicleSimState,
+  ): Array<{ turret: TurretRuntime; ts: TurretSimState }> {
+    const out: Array<{ turret: TurretRuntime; ts: TurretSimState }> = [];
+    for (const turret of tank.turrets) {
+      if (!turret.weapon || !getTurretChargeSpec(turret.weaponId)) continue;
+      const ts = sim.turrets.find((t) => t.slotIndex === turret.slotIndex);
+      if (ts) out.push({ turret, ts });
+    }
+    return out;
+  }
+
+  /**
+   * 炮台平台蓄力状态机：
+   * - 蓄力弹库与普通弹匣独立：只要平台活着、弹库有弹、冷却结束即可开始；普通武器换弹不会阻止蓄力；
+   * - 平台所有武器按各自 chargeTime 一起充能，平台满蓄时长取最长的那门武器；
+   * - 松开蓄力键 / 满蓄保持超时 → 平台所有武器同帧释放，消耗 1 发蓄力弹，进入共享冷却；
+   * - 冷却结束后必须松开再按（新的按下沿）才会再次启动。
+   */
+  private stepTankCharge(
+    tank: TankRuntime,
+    sim: VehicleSimState,
+    dt: number,
+    wantsCharge: (turret: TurretRuntime, ts: TurretSimState) => boolean,
+    cadence: number,
+    aimPoint: Point | null,
+  ): void {
+    const EPS = 1e-9;
+    // 0.1 共享冷却推进 / 弹库补弹
+    if (tank.chargeCooldown > EPS) {
+      tank.chargeCooldown = Math.max(0, tank.chargeCooldown - dt);
+      if (tank.chargeCooldown <= EPS) {
+        tank.chargeCooldown = 0;
+        tank.chargeCooldownDuration = 0;
+        tank.chargeAmmo = tank.chargeAmmoMax;
+      }
+    }
+
+    const chargeTurrets = this.chargeTurretsOf(tank, sim);
+    if (!tank.alive || chargeTurrets.length === 0) {
+      this.cancelTankCharge(tank);
+      tank.chargeHeld = false;
+      return;
+    }
+    const held = chargeTurrets.some(({ turret, ts }) => wantsCharge(turret, ts));
+    const canStart = tank.chargeAmmo > 0 && tank.chargeCooldown <= EPS;
+
+    if (tank.chargeActive) {
+      if (!held) {
+        this.releaseTankCharge(tank, sim, chargeTurrets, cadence, aimPoint);
+        tank.chargeHeld = false;
+        return;
+      }
+      const before = tank.charge;
+      tank.charge = Math.min(tank.chargeDuration, tank.charge + dt);
+      if (before < tank.chargeDuration - EPS && tank.charge >= tank.chargeDuration - EPS) {
+        for (const { turret } of chargeTurrets) {
+          this.events.push({
+            type: 'chargeReady',
+            owner: tank.key,
+            slotIndex: turret.slotIndex,
+            weaponId: turret.weapon!.id,
+          });
+        }
+      }
+      if (tank.charge >= tank.chargeDuration - EPS) {
+        tank.charge = tank.chargeDuration;
+        tank.chargeFullHeld += dt;
+        if (tank.chargeFullHeld >= tank.chargeFullHoldLimit - EPS) {
+          this.releaseTankCharge(tank, sim, chargeTurrets, cadence, aimPoint);
+        }
+      }
+      tank.chargeHeld = held;
+      return;
+    }
+
+    // 冷却结束 / 弹库为空时，必须松开再按才能再次启动
+    if (!held || !canStart || tank.chargeHeld) {
+      tank.chargeHeld = held;
+      return;
+    }
+
+    let duration = 0;
+    let fullHold = 0;
+    for (const { turret } of chargeTurrets) {
+      const spec = getTurretChargeSpec(turret.weaponId)!;
+      duration = Math.max(duration, spec.chargeTime / this.chargeRateScaleOf(turret));
+      fullHold = Math.max(fullHold, spec.fullHoldTime);
+    }
+    if (duration <= 0) return;
+
+    tank.chargeActive = true;
+    tank.charge = Math.min(duration, dt);
+    tank.chargeDuration = duration;
+    tank.chargeFullHoldLimit = Math.max(0.05, fullHold);
+    tank.chargeFullHeld = 0;
+    tank.chargeHeld = held;
+    for (const { turret } of chargeTurrets) {
+      const spec = getTurretChargeSpec(turret.weaponId)!;
+      this.events.push({
+        type: 'chargeStart',
+        owner: tank.key,
+        slotIndex: turret.slotIndex,
+        weaponId: turret.weapon!.id,
+        chargeTime: spec.chargeTime / this.chargeRateScaleOf(turret),
+      });
+    }
+  }
+
+  /** 取消平台蓄力（死亡 / 无蓄力武器），不触发冷却、不消耗弹库 */
+  private cancelTankCharge(tank: TankRuntime): void {
+    tank.charge = 0;
+    tank.chargeDuration = 0;
+    tank.chargeFullHoldLimit = 0;
+    tank.chargeActive = false;
+    tank.chargeFullHeld = 0;
+    tank.chargeLock = null;
+  }
+
+  /**
+   * 释放平台蓄力：平台所有武器同帧发射各自弹幕。
+   * 只消耗 1 发炮台专属蓄力弹，不消耗普通弹药、不触发普通换弹。
+   * 共享冷却取本次参与武器中最长的一条（并计入副武器射速惩罚）。
+   */
+  private releaseTankCharge(
+    tank: TankRuntime,
+    sim: VehicleSimState,
+    chargeTurrets: Array<{ turret: TurretRuntime; ts: TurretSimState }>,
+    cadence: number,
+    aimPoint: Point | null,
+  ): void {
+    const chargeElapsed = tank.charge;
+    if (chargeElapsed < TURRET_CHARGE_MIN_HOLD) {
+      this.cancelTankCharge(tank);
+      return;
+    }
+
+    let firedAny = false;
+    let sharedCooldown = 0;
+    for (const { turret, ts } of chargeTurrets) {
       const w = turret.weapon;
+      if (!w) continue;
+      const spec = getTurretChargeSpec(turret.weaponId)!;
+      const rateScale = this.chargeRateScaleOf(turret);
+      const turretDuration = Math.max(1e-9, spec.chargeTime / rateScale);
+      const ratio = Math.min(1, Math.max(0, chargeElapsed / turretDuration));
+      const shots = Math.max(spec.minShots, chargeShotCountByRatio(spec, ratio));
+
       const pivot = turretPivotWorld(tank, sim, turret.slotIndex);
       const muzzleLocal = WEAPON_MODELS[w.id].muzzle;
       const muzzleDist = Math.max(0.25, muzzleLocal[0] * turret.sizeScale * tank.cellsPerMaster);
-      // 主武器按平台角开火；副武器以主武器射击方向为准，微微向主武器瞄准点靠拢
       const fireAngle = this.turretFiringAngle(tank, sim, turret, ts, aimPoint);
-      const spreadRad = this.deterministic ? 0 : degToRad((Math.random() * 2 - 1) * w.spreadDeg);
-      const shotAngle = fireAngle + spreadRad;
       const x = pivot.x + Math.cos(fireAngle) * muzzleDist;
       const y = pivot.y + Math.sin(fireAngle) * muzzleDist;
-      const v0 = w.muzzleVelocity;
-
-      this.shells.push({
-        ownerKey: tank.key,
-        slotIndex: turret.slotIndex,
-        weaponId: w.id,
-        weapon: w,
-        x,
-        y,
-        vx: Math.cos(shotAngle) * v0,
-        vy: Math.sin(shotAngle) * v0,
-        traveled: 0,
-        maxDistance: maxFlightDistance(w),
-      });
-      turret.ammo -= 1;
-      turret.feedback?.onShot();
-      if (tank.key === 'player') this.stats.shots += 1;
-      else this.stats.enemyShots += 1;
-
-      if (turret.ammo <= 0) {
-        const reloadTime = Math.max(0, w.reloadTime);
-        turret.reloadLeft = reloadTime;
-        if (reloadTime <= 0) turret.ammo = w.magazineSize;
-        else {
-          this.events.push({
-            type: 'reloadStart',
-            owner: tank.key,
-            slotIndex: turret.slotIndex,
-            weaponId: w.id,
-            reloadTime,
-          });
-        }
-      } else {
-        turret.cooldown = Math.max(0, w.fireInterval);
+      // 蓄力弹是独立弹种：伤害 / 穿深 / 弹速均按该武器的蓄力参数折算
+      const salvoWeapon: WeaponSpec = {
+        ...w,
+        damage: w.damage * spec.damageScale,
+        penetration: w.penetration * spec.penetrationScale,
+        muzzleVelocity: w.muzzleVelocity * spec.speedScale,
+      };
+      const offsets = chargeFanOffsets(shots, spec.spreadDeg, this.deterministic, Math.random, spec.pattern);
+      for (const offset of offsets) {
+        const angle = fireAngle + offset;
+        this.spawnTankShell(tank, turret, salvoWeapon, x, y, angle, spec.visual);
+        this.events.push({
+          type: 'shot',
+          owner: tank.key,
+          slotIndex: turret.slotIndex,
+          weaponId: w.id,
+          x,
+          y,
+          angle,
+        });
       }
 
+      turret.feedback?.onShot();
+      if (this.findUnit(tank.key)?.side === 'player') this.stats.shots += shots;
+      else this.stats.enemyShots += shots;
+      sharedCooldown = Math.max(sharedCooldown, (spec.cooldown * cadence) / rateScale);
+      firedAny = true;
+
       this.events.push({
-        type: 'shot',
+        type: 'chargeRelease',
         owner: tank.key,
         slotIndex: turret.slotIndex,
         weaponId: w.id,
         x,
         y,
-        angle: shotAngle,
+        shots,
+        chargeRatio: ratio,
       });
+    }
+
+    if (!firedAny) {
+      this.cancelTankCharge(tank);
+      return;
+    }
+    tank.chargeAmmo = Math.max(0, tank.chargeAmmo - 1);
+    tank.chargeCooldown = Math.max(0.05, sharedCooldown);
+    tank.chargeCooldownDuration = tank.chargeCooldown;
+    this.cancelTankCharge(tank);
+  }
+
+  /** 普通单发（与既有射击流程完全一致，供蓄力短按复用） */
+  private fireOrdinaryShot(
+    tank: TankRuntime,
+    sim: VehicleSimState,
+    turret: TurretRuntime,
+    ts: TurretSimState,
+    aimPoint: Point | null,
+    cadence: number,
+  ): void {
+    const w = turret.weapon;
+    if (!w) return;
+    const pivot = turretPivotWorld(tank, sim, turret.slotIndex);
+    const muzzleLocal = WEAPON_MODELS[w.id].muzzle;
+    const muzzleDist = Math.max(0.25, muzzleLocal[0] * turret.sizeScale * tank.cellsPerMaster);
+    // 主武器按平台角开火；副武器以主武器射击方向为准，微微向主武器瞄准点靠拢
+    const fireAngle = this.turretFiringAngle(tank, sim, turret, ts, aimPoint);
+    const spreadRad = this.deterministic ? 0 : degToRad((Math.random() * 2 - 1) * w.spreadDeg);
+    const shotAngle = fireAngle + spreadRad;
+    const x = pivot.x + Math.cos(fireAngle) * muzzleDist;
+    const y = pivot.y + Math.sin(fireAngle) * muzzleDist;
+
+    this.spawnTankShell(tank, turret, w, x, y, shotAngle);
+    turret.ammo -= 1;
+    turret.feedback?.onShot();
+    if (this.findUnit(tank.key)?.side === 'player') this.stats.shots += 1;
+    else this.stats.enemyShots += 1;
+    this.applyTurretShotCost(tank, turret, w, cadence);
+
+    this.events.push({
+      type: 'shot',
+      owner: tank.key,
+      slotIndex: turret.slotIndex,
+      weaponId: w.id,
+      x,
+      y,
+      angle: shotAngle,
+    });
+  }
+
+  /** 发射一发炮弹（不含弹药 / 统计 / 事件，由调用方按单发或齐射统一结算） */
+  private spawnTankShell(
+    tank: TankRuntime,
+    turret: TurretRuntime,
+    weapon: WeaponSpec,
+    x: number,
+    y: number,
+    angle: number,
+    chargeVisual?: 'pellet' | 'salvo' | 'ap',
+  ): void {
+    this.shells.push({
+      ownerKey: tank.key,
+      ownerSide: this.findUnit(tank.key)?.side ?? 'enemy',
+      slotIndex: turret.slotIndex,
+      weaponId: weapon.id,
+      weapon,
+      ...(chargeVisual ? { chargeVisual } : {}),
+      x,
+      y,
+      vx: Math.cos(angle) * weapon.muzzleVelocity,
+      vy: Math.sin(angle) * weapon.muzzleVelocity,
+      traveled: 0,
+      maxDistance: maxFlightDistance(weapon),
+    });
+  }
+
+  /** 射击后的弹药 / 换弹 / 射击间隔结算 */
+  private applyTurretShotCost(
+    tank: TankRuntime,
+    turret: TurretRuntime,
+    w: WeaponSpec,
+    cadence: number,
+  ): void {
+    if (turret.ammo <= 0) {
+      const reloadTime = Math.max(0, w.reloadTime * cadence);
+      turret.reloadLeft = reloadTime;
+      if (reloadTime <= 0) turret.ammo = w.magazineSize;
+      else {
+        this.events.push({
+          type: 'reloadStart',
+          owner: tank.key,
+          slotIndex: turret.slotIndex,
+          weaponId: w.id,
+          reloadTime,
+        });
+      }
+    } else {
+      turret.cooldown = Math.max(0, w.fireInterval * cadence);
     }
   }
 
-  private enemyWantsFire(input: StepInput, _turret: TurretRuntime, ts: TurretSimState): boolean {
-    if (!input.enemyFire || !this.player.alive) return false;
-    // 与敌方平台瞄准基准一致：首个已装炮塔的安装座指向玩家
-    const leadSlot = this.enemy.turrets[0]?.slotIndex ?? 0;
-    const pivot = turretPivotWorld(this.enemy, this.enemySim, leadSlot);
-    const targetAngle = Math.atan2(this.playerSim.y - pivot.y, this.playerSim.x - pivot.x);
+  /** 当前炮塔的蓄力节奏倍率（副武器 / 主武器协同惩罚会拉长蓄力时间与冷却） */
+  private chargeRateScaleOf(turret: TurretRuntime): number {
+    if (!turret.weapon || !turret.weaponId) return 1;
+    const base = WEAPON_CATALOG[turret.weaponId];
+    return chargeRateScale(base.fireInterval, turret.weapon.fireInterval);
+  }
+
+  /** 无 AI 控制器的旧行为：aimPoint 指向最近敌对单位，炮口对准即还击（供既有回归测试） */
+  private legacyWantsFire(unit: BattleUnit, input: StepInput, ts: TurretSimState): boolean {
+    if (!input.enemyFire || !unit.aimPoint) return false;
+    const leadSlot = unit.tank.turrets[0]?.slotIndex ?? 0;
+    const pivot = turretPivotWorld(unit.tank, unit.sim, leadSlot);
+    const targetAngle = Math.atan2(unit.aimPoint.y - pivot.y, unit.aimPoint.x - pivot.x);
     return Math.abs(angleDifference(targetAngle, ts.angle)) < 0.05;
+  }
+
+  /** 无 AI 控制器的旧行为：远距离（≥10 格）使用蓄力齐射 */
+  private legacyWantsCharge(unit: BattleUnit, input: StepInput, ts: TurretSimState): boolean {
+    if (!input.enemyFire || !unit.aimPoint) return false;
+    const distance = Math.hypot(unit.aimPoint.x - unit.sim.x, unit.aimPoint.y - unit.sim.y);
+    if (distance < 10) return false;
+    if (unit.tank.chargeAmmo <= 0 || unit.tank.chargeCooldown > 0) return false;
+    const leadSlot = unit.tank.turrets[0]?.slotIndex ?? 0;
+    const pivot = turretPivotWorld(unit.tank, unit.sim, leadSlot);
+    const pivotAngle = Math.atan2(unit.aimPoint.y - pivot.y, unit.aimPoint.x - pivot.x);
+    return Math.abs(angleDifference(pivotAngle, ts.angle)) < 0.08;
+  }
+
+  /**
+   * AI 开火判定：目标存在、在有效射程内、炮口与瞄准点夹角在难度容差内。
+   * 具体目标 / 射程由 BotController 决策，这里只做「炮口是否对准」的最终校验。
+   */
+  private botWantsFire(unit: BattleUnit, _turret: TurretRuntime, ts: TurretSimState): boolean {
+    const decision = unit.botDecision;
+    if (!decision?.wantsFire || !unit.aimPoint) return false;
+    const leadSlot = unit.tank.turrets[0]?.slotIndex ?? 0;
+    const pivot = turretPivotWorld(unit.tank, unit.sim, leadSlot);
+    const targetAngle = Math.atan2(unit.aimPoint.y - pivot.y, unit.aimPoint.x - pivot.x);
+    const tolerance = unit.bot?.difficulty.aimToleranceRad ?? 0.09;
+    return Math.abs(angleDifference(targetAngle, ts.angle)) <= tolerance;
+  }
+
+  /** AI 蓄力判定：战术要求蓄力、目标在射程内、炮口大致对准 */
+  private botWantsCharge(unit: BattleUnit, turret: TurretRuntime, ts: TurretSimState): boolean {
+    const decision = unit.botDecision;
+    if (!decision?.wantsCharge || !unit.aimPoint) return false;
+    if (!getTurretChargeSpec(turret.weaponId)) return false;
+    const leadSlot = unit.tank.turrets[0]?.slotIndex ?? 0;
+    const pivot = turretPivotWorld(unit.tank, unit.sim, leadSlot);
+    const targetAngle = Math.atan2(unit.aimPoint.y - pivot.y, unit.aimPoint.x - pivot.x);
+    return Math.abs(angleDifference(targetAngle, ts.angle)) < 0.08;
   }
 
   /* ───────────── 炮弹直线飞行与命中 ───────────── */
@@ -1255,21 +2282,30 @@ export class GameSim {
       if (segLen <= 1e-9) continue;
 
       // 按开火方过滤墙体：己方炮弹可穿过己方基地城墙，敌方城墙与地图既有墙体照常拦截
-      const wallHit = raycastBulletWallHit(this.map, sh.x, sh.y, nx, ny, sh.ownerKey);
+      const wallHit = raycastBulletWallHit(this.map, sh.x, sh.y, nx, ny, sh.ownerSide);
       const tWall = wallHit === null ? Number.POSITIVE_INFINITY : wallHit.distance / segLen;
       // 基地炮塔命中判定：只检测开火方的敌方基地存活炮塔（炮塔命中圆先于塔墙）
-      const turretHit = this.baseBattle.resolveTurretHit(sh.ownerKey, sh.x, sh.y, nx, ny);
+      const turretHit = this.baseBattle.resolveTurretHit(sh.ownerSide, sh.x, sh.y, nx, ny);
       const tTurret = turretHit === null ? Number.POSITIVE_INFINITY : turretHit.t;
       // 基地核心命中判定：只检测开火方的敌方基地（基地停用 / 已毁时不拦截）
-      const baseHit = this.baseBattle.resolveShellHit(sh.ownerKey, sh.x, sh.y, nx, ny);
+      const baseHit = this.baseBattle.resolveShellHit(sh.ownerSide, sh.x, sh.y, nx, ny);
       const tBase = baseHit === null ? Number.POSITIVE_INFINITY : baseHit.t;
 
-      const targetKey: TankKey = sh.ownerKey === 'player' ? 'enemy' : 'player';
-      const target = targetKey === 'player' ? this.player : this.enemy;
-      const targetSim = targetKey === 'player' ? this.playerSim : this.enemySim;
+      // 寻找本段弹道上最近的敌对坦克（团队模式可能有多台）
+      let targetKey: TankKey | null = null;
+      let target: TankRuntime | null = null;
+      let targetSim: VehicleSimState | null = null;
       let tHit: number | null = null;
-      if (target.alive) {
-        tHit = segmentCircleT(sh.x, sh.y, nx, ny, targetSim.x, targetSim.y, HIT_RADIUS);
+      for (const unit of this.units) {
+        if (unit.side === sh.ownerSide || !unit.tank.alive) continue;
+        const t = segmentCircleT(sh.x, sh.y, nx, ny, unit.sim.x, unit.sim.y, HIT_RADIUS);
+        if (t === null || t > 1) continue;
+        if (tHit === null || t < tHit) {
+          tHit = t;
+          targetKey = unit.key;
+          target = unit.tank;
+          targetSim = unit.sim;
+        }
       }
 
       // 炮塔架设在塔楼顶：瞄准炮塔时炮弹会先擦到圆形塔墙外环——若弹道到炮塔中心的最近距离
@@ -1279,7 +2315,7 @@ export class GameSim {
       let resolvedTTurret = tTurret;
       let wallIsTurretTower = false;
       if (wall !== null && wall.shape === 'circle') {
-        const onTower = this.baseBattle.turretOnTower(sh.ownerKey, wall.x, wall.y);
+        const onTower = this.baseBattle.turretOnTower(sh.ownerSide, wall.x, wall.y);
         if (onTower) {
           const dx = nx - sh.x;
           const dy = ny - sh.y;
@@ -1424,6 +2460,8 @@ export class GameSim {
       }
 
       if (tHit !== null && tHit <= 1) {
+        if (!target || !targetSim || !targetKey) continue;
+        const hitTargetKey: TankKey = targetKey;
         // 转盘探测器拦截：受弹圆以车体中心为圆心（半径 ≤ 车体命中半径）。
         // 若本帧即将命中车体的弹道在车体中心处穿过探测器受弹圆，则由外露探测器先吸收这一发（被打掉后不再拦截）。
         const targetDet = target.detector;
@@ -1443,7 +2481,7 @@ export class GameSim {
             const out = applyWeaponHitToDetector(targetDet.state, targetDet.spec, sh.weapon, sh.traveled + hitDist);
             this.events.push({
               type: 'hitDetector',
-              target: targetKey,
+              target: hitTargetKey,
               kind: targetDet.kind,
               x: dx,
               y: dy,
@@ -1458,8 +2496,8 @@ export class GameSim {
               targetDet.frame = null;
               // 被打掉：从转盘脱落，按未装探测器的基准重算整车压重与平台方向机（质量 / 惯量 / 功耗一并卸除）
               target.assembled = assembleUnit({ ...target.blueprint, detector: null });
-              this.syncTankDynamics(targetKey);
-              this.events.push({ type: 'detectorDestroyed', target: targetKey, kind: targetDet.kind, x: dx, y: dy });
+              this.syncTankDynamics(hitTargetKey);
+              this.events.push({ type: 'detectorDestroyed', target: hitTargetKey, kind: targetDet.kind, x: dx, y: dy });
             }
             continue;
           }
@@ -1473,10 +2511,11 @@ export class GameSim {
           sh.weapon,
           target.assembled.summary.frontDefense,
           distAtHit,
+          target.chargeActive ? TURRET_CHARGE_HIT_VULNERABILITY : 1,
         );
         // 基地炮塔炮弹不混入玩家 / 敌方坦克的射击统计
         if (sh.baseTurretIndex === undefined) {
-          if (targetKey === 'enemy') {
+          if (sh.ownerSide === 'player') {
             this.stats.hits += 1;
             this.stats.damageDealt += out.damageTaken;
           } else {
@@ -1486,7 +2525,7 @@ export class GameSim {
         }
         this.events.push({
           type: 'hitTank',
-          target: targetKey,
+          target: hitTargetKey,
           x: hx,
           y: hy,
           damage: out.damageTaken,
@@ -1495,7 +2534,7 @@ export class GameSim {
           hpAfter: out.hpAfter,
         });
         this.shells.splice(i, 1);
-        if (out.coreDestroyedNow) this.explodeTank(targetKey);
+        if (out.coreDestroyedNow) this.explodeTank(hitTargetKey);
         continue;
       }
 
@@ -1509,19 +2548,37 @@ export class GameSim {
   /* ───────────── 核心殉爆与重生 ───────────── */
 
   private explodeTank(key: TankKey): void {
-    const tank = key === 'player' ? this.player : this.enemy;
+    const unit = this.findUnit(key);
+    if (!unit) return;
+    const tank = unit.tank;
     if (!tank.alive) return;
     if (!tank.life.coreDestroyed) applyDamageToHull(tank.life, tank.life.maxHp + 1);
     tank.alive = false;
     tank.respawnAt = this.simTime + RESPAWN_DELAY;
+    tank.chargeLock = null;
 
-    const sim = key === 'player' ? this.playerSim : this.enemySim;
+    const sim = unit.sim;
     const pos = { x: sim.x, y: sim.y };
     sim.hullV = 0;
     sim.hullOmega = 0;
     sim.leftTrackV = 0;
     sim.rightTrackV = 0;
+    sim.reverseShift = undefined;
+    sim.lastNonZeroDriveDir = undefined;
+    sim.driveNeutralTime = 0;
     for (const t of sim.turrets) t.omega = 0;
+
+    // 死亡掉落：该坦克身上的全部星阶一起掉落并立即消失，不可被任何单位拾取。
+    const droppedStars = tank.starLevel + tank.pendingOverflowStars;
+    tank.overdriveActive = false;
+    tank.overdriveUntil = 0;
+    tank.pendingOverflowStars = 0;
+    tank.pendingOverflowUntil = 0;
+    if (tank.starLevel > 0) applyTankStarLevel(tank, 0);
+    this.syncTankDynamics(key);
+    if (droppedStars > 0) {
+      this.events.push({ type: 'starDrop', owner: key, x: pos.x, y: pos.y, stars: droppedStars });
+    }
 
     const surv = computeUnitSurvival(tank.assembled);
     this.events.push({
@@ -1532,54 +2589,56 @@ export class GameSim {
       radius: surv.blastRadius,
       coreEnergy: surv.coreEnergy,
     });
-    if (key === 'player') this.stats.deaths += 1;
-    else this.stats.kills += 1;
+    if (unit.isPlayer) this.stats.deaths += 1;
+    else if (unit.side === 'enemy') this.stats.kills += 1;
 
-    // 殉爆范围伤害：按既有 survival 公式结算，墙体完全隔开则不受伤害
-    const otherKey: TankKey = key === 'player' ? 'enemy' : 'player';
-    const other = otherKey === 'player' ? this.player : this.enemy;
-    if (!other.alive) return;
-    const otherSim = otherKey === 'player' ? this.playerSim : this.enemySim;
-    // 殉爆冲击波按爆炸方阵营过滤墙体：己方基地城墙不隔断己方殉爆
-    const occluded = raycastBulletWallDistance(this.map, pos.x, pos.y, otherSim.x, otherSim.y, key) !== null;
-    const outcome = resolveCoreExplosion(tank.assembled, pos, [
-      {
-        id: otherKey,
-        x: otherSim.x,
-        y: otherSim.y,
-        defense: other.assembled.summary.frontDefense,
-        hp: other.life.hp,
-        occluded,
-      },
-    ]);
-    const result = outcome.results[0];
-    if (!result || result.damage <= 0) return;
-    const applied = applyDamageToHull(other.life, result.damage);
-    this.events.push({
-      type: 'blastHit',
-      target: otherKey,
-      x: otherSim.x,
-      y: otherSim.y,
-      damage: applied.damageTaken,
-      hpAfter: applied.hpAfter,
-    });
-    if (applied.coreDestroyedNow) this.explodeTank(otherKey);
+    // 殉爆范围伤害：对全部存活敌方单位结算，墙体完全隔开则不受伤害
+    const enemies = this.units.filter((other) => other.side !== unit.side && other.tank.alive);
+    if (enemies.length === 0) return;
+    const outcomes = resolveCoreExplosion(
+      tank.assembled,
+      pos,
+      enemies.map((other) => ({
+        id: other.key,
+        x: other.sim.x,
+        y: other.sim.y,
+        defense: other.tank.assembled.summary.frontDefense,
+        hp: other.tank.life.hp,
+        occluded:
+          raycastBulletWallDistance(this.map, pos.x, pos.y, other.sim.x, other.sim.y, unit.side) !== null,
+      })),
+    );
+    for (let index = 0; index < enemies.length; index += 1) {
+      const other = enemies[index]!;
+      const result = outcomes.results[index];
+      if (!result || result.damage <= 0) continue;
+      const applied = applyDamageToHull(other.tank.life, result.damage);
+      this.events.push({
+        type: 'blastHit',
+        target: other.key,
+        x: other.sim.x,
+        y: other.sim.y,
+        damage: applied.damageTaken,
+        hpAfter: applied.hpAfter,
+      });
+      if (applied.coreDestroyedNow) this.explodeTank(other.key);
+    }
   }
 
   private stepRespawns(): void {
-    const keys: readonly TankKey[] = ['player', 'enemy'];
-    for (const key of keys) {
-      const tank = key === 'player' ? this.player : this.enemy;
+    for (const unit of this.units) {
+      const tank = unit.tank;
       if (tank.alive || this.simTime < tank.respawnAt) continue;
       // 基地存活且对局未结束才允许重生（基地被毁 = 对局结束，不再重生）
-      if (!this.baseBattle.canRespawn(key)) continue;
-      const sim = key === 'player' ? this.playerSim : this.enemySim;
-      const spawn = this.baseBattle.getSpawn(key);
+      if (!this.baseBattle.canRespawn(unit.side)) continue;
       // 重生恢复完整组装（含可能已被打掉的转盘探测器）与对应动力学
       tank.assembled = assembleUnit(tank.blueprint);
-      resetTankState(tank, sim, { x: spawn.x, y: spawn.y }, spawn.faceAngle);
-      this.syncTankDynamics(key);
-      this.events.push({ type: 'respawn', owner: key, x: spawn.x, y: spawn.y });
+      resetTankState(tank, unit.sim, unit.spawn, unit.face);
+      this.syncTankDynamics(unit.key);
+      unit.bot?.reset();
+      unit.botDecision = null;
+      unit.aimPoint = null;
+      this.events.push({ type: 'respawn', owner: unit.key, x: unit.spawn.x, y: unit.spawn.y });
     }
   }
 }

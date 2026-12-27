@@ -4,7 +4,7 @@
  * 用法：npm run bake:audio   （或 node scripts/bake-chassis-audio.mjs）
  *
  * 输出到 public/assets/chassis/audio/：
- * 每台底盘 8 个 44.1kHz / 16-bit / 立体声 WAV：
+ * 每台底盘 9 个 44.1kHz / 16-bit / 立体声 WAV：
  *   - <id>-drive-loop.wav    完整行进无缝循环（动力 + 行进 + 峰值核心共鸣，参考速度 0.65）
  *   - <id>-engine-loop.wav   动力源独立无缝循环（供引擎音高/负载单独变速）
  *   - <id>-motion-loop.wav   行进机构独立无缝循环（供履带/车轮速度独立变速）
@@ -12,6 +12,7 @@
  *   - <id>-stop.wav          停车熄火（断油续燃 → 转速滑落 → 外甲沉降）
  *   - <id>-pivot.wav         原地转向（左右履带/车轮差速反向 + 搓地摩擦）
  *   - <id>-bump.wav          越障冲击（低频车体冲击 + 装甲模态 + 裙甲拍击）
+ *   - <id>-shift.wav         反向换挡（动力卸扭下沉 → 传动接合回弹）
  *   - <id>-maneuver-demo.wav 完整机动演示（5.8 秒编排：启动→加速→转向→越障→制动→熄火）
  * 以及 audio-manifest.json（资源索引、参数映射说明、声学参数与质检指标）。
  */
@@ -217,4 +218,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error('  - ' + f);
   process.exit(1);
 }
-console.log('[bake-audio] 全部 32 个 WAV 与频谱/共振/接缝质检通过！');
+console.log('[bake-audio] 全部 36 个 WAV 与频谱/共振/接缝质检通过！');

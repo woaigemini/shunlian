@@ -5,5 +5,6 @@ export * from './mobility';
 export * from './mount';
 export * from './chassisModel';
 export * from './chassisTexture';
+export * from './reverseShiftArt';
 export * from './chassisAudio';
 export * from './chassisAudioPlayer';

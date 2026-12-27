@@ -490,13 +490,21 @@ describe('8. 对战合法性规则（自由滑条与违规挂载禁止入场）'
     tuning.slots = [createSlotAssembly('standard-cannon', { extraMass: -2, traverseFactor: 1.5 })];
     assert(codes(tuning).includes('SLOT_TUNING_OVERRIDE'));
     assert.equal(assembleUnit(tuning).compatible, false);
-    // 副炮位仅允许机枪 / 轻炮（双标准炮中坦非法）
+    // 副武器机制恢复：副炮位可自由选择任意符合小座圈承载上限的武器（双标准炮中坦合法）
     const dualStd = createDefaultUnitBlueprint('medium-tank');
     dualStd.slots = [createSlotAssembly('standard-cannon'), createSlotAssembly('standard-cannon')];
-    assert(codes(dualStd).includes('SECONDARY_WEAPON_RESTRICTED'));
-    assert.equal(assembleUnit(dualStd).compatible, false);
+    assert.equal(codes(dualStd).length, 0, '副炮位标准炮不应再产生规则错误');
+    assert.equal(assembleUnit(dualStd).compatible, true, '双标准炮中坦应可入场');
     const legalSecond = createDefaultUnitBlueprint('medium-tank');
     legalSecond.slots = [createSlotAssembly('standard-cannon'), createSlotAssembly('light-cannon')];
     assert.equal(assembleUnit(legalSecond).compatible, true, '副炮位轻炮应合规');
+    // 小座圈承载仍是物理限制：中坦副炮位上限 4.5t，重炮 6.5t 装不下
+    const heavySub = createDefaultUnitBlueprint('medium-tank');
+    heavySub.slots = [createSlotAssembly('standard-cannon'), createSlotAssembly('heavy-cannon')];
+    assert.equal(assembleUnit(heavySub).compatible, false, '超出小座圈承载仍应被拒绝');
+    assert(
+      assembleUnit(heavySub).issues.some((i) => i.code === 'TURRET_MASS_EXCEEDED'),
+      '超重应由 TURRET_MASS_EXCEEDED 桥接问题拒绝',
+    );
   });
 });

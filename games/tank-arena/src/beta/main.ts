@@ -1,8 +1,11 @@
 /**
  * 战斗地图（beta.html）产品入口：
  * - 页面只保留产品战斗界面：战斗画面、战术雷达、地图视角缩放、探测器状态与战斗控制；
- * - 单人模式：战场地图与坦克配装由主菜单（menu.html 的匹配 / 人机 / 坦克库）通过地址参数带入：
- *   ?chassis=&weapon=&detector=&map=；
+ * - 单人模式：进入战斗前先弹出「车库选择」界面，
+ *   玩家从主菜单坦克库的当前出战车库中选择 1 台；
+ *   确认后生成本场锁定快照，本次战斗内不可换车（刷新页面沿用锁定）；
+ * - 主菜单（menu.html 的匹配 / 人机 / 坦克库）通过地址参数带入战场与配装预选：
+ *   ?chassis=&weapon=&weapon2=&detector=&map=&battle=<战斗会话ID>；
  * - 联机模式：由瞬连游戏库配对后进入：
  *   ?online=1&code=<6位房间码>&role=host|guest&map=<biome>
  *   双方通过公共信令重新加入同一个 WebRTC 房间，并自动开始输入锁步对战。
@@ -10,10 +13,16 @@
 import '../styles.css';
 import './beta.css';
 import { GameApp } from '../game/GameApp';
-import { createDefaultUnitBlueprint } from '../unit';
+import { LoadingScreen } from '../loading/loadingScreen';
+import { createDefaultUnitBlueprint, type UnitBlueprint } from '../unit';
 import { getMapMeta, isBiomePresetId } from '../maps';
+import { findMatchingSlotId, loadActiveGarage, type GaragePreset } from '../garage/garageModel';
+import { readBattleGarageLock, writeBattleGarageLock, type BattleGarageLock } from '../game/garageBattle';
+import { showGarageSelect } from '../game/garageSelect';
 import { formatKeyCode, type KeyBindings } from '../controlDebug/bindings';
 import { isDetectorOperational } from '../turret/detector';
+import { bindEmbedEscape, exitToPlatform, isEmbedded, withEmbedParams } from '../platform/embed';
+import { BOT_DIFFICULTIES, BOT_TACTICS, type BotDifficultyId, type BotTacticId } from '../game/bot/tactics';
 import type { DetectorRuntime } from '../game/sim';
 import type { OnlineStatus } from '../net/onlineTypes';
 
@@ -37,7 +46,20 @@ const onlineMode = query.get('online') === '1';
 const onlineCode = (query.get('code') || '').trim();
 const onlineRole = query.get('role') === 'guest' ? 'guest' : 'host';
 const queryMap = query.get('map');
-const onlineMap = queryMap && isBiomePresetId(queryMap) ? queryMap : 'desert';
+const singleMapBiome = queryMap && isBiomePresetId(queryMap) ? queryMap : null;
+const onlineMap = singleMapBiome ?? 'desert';
+const queryDifficulty = query.get('botDifficulty');
+const botDifficulty: BotDifficultyId =
+  BOT_DIFFICULTIES.some((entry) => entry.id === queryDifficulty) ? (queryDifficulty as BotDifficultyId) : 'normal';
+const queryTactic = query.get('botTactic');
+const botTactic: BotTacticId | null =
+  queryTactic && BOT_TACTICS.some((entry) => entry.id === queryTactic) ? (queryTactic as BotTacticId) : null;
+const botEnemies = Math.min(3, Math.max(1, Number(query.get('botEnemies')) || 1));
+/** 战斗会话种子：同一场刷新不变，不同场次自动分配不同的 AI 作战程序 */
+const botTacticSeed = [...(query.get('battle') || 'single')].reduce(
+  (sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0,
+  0,
+);
 
 const zoomOutBtn = must(document.getElementById('beta-zoom-out'), '缺少缩小按钮') as HTMLButtonElement;
 const zoomInBtn = must(document.getElementById('beta-zoom-in'), '缺少放大按钮') as HTMLButtonElement;
@@ -57,12 +79,26 @@ const onlineDetail = document.getElementById('online-detail');
 const onlineCodeEl = document.getElementById('online-code');
 const onlineSpinner = document.getElementById('online-spinner');
 const onlineBack = document.getElementById('online-back');
+const garageChip = document.getElementById('beta-garage-chip');
+const garageSelectOverlay = document.getElementById('garage-select-overlay');
+const busyEl = document.getElementById('game-busy');
+const busyLabelEl = document.getElementById('game-busy-label');
 const homeLink = document.getElementById('beta-home-link') as HTMLAnchorElement | null;
-const fromPlatform = query.get('from') === 'platform';
+const fromPlatform = query.get('from') === 'platform' || isEmbedded();
+
+/** 战场重建（换图 / 重置）时的轻量忙碌提示 */
+function setBattleBusy(busy: boolean, label?: string): void {
+  if (!busyEl) return;
+  if (label && busyLabelEl) busyLabelEl.textContent = label;
+  busyEl.hidden = !busy;
+}
+
+/** 已收到的联机状态：加载界面退场后据此决定是否补一条“正在连接” */
+let onlineStatusSeen: OnlineStatus | null = null;
 
 /** 非联机模式下保留平台来源标记，返回主菜单后仍能回到游戏库 */
 if (!onlineMode && homeLink && fromPlatform) {
-  homeLink.href = './menu.html?from=platform';
+  homeLink.href = withEmbedParams('./menu.html?from=platform');
   homeLink.title = '返回主菜单（瞬连游戏库入口）';
 }
 
@@ -78,6 +114,12 @@ function setupOnlineChrome(): void {
     homeLink.title = '返回瞬连游戏库';
     const label = homeLink.querySelector('span');
     if (label) label.textContent = '返回游戏库';
+    if (isEmbedded()) {
+      homeLink.addEventListener('click', (event) => {
+        event.preventDefault();
+        exitToPlatform();
+      });
+    }
   }
   document.body.classList.add('is-online');
   if (mapNameEl) {
@@ -91,6 +133,7 @@ function setOnlineOverlay(visible: boolean): void {
 }
 
 function showOnlineStatus(status: OnlineStatus, detail?: string): void {
+  onlineStatusSeen = status;
   if (!onlineMode) return;
   if (status === 'playing') {
     setOnlineOverlay(false);
@@ -125,54 +168,18 @@ function showOnlineStatus(status: OnlineStatus, detail?: string): void {
 }
 
 setupOnlineChrome();
-onlineBack?.addEventListener('click', () => {
+onlineBack?.addEventListener('click', (event) => {
+  if (isEmbedded()) {
+    event.preventDefault();
+    exitToPlatform();
+    return;
+  }
   window.location.href = platformHomeUrl();
 });
 
 let battleApp: GameApp | null = null;
-let launchParamsApplied = false;
-
-/**
- * 应用主菜单传入的启动参数（?chassis=&weapon=&detector=&map=）：
- * 通过触发隐藏配置控件（#g-profile / #g-weapons / #g-detector / #g-map）的 change 事件，
- * 复用 GameApp 既有切配逻辑，不另建一套状态。
- */
-function applyLaunchParams(): void {
-  if (launchParamsApplied || onlineMode) return;
-  launchParamsApplied = true;
-  const params = new URLSearchParams(window.location.search);
-  if ([...params.keys()].length === 0) return;
-
-  const pickSelect = (id: string, value: string | null): HTMLSelectElement | null => {
-    if (value === null) return null;
-    const el = document.getElementById(id);
-    if (!(el instanceof HTMLSelectElement)) return null;
-    if (!Array.from(el.options).some((opt) => opt.value === value)) return null;
-    el.value = value;
-    return el;
-  };
-  const fireChange = (el: HTMLSelectElement | null): void => {
-    if (el) el.dispatchEvent(new Event('change'));
-  };
-
-  // 顺序：底盘（切底盘会用默认配装重填）→ 主武器 → 探测器 → 地图
-  fireChange(pickSelect('g-profile', params.get('chassis')));
-
-  if (params.has('weapon')) {
-    const weaponSelect = document.querySelector<HTMLSelectElement>('#g-weapons select');
-    const weapon = params.get('weapon') ?? '';
-    if (weaponSelect && Array.from(weaponSelect.options).some((opt) => opt.value === weapon)) {
-      weaponSelect.value = weapon;
-      weaponSelect.dispatchEvent(new Event('change'));
-    }
-  }
-
-  if (params.has('detector')) {
-    fireChange(pickSelect('g-detector', params.get('detector') ?? ''));
-  }
-
-  fireChange(pickSelect('g-map', params.get('map')));
-}
+/** 当前页面的加载界面句柄（静态骨架由 beta.html 预置） */
+let bootScreen: LoadingScreen | null = null;
 
 /** 顶栏显示当前战场名称（与菜单选图保持同步） */
 function refreshMapName(): void {
@@ -180,58 +187,220 @@ function refreshMapName(): void {
   const sel = document.getElementById('g-map');
   if (sel instanceof HTMLSelectElement && sel.selectedOptions[0]) {
     const text = sel.selectedOptions[0].textContent ?? '';
-    mapNameEl.textContent = text ? `战场 · ${text}` : '战斗地图';
+    const modeLabel = botEnemies > 1 ? ` · ${botEnemies}v${botEnemies}` : '';
+    mapNameEl.textContent = text ? `战场 · ${text}${modeLabel}` : '战斗地图';
   }
 }
 
-function getBattleApp(): GameApp {
-  if (!battleApp) {
-    if (onlineMode) {
-      // 联机模式：双方使用完全相同的标准配装与地图，保证输入锁步模拟一致
-      const onlineBlueprint = createDefaultUnitBlueprint('medium-tank');
-      battleApp = new GameApp({
-        map: onlineMap,
-        blueprint: onlineBlueprint,
-        enemyBlueprint: createDefaultUnitBlueprint('medium-tank'),
-        online: {
-          code: onlineCode,
-          role: onlineRole,
-          onStatus: showOnlineStatus,
-        },
-      });
-    } else {
-      battleApp = new GameApp();
-      applyLaunchParams();
-      refreshMapName();
-      document.getElementById('g-map')?.addEventListener('change', () => {
-        refreshMapName();
-      });
-    }
+/**
+ * 解析本场战斗会话 ID：
+ * - 菜单每次进入战斗都会生成新的 ?battle=…，用于「每场战斗重新选车」；
+ * - 直接打开 / 刷新 beta.html 时沿用地址栏里的 ID；没有则生成一个并写回地址栏，
+ *   保证刷新页面仍恢复同一场战斗的车库锁定。
+ */
+function resolveBattleId(): string {
+  const existing = (query.get('battle') || '').trim();
+  if (existing) return existing;
+  const generated = `battle-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('battle', generated);
+    window.history.replaceState(null, '', url);
+  } catch {
+    // 地址栏不可写时仍使用内存中的 battleId
   }
-  return battleApp;
+  return generated;
+}
+
+/** 菜单 URL 带来的配装 → 车库中默认高亮的车位 */
+function preselectGarageSlot(garage: GaragePreset): string | null {
+  return findMatchingSlotId(garage, {
+    chassis: query.get('chassis'),
+    weapon: query.get('weapon'),
+    secondaryWeapon: query.has('weapon2') ? query.get('weapon2') : undefined,
+    detector: query.get('detector'),
+  });
+}
+
+/** 顶栏「本场出战」徽标：显示锁定坦克并提示本场不可更换 */
+function updateGarageChip(lock: BattleGarageLock | null): void {
+  if (!garageChip) return;
+  if (!lock) {
+    garageChip.hidden = true;
+    garageChip.textContent = '';
+    garageChip.title = '';
+    return;
+  }
+  garageChip.hidden = false;
+  garageChip.textContent = `本场出战 · ${lock.slotLabel} · ${lock.blueprint.name}`;
+  garageChip.title = `${lock.garageName} · 本场车库已锁定，下一场战斗可重新选择`;
+}
+
+/** 单车战斗启动：所选坦克蓝图 + 战场；GameApp 分阶段初始化并驱动加载界面 */
+async function launchSingleBattle(
+  blueprint?: UnitBlueprint,
+  lock: BattleGarageLock | null = null,
+): Promise<void> {
+  bootScreen?.setProgress(
+    0.06,
+    '正在装配出战坦克…',
+    lock ? `${lock.slotLabel} · ${lock.blueprint.name}` : '使用当前配装',
+  );
+  await bootScreen?.nextFrame(2);
+
+  const eliteChassis =
+    botDifficulty === 'easy' ? 'armored-car' : botDifficulty === 'normal' ? 'medium-tank' : 'heavy-tank';
+  const enemyBlueprints = Array.from({ length: botEnemies }, (_, index) =>
+    createDefaultUnitBlueprint(index === 0 ? eliteChassis : index === 1 ? 'medium-tank' : 'light-tank'),
+  );
+  const app = new GameApp({
+    ...(blueprint ? { blueprint } : {}),
+    ...(singleMapBiome ? { map: singleMapBiome } : {}),
+    team: {
+      enemies: botEnemies,
+      allies: Math.max(0, botEnemies - 1),
+      difficulty: botDifficulty,
+      enemyBlueprints,
+      allyBlueprints: [createDefaultUnitBlueprint('medium-tank'), createDefaultUnitBlueprint('medium-tank')],
+      tacticSeed: botTacticSeed,
+      ...(botTactic ? { enemyTactics: [botTactic] } : {}),
+    },
+    onBusy: setBattleBusy,
+  });
+  await app.init({
+    onStage: (progress, label, detail) => {
+      bootScreen?.setProgress(0.1 + progress * 0.84, label, detail);
+    },
+  });
+
+  battleApp = app;
+  updateGarageChip(lock);
+  refreshMapName();
+  document.getElementById('g-map')?.addEventListener('change', () => {
+    refreshMapName();
+  });
+  syncHud();
+  bootScreen?.setProgress(1, '战场就绪', '正在进入战场');
+  await bootScreen?.complete('战场就绪', '正在进入战场');
+}
+
+/** 车库确认后：重新拉起加载界面，部署所选坦克 */
+async function startLockedBattle(lock: BattleGarageLock): Promise<void> {
+  bootScreen?.show({
+    variant: 'battle',
+    mode: `人机对战 · ${botEnemies}v${botEnemies} · 出战锁定`,
+    meta: {
+      map: getMapMeta(singleMapBiome ?? 'desert').name,
+      mode: `人机对战 · ${botEnemies}v${botEnemies}`,
+      vehicle: `${lock.slotLabel} · ${lock.blueprint.name}`,
+    },
+    minVisibleMs: 700,
+  });
+  bootScreen?.setPlan(['装配坦克', '生成地形', '绘制纹理', '部署单位', '进入战场']);
+  try {
+    await launchSingleBattle(lock.blueprint, lock);
+  } catch (error) {
+    console.error('[beta] 战场部署失败', error);
+    bootScreen?.fail('战场部署失败', error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** 单机模式启动：已有本场锁定则直接进入，否则先加载车库选择界面 */
+async function bootSingleBattle(): Promise<void> {
+  const battleId = resolveBattleId();
+  const locked = readBattleGarageLock(battleId);
+  bootScreen?.setPlan(['准备车库', '生成地形', '绘制纹理', '部署单位', '进入战场']);
+  bootScreen?.setMode(`人机对战 · ${botEnemies}v${botEnemies} · 战场部署`);
+  bootScreen?.setMeta({
+    map: getMapMeta(singleMapBiome ?? 'desert').name,
+    mode: `人机对战 · ${botEnemies}v${botEnemies}`,
+    vehicle: locked?.blueprint.name ?? '车库整备中',
+  });
+
+  if (locked) {
+    await launchSingleBattle(locked.blueprint, locked);
+    return;
+  }
+
+  if (!garageSelectOverlay) {
+    await launchSingleBattle();
+    return;
+  }
+
+  const garage = loadActiveGarage();
+  bootScreen?.setProgress(0.18, '正在准备出战车库…', '预渲染候选坦克与配装数据');
+  await bootScreen?.nextFrame(2);
+
+  showGarageSelect(garageSelectOverlay, {
+    garage,
+    battleId,
+    preselectSlotId: preselectGarageSlot(garage),
+    mapName: singleMapBiome ? getMapMeta(singleMapBiome).name : undefined,
+    onConfirm: (lock) => {
+      writeBattleGarageLock(lock);
+      void startLockedBattle(lock);
+    },
+  });
+
+  bootScreen?.setProgress(0.92, '车库就绪', '请选择本场出战坦克');
+  await bootScreen?.complete('车库就绪', '请选择本场出战坦克');
+}
+
+/** 联机模式：双方使用完全相同的标准配装与地图，保证输入锁步模拟一致 */
+async function createOnlineBattle(): Promise<void> {
+  bootScreen?.setPlan(['校准终端', '生成地形', '绘制纹理', '部署单位', '载入联机']);
+  bootScreen?.setMode('P2P 联机 · 战场部署');
+  bootScreen?.setMeta({
+    map: getMapMeta(onlineMap).name,
+    mode: 'P2P 联机',
+    vehicle: '标准中型坦克',
+  });
+
+  const app = new GameApp({
+    map: onlineMap,
+    blueprint: createDefaultUnitBlueprint('medium-tank'),
+    enemyBlueprint: createDefaultUnitBlueprint('medium-tank'),
+    online: {
+      code: onlineCode,
+      role: onlineRole,
+      onStatus: showOnlineStatus,
+    },
+    onBusy: setBattleBusy,
+  });
+  await app.init({
+    onStage: (progress, label, detail) => {
+      bootScreen?.setProgress(0.08 + progress * 0.86, label, detail);
+    },
+  });
+
+  battleApp = app;
+  syncHud();
+  await bootScreen?.complete('战场就绪', '正在接入联机房间');
+  if (!onlineStatusSeen) showOnlineStatus('connecting');
 }
 
 zoomOutBtn.addEventListener('click', () => {
-  getBattleApp().adjustZoom(-1);
+  battleApp?.adjustZoom(-1);
   zoomOutBtn.blur();
 });
 zoomInBtn.addEventListener('click', () => {
-  getBattleApp().adjustZoom(1);
+  battleApp?.adjustZoom(1);
   zoomInBtn.blur();
 });
 zoomValueBtn.addEventListener('click', () => {
-  getBattleApp().resetZoom();
+  battleApp?.resetZoom();
   zoomValueBtn.blur();
 });
 zoomFitBtn.addEventListener('click', () => {
   // 全图：缩小到整张地图刚好可见
-  getBattleApp().fitZoom();
+  battleApp?.fitZoom();
   zoomFitBtn.blur();
 });
 
 /** 每帧刷新产品 HUD：地图视角倍率 + 转盘探测器状态面板 */
 function syncHud(): void {
-  const app = getBattleApp();
+  const app = battleApp;
+  if (!app) return;
 
   const zoom = app.getZoom();
   const zoomText = `${zoom >= 0.995 ? zoom.toFixed(1) : zoom.toFixed(2)}×`;
@@ -306,12 +475,28 @@ function syncHud(): void {
   }
 }
 
-function hudLoop(): void {
-  syncHud();
+let hudLastTime = 0;
+function hudLoop(now = 0): void {
+  // HUD 只需 10 Hz：避免每帧读写 DOM 与格式化文本
+  if (now - hudLastTime >= 100) {
+    hudLastTime = now;
+    syncHud();
+  }
   requestAnimationFrame(hudLoop);
 }
 
-getBattleApp();
-if (onlineMode) showOnlineStatus('connecting');
-syncHud();
+/** 战场入口启动：接管静态加载层，按模式走车库选择或联机加载流程 */
+async function runBoot(): Promise<void> {
+  bootScreen = LoadingScreen.attach('#boot-screen', { initial: true });
+  try {
+    if (onlineMode) await createOnlineBattle();
+    else await bootSingleBattle();
+  } catch (error) {
+    console.error('[beta] 战场初始化失败', error);
+    bootScreen?.fail('战场部署失败', error instanceof Error ? error.message : String(error));
+  }
+}
+
+void runBoot();
 requestAnimationFrame(hudLoop);
+bindEmbedEscape();

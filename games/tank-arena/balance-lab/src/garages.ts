@@ -55,10 +55,16 @@ const carMg = bp('g-car-mg', '装甲车·机枪', 'armored-car', ['machine-gun']
 const medLcMg = bp('g-med-lc-mg', '中坦·轻炮+机枪', 'medium-tank', ['light-cannon', 'machine-gun']);
 const medHcMg = bp('g-med-hc-mg', '中坦·重炮+机枪', 'medium-tank', ['heavy-cannon', 'machine-gun']);
 const heavyHcLc = bp('g-heavy-hc-lc', '重坦·重炮+轻炮', 'heavy-tank', ['heavy-cannon', 'light-cannon']);
-// 新对战规则：副炮位小座圈只允许机枪 / 轻炮，原「双标准炮 / 重炮+标准炮 / 双重重炮」改为合法的主炮+副炮搭配
+// 副炮位自由选择武器（仅受小座圈质量上限约束）；以下为常见「主炮 + 副炮」搭配示例
 const medStdLc = bp('g-med-std-lc', '中坦·标准炮+轻炮', 'medium-tank', ['standard-cannon', 'light-cannon']);
 const medHcLc = bp('g-med-hc-lc', '中坦·重炮+轻炮', 'medium-tank', ['heavy-cannon', 'light-cannon']);
 const heavyStdLc = bp('g-heavy-std-lc', '重坦·标准炮+轻炮', 'heavy-tank', ['standard-cannon', 'light-cannon']);
+
+/* 副炮自由规则变体（仅在 balance-lab 中作为测试构筑使用） */
+const medStdStd = fromArchetype('meta-med-std-std', 'g-med-std-std');
+const heavyStdStd = fromArchetype('meta-heavy-std-std', 'g-heavy-std-std');
+const medHcStd = fromArchetype('meta-med-hc-std', 'g-med-hc-std');
+const heavyHcStd = fromArchetype('meta-heavy-hc-std', 'g-heavy-hc-std');
 
 const exploitCarSlope = bp('g-x-car-slope', '装甲车·60°倾角标准炮', 'armored-car', ['standard-cannon'], (b) => {
   b.baseWeight = 1;
@@ -148,6 +154,32 @@ export const GARAGES: readonly GarageDef[] = [
       fromArchetype('stock-light', 'g-hf-3', '轻坦·轻炮'),
       fromArchetype('stock-car', 'g-hf-4', '装甲车·机枪'),
       fromArchetype('stock-light', 'g-hf-5', '轻坦·轻炮'),
+    ],
+  },
+  {
+    id: 'garage-variant-std-std',
+    name: '双标准炮变体车库',
+    description: '副炮自由规则变体：能装标准炮的炮位尽量装标准炮——装甲车/轻坦标准炮，中坦双标准炮，重坦双标准炮；验证「副武器降效 + 主武器协同惩罚」能否压住双重火力构筑。',
+    tanks: [
+      fromArchetype('meta-car-std', 'g-vss-0', '装甲车·标准炮'),
+      fromArchetype('starter-hunter', 'g-vss-1', '轻坦·标准炮'),
+      fromArchetype('meta-car-std', 'g-vss-2', '装甲车·标准炮'),
+      { ...(JSON.parse(JSON.stringify(medStdStd)) as UnitBlueprint), id: 'g-vss-3' },
+      { ...(JSON.parse(JSON.stringify(medStdStd)) as UnitBlueprint), id: 'g-vss-4' },
+      { ...(JSON.parse(JSON.stringify(heavyStdStd)) as UnitBlueprint), id: 'g-vss-5' },
+    ],
+  },
+  {
+    id: 'garage-variant-hc-std',
+    name: '重炮标准混搭变体车库',
+    description: '副炮自由规则变体：重炮主 + 标准炮副——轻坦重炮×2 + 装甲车标准炮，中坦重炮+标准炮×2，重坦重炮+标准炮；验证重炮副武器额外降速后「重锤 + 补射」的实战强度。',
+    tanks: [
+      fromArchetype('meta-light-hc', 'g-vhs-0', '轻坦·重炮'),
+      fromArchetype('meta-light-hc', 'g-vhs-1', '轻坦·重炮'),
+      fromArchetype('meta-car-std', 'g-vhs-2', '装甲车·标准炮'),
+      { ...(JSON.parse(JSON.stringify(medHcStd)) as UnitBlueprint), id: 'g-vhs-3' },
+      { ...(JSON.parse(JSON.stringify(medHcStd)) as UnitBlueprint), id: 'g-vhs-4' },
+      { ...(JSON.parse(JSON.stringify(heavyHcStd)) as UnitBlueprint), id: 'g-vhs-5' },
     ],
   },
   {

@@ -110,7 +110,7 @@ describe('墙体平衡：全部可破坏、无免疫', () => {
     for (const wall of [rock, bastion]) {
       for (const key of ['standard-cannon', 'heavy-cannon'] as const) {
         const kill = evaluateKill(WEAPON_CATALOG[key], wall.defense, { distance: 0, targetHp: wall.hp });
-        assert.ok(kill.timeToKill >= 50 && kill.timeToKill <= 100, `${wall.name} 对 ${key} 破拆耗时应约 1 分钟（实测 ${kill.timeToKill}s）`);
+        assert.ok(kill.timeToKill >= 50 && kill.timeToKill <= 115, `${wall.name} 对 ${key} 破拆耗时应约 1 分钟（实测 ${kill.timeToKill}s）`);
       }
     }
   });

@@ -174,8 +174,8 @@ export class ChassisVoiceMixer {
             slot.synth.setLayers({ engine: true, motion: true, core: true });
             slot.synth.setState({ ...slot.lastState, speed: 0, running: true });
           }
-        } else if (msg.action === 'bump') {
-          // bump 瞬态由 FxBus 直接输出；若引擎在转则保留引擎底声
+        } else if (msg.action === 'bump' || msg.action === 'shift') {
+          // 冲击 / 换挡瞬态由 FxBus 直接输出；若引擎在转则保留引擎底声
           slot.synth.setState({
             ...slot.lastState,
             running: slot.driveOn || slot.latchedRunning || slot.synth.getTelemetry().rpm > 0.05,

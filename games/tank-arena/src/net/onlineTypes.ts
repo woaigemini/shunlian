@@ -5,6 +5,8 @@ export interface OnlineInputSnapshot {
   intent: ChassisIntent;
   mouseAim: { x: number; y: number } | null;
   fireHeld: boolean;
+  /** 蓄力键（长按蓄力、松开齐射） */
+  chargeHeld: boolean;
   detectorHeld: boolean;
 }
 
@@ -36,6 +38,7 @@ export function mirrorInput(input: OnlineInputSnapshot, mapWidth: number): Onlin
     intent,
     mouseAim: input.mouseAim ? { x: mapWidth - input.mouseAim.x, y: input.mouseAim.y } : null,
     fireHeld: input.fireHeld,
+    chargeHeld: input.chargeHeld,
     detectorHeld: input.detectorHeld,
   };
 }

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T11:13:57.204Z",
+  "generator": "scripts/bake-loading-audio.mjs",
+  "format": "PCM WAV (little-endian) / 16-bit / stereo / 44100 Hz",
+  "runtime": "LoadingAudio（Web Audio 实时合成，与 WAV 使用同一合成内核）",
+  "clips": [
+    {
+      "id": "cannon-light",
+      "name": "玩家主炮",
+      "usage": "玩家坦克开火（清脆炮击 + 炮口冲击）",
+      "file": "cannon-light.wav",
+      "duration": 0.26,
+      "frames": 11466,
+      "sampleRate": 44100,
+      "peak": 0.82,
+      "rms": 0.166
+    },
+    {
+      "id": "cannon-heavy",
+      "name": "敌方重炮",
+      "usage": "敌方重型坦克开火（低沉重炮）",
+      "file": "cannon-heavy.wav",
+      "duration": 0.38,
+      "frames": 16758,
+      "sampleRate": 44100,
+      "peak": 0.88,
+      "rms": 0.1844
+    },
+    {
+      "id": "armor-hit",
+      "name": "装甲命中",
+      "usage": "玩家炮弹击穿敌方装甲（金属爆裂 + 火花）",
+      "file": "armor-hit.wav",
+      "duration": 0.2,
+      "frames": 8820,
+      "sampleRate": 44100,
+      "peak": 0.78,
+      "rms": 0.115
+    },
+    {
+      "id": "ricochet",
+      "name": "跳弹",
+      "usage": "敌方炮弹被玩家装甲弹开（高频金属跳弹）",
+      "file": "ricochet.wav",
+      "duration": 0.18,
+      "frames": 7938,
+      "sampleRate": 44100,
+      "peak": 0.62,
+      "rms": 0.1074
+    },
+    {
+      "id": "explosion",
+      "name": "坦克殉爆",
+      "usage": "加载完成 · 敌方坦克被击毁爆炸",
+      "file": "explosion.wav",
+      "duration": 1.25,
+      "frames": 55125,
+      "sampleRate": 44100,
+      "peak": 0.9,
+      "rms": 0.1549
+    },
+    {
+      "id": "victory",
+      "name": "加载完成确认",
+      "usage": "击毁后战术终端确认音（D 小调 + 低频落定）",
+      "file": "victory.wav",
+      "duration": 1.05,
+      "frames": 46305,
+      "sampleRate": 44100,
+      "peak": 0.8,
+      "rms": 0.1612
+    },
+    {
+      "id": "stage-tick",
+      "name": "阶段推进",
+      "usage": "加载阶段切换时的终端轻响",
+      "file": "stage-tick.wav",
+      "duration": 0.06,
+      "frames": 2646,
+      "sampleRate": 44100,
+      "peak": 0.38,
+      "rms": 0.0748
+    }
+  ],
+  "demo": {
+    "file": "loading-combat-demo.wav",
+    "duration": 4.2,
+    "timeline": [
+      {
+        "id": "cannon-light",
+        "at": 0
+      },
+      {
+        "id": "armor-hit",
+        "at": 0.22
+      },
+      {
+        "id": "ricochet",
+        "at": 0.72
+      },
+      {
+        "id": "cannon-heavy",
+        "at": 1.12
+      },
+      {
+        "id": "cannon-light",
+        "at": 1.62
+      },
+      {
+        "id": "armor-hit",
+        "at": 1.84
+      },
+      {
+        "id": "explosion",
+        "at": 2.38
+      },
+      {
+        "id": "victory",
+        "at": 2.75
+      }
+    ]
+  }
+}

@@ -253,9 +253,15 @@ export interface MinimapCameraRect {
 export interface MinimapFrame {
   player: MinimapPlayerMarker;
   enemy: MinimapTankMarker;
+  /** 团队模式：其他友军（不含玩家本人） */
+  allies?: MinimapTankMarker[];
+  /** 团队模式：全部敌军（含 enemy；缺省仅绘制 enemy） */
+  enemies?: MinimapTankMarker[];
   playerBase: MinimapBaseMarker | null;
   enemyBase: MinimapBaseMarker | null;
   camera: MinimapCameraRect;
+  /** 世界层旋转角（rad，可选）：使玩家车头固定指向小地图上方 */
+  rotation?: number;
 }
 
 /* ───────────────────────── 视野裁剪辅助 ───────────────────────── */
@@ -419,15 +425,18 @@ export class MinimapRadar {
   update(dt: number, frame: MinimapFrame): void {
     const layout = this.layout;
     const view = frame.camera;
+    const rotation = frame.rotation ?? 0;
     const origin: Point = { x: frame.player.x, y: frame.player.y };
     const inView = (x: number, y: number): boolean =>
       x >= view.x && x <= view.x + view.width && y >= view.y && y <= view.y + view.height;
 
     // 只有进入当前视野的目标才参与雷达回波
     const contacts: RadarContactInput[] = [];
-    if (frame.enemy.alive && inView(frame.enemy.x, frame.enemy.y)) {
-      contacts.push({ id: CONTACT_ENEMY, x: frame.enemy.x, y: frame.enemy.y });
-    }
+    const enemies = frame.enemies ?? [frame.enemy];
+    enemies.forEach((enemy, index) => {
+      if (!enemy.alive || !inView(enemy.x, enemy.y)) return;
+      contacts.push({ id: index === 0 ? CONTACT_ENEMY : `enemy-${index}`, x: enemy.x, y: enemy.y });
+    });
     if (frame.playerBase?.alive && inView(frame.playerBase.x, frame.playerBase.y)) {
       contacts.push({ id: CONTACT_PLAYER_BASE, x: frame.playerBase.x, y: frame.playerBase.y });
     }
@@ -440,18 +449,25 @@ export class MinimapRadar {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, layout.width, layout.height);
     if (!this.map) return;
-    this.drawMap(ctx, this.map, layout, view);
-
     const originPx = worldToMinimap(origin.x, origin.y, layout, view.x, view.y);
+    this.drawMap(ctx, this.map, layout, view, originPx, rotation);
+
+    // 世界覆盖层随大地图一起旋转：雷达环 / 扫描扇面 / 准星 / 基地 / 敌我坦克
+    ctx.save();
+    this.applyRotation(ctx, originPx, rotation);
     this.drawRangeRings(ctx, originPx, layout);
     this.drawSweep(ctx, originPx, this.radar.sweepAngle, layout);
     this.drawReticle(ctx, originPx);
     if (frame.playerBase) this.drawBaseMarker(ctx, frame.playerBase, 'player', layout, view);
     if (frame.enemyBase) this.drawBaseMarker(ctx, frame.enemyBase, 'enemy', layout, view);
-    this.drawEnemy(ctx, frame.enemy, layout, view);
+    (frame.allies ?? []).forEach((ally) => this.drawAlly(ctx, ally, layout, view));
+    enemies.forEach((enemy, index) =>
+      this.drawEnemy(ctx, enemy, layout, view, index === 0 ? CONTACT_ENEMY : `enemy-${index}`),
+    );
     this.drawPlayer(ctx, frame.player, layout, view);
+    ctx.restore();
 
-    // 美术边框：四角角标 + 顶 / 左边刻度 + 内边框
+    // 美术边框：四角角标 + 顶 / 左边刻度 + 内边框（始终水平，不参与世界旋转）
     paintMinimapFrame(
       ctx,
       layout.width,
@@ -461,8 +477,23 @@ export class MinimapRadar {
     );
   }
 
+  /** 以玩家在小地图上的位置为圆心应用世界旋转 */
+  private applyRotation(ctx: CanvasRenderingContext2D, originPx: Point, rotation: number): void {
+    if (Math.abs(rotation) < 1e-6) return;
+    ctx.translate(originPx.x, originPx.y);
+    ctx.rotate(rotation);
+    ctx.translate(-originPx.x, -originPx.y);
+  }
+
   /** 按当前视野裁剪绘制地形与墙体（世界坐标变换，只画视野内的几何） */
-  private drawMap(ctx: CanvasRenderingContext2D, map: MapState, layout: MinimapLayout, view: MinimapCameraRect): void {
+  private drawMap(
+    ctx: CanvasRenderingContext2D,
+    map: MapState,
+    layout: MinimapLayout,
+    view: MinimapCameraRect,
+    originPx: Point,
+    rotation: number,
+  ): void {
     const { scale } = layout;
     const dpr = this.dpr;
     const x0 = view.x - 2;
@@ -471,7 +502,10 @@ export class MinimapRadar {
     const y1 = view.y + layout.viewHeight + 2;
 
     ctx.save();
-    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -view.x * scale * dpr, -view.y * scale * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.applyRotation(ctx, originPx, rotation);
+    ctx.scale(scale, scale);
+    ctx.translate(-view.x, -view.y);
     ctx.fillStyle = MINIMAP_ART_PALETTE.void;
     ctx.fillRect(view.x, view.y, layout.viewWidth, layout.viewHeight);
 
@@ -490,18 +524,27 @@ export class MinimapRadar {
     ctx.restore();
 
     // 像素空间：与世界格对齐的网格
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.drawGrid(ctx, layout, view);
+    this.drawGrid(ctx, layout, view, originPx, rotation);
   }
 
   /** 网格：用美术网格贴图平铺（随镜头移动但与世界格对齐），每 5 格再叠一条主网格线 */
-  private drawGrid(ctx: CanvasRenderingContext2D, layout: MinimapLayout, view: MinimapCameraRect): void {
+  private drawGrid(
+    ctx: CanvasRenderingContext2D,
+    layout: MinimapLayout,
+    view: MinimapCameraRect,
+    originPx: Point,
+    rotation: number,
+  ): void {
     const { gridStep, scale, width, height } = layout;
     const stepPx = gridStep * scale;
     const firstX = Math.ceil((view.x - 1e-9) / gridStep) * gridStep;
     const firstY = Math.ceil((view.y - 1e-9) / gridStep) * gridStep;
     const originX = (firstX - view.x) * scale;
     const originY = (firstY - view.y) * scale;
+
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.applyRotation(ctx, originPx, rotation);
 
     // 1. 网格贴图平铺：贴图左 / 上边线落在每格边界上
     if (this.gridPattern && stepPx > 1) {
@@ -540,6 +583,7 @@ export class MinimapRadar {
       ctx.lineTo(width, y);
     }
     ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 
@@ -638,11 +682,12 @@ export class MinimapRadar {
     enemy: MinimapTankMarker,
     layout: MinimapLayout,
     view: MinimapCameraRect,
+    contactId = CONTACT_ENEMY,
   ): void {
     // 不在视野内不显示（贴边也不显示）
     const p = worldToMinimap(enemy.x, enemy.y, layout, view.x, view.y);
     if (p.x < 0 || p.y < 0 || p.x > layout.width || p.y > layout.height) return;
-    const st = this.radar.contact(CONTACT_ENEMY);
+    const st = this.radar.contact(contactId);
     const glow = st?.glow ?? 0;
     const pingAge = st?.pingAge ?? Number.POSITIVE_INFINITY;
     const cx = p.x;
@@ -676,6 +721,26 @@ export class MinimapRadar {
     ctx.drawImage(this.art.enemy, -size / 2, -size / 2, size, size);
     ctx.restore();
     this.drawPingSprite(ctx, cx, cy, pingAge, this.art.pingEnemy);
+  }
+
+  /** 友军 AI 标记：使用玩家箭头贴图，不画炮塔瞄准线（避免和玩家本人混淆） */
+  private drawAlly(
+    ctx: CanvasRenderingContext2D,
+    ally: MinimapTankMarker,
+    layout: MinimapLayout,
+    view: MinimapCameraRect,
+  ): void {
+    if (!ally.alive) return;
+    const raw = worldToMinimap(ally.x, ally.y, layout, view.x, view.y);
+    if (raw.x < 0 || raw.y < 0 || raw.x > layout.width || raw.y > layout.height) return;
+    const k = this.iconScale;
+    const size = MINIMAP_RUNTIME_ICON_SIZES.player * k * 0.82;
+    ctx.save();
+    ctx.translate(raw.x, raw.y);
+    ctx.rotate(ally.hullAngle);
+    ctx.globalAlpha = 0.78;
+    ctx.drawImage(this.art.player, -size / 2, -size / 2, size, size);
+    ctx.restore();
   }
 
   private drawPlayer(

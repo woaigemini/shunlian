@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T10:00:47.849Z",
+  "generator": "scripts/bake-loading-art.mjs",
+  "tanks": {
+    "player": {
+      "width": 360,
+      "height": 260,
+      "muzzle": {
+        "x": 0.84,
+        "y": 0.5
+      }
+    },
+    "enemy": {
+      "width": 360,
+      "height": 260,
+      "muzzle": {
+        "x": 0.16,
+        "y": 0.5
+      }
+    },
+    "playerWreck": {
+      "width": 360,
+      "height": 260,
+      "muzzle": {
+        "x": 0.84,
+        "y": 0.5
+      }
+    },
+    "enemyWreck": {
+      "width": 360,
+      "height": 260,
+      "muzzle": {
+        "x": 0.16,
+        "y": 0.5
+      }
+    }
+  },
+  "shell": {
+    "width": 96,
+    "height": 24
+  },
+  "muzzleFlash": {
+    "width": 160,
+    "height": 160
+  },
+  "hitSpark": {
+    "width": 160,
+    "height": 160
+  },
+  "smoke": {
+    "width": 128,
+    "height": 128
+  },
+  "explosion": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "frames": 8,
+    "fps": 16
+  },
+  "palette": {
+    "player": "#38BDF8",
+    "enemy": "#FB7185",
+    "armor": "#94A3B8",
+    "fire": "#FB923C",
+    "ember": "#FBBF24",
+    "background": "#050A12"
+  },
+  "files": [
+    "tank-player.png",
+    "tank-player.webp",
+    "tank-enemy.png",
+    "tank-enemy.webp",
+    "tank-player-wreck.png",
+    "tank-player-wreck.webp",
+    "tank-enemy-wreck.png",
+    "tank-enemy-wreck.webp",
+    "muzzle-flash.png",
+    "muzzle-flash.webp",
+    "shell.png",
+    "shell.webp",
+    "hit-spark.png",
+    "hit-spark.webp",
+    "smoke.png",
+    "smoke.webp",
+    "loading-sheet.png",
+    "loading-sheet.webp",
+    "explosion-0.png",
+    "explosion-0.webp",
+    "explosion-1.png",
+    "explosion-1.webp",
+    "explosion-2.png",
+    "explosion-2.webp",
+    "explosion-3.png",
+    "explosion-3.webp",
+    "explosion-4.png",
+    "explosion-4.webp",
+    "explosion-5.png",
+    "explosion-5.webp",
+    "explosion-6.png",
+    "explosion-6.webp",
+    "explosion-7.png",
+    "explosion-7.webp"
+  ],
+  "sizes": {
+    "tankPlayer": [
+      360,
+      260
+    ],
+    "tankEnemy": [
+      360,
+      260
+    ],
+    "tankPlayerWreck": [
+      360,
+      260
+    ],
+    "tankEnemyWreck": [
+      360,
+      260
+    ],
+    "muzzleFlash": [
+      160,
+      160
+    ],
+    "shell": [
+      96,
+      24
+    ],
+    "hitSpark": [
+      160,
+      160
+    ],
+    "smoke": [
+      128,
+      128
+    ],
+    "explosion0": [
+      256,
+      256
+    ],
+    "explosion1": [
+      256,
+      256
+    ],
+    "explosion2": [
+      256,
+      256
+    ],
+    "explosion3": [
+      256,
+      256
+    ],
+    "explosion4": [
+      256,
+      256
+    ],
+    "explosion5": [
+      256,
+      256
+    ],
+    "explosion6": [
+      256,
+      256
+    ],
+    "explosion7": [
+      256,
+      256
+    ],
+    "sheet": [
+      1600,
+      900
+    ]
+  },
+  "sheet": [
+    1600,
+    900
+  ]
+}

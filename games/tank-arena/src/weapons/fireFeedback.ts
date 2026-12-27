@@ -50,6 +50,8 @@ export interface WeaponFireVisualState {
   readonly shotsFired: number;
   readonly isReloading: boolean;
   readonly reloadProgress: number;
+  /** 换弹完成瞬间的闭锁闪光强度 0–1（美术层用于炮闩/供弹口亮一下，无音频） */
+  readonly reloadFlash?: number;
   readonly casings: readonly EjectedCasingVisual[];
 }
 
@@ -177,6 +179,7 @@ export class WeaponFireFeedback {
   private heat = 0;
   private flash = 0;
   private glow = 0;
+  private reloadFlash = 0;
 
   private shotCount = 0;
   private ammoLeft: number;
@@ -219,7 +222,8 @@ export class WeaponFireFeedback {
       this.pendingWheelStep === 0 &&
       Math.abs(this.wheelTarget - this.wheelAngle) < 1e-3 &&
       this.casings.length === 0 &&
-      this.chamberLoadSmooth > 0.99
+      this.chamberLoadSmooth > 0.99 &&
+      this.reloadFlash < 0.01
     );
   }
 
@@ -313,6 +317,7 @@ export class WeaponFireFeedback {
     this.externalReload = null;
     this.casings = [];
     this.chamberLoadSmooth = 1;
+    this.reloadFlash = 0;
   }
 
   /** 推进 dt 秒并返回当前视觉快照 */
@@ -331,6 +336,8 @@ export class WeaponFireFeedback {
   }
 
   private step(h: number): void {
+    const wasReloading = this.reloading;
+
     // 装填计时推进
     if (this.externalReload) {
       this.reloading = this.externalReload.active;
@@ -346,6 +353,18 @@ export class WeaponFireFeedback {
       }
     }
     const progress = this.currentReloadProgress();
+
+    // 换弹开始 / 完成瞬间的机械顿挫：炮尾与枪机各轻顿一下。
+    // 冲量远小于击发后坐（约 1/6），只让换弹动作有落点与节奏，不改变装填时长或火控数值。
+    if (!wasReloading && this.reloading) {
+      this.recoilVel += 5 * this.recoilScale;
+      this.boltVel += 6;
+    } else if (wasReloading && !this.reloading) {
+      this.recoilVel += 2.5 * this.recoilScale;
+      this.boltVel += 3;
+      // 闭锁落座闪光：只驱动武器美术层的小高光，不产生音效
+      this.reloadFlash = 1;
+    }
 
     // 拨弹轮/链轮目标角推进（延迟窗口结束后统一转位，保证先感到后坐再看到鼓轮转动）
     if (this.pendingWheelStep > 0) {
@@ -418,6 +437,8 @@ export class WeaponFireFeedback {
     if (this.flash < 1e-3) this.flash = 0;
     this.glow *= Math.exp(-5.2 * h);
     if (this.glow < 1e-3) this.glow = 0;
+    this.reloadFlash *= Math.exp(-16 * h);
+    if (this.reloadFlash < 1e-3) this.reloadFlash = 0;
 
     // 抛壳粒子积分（线性阻力减速与淡出，不弹跳）
     for (let i = this.casings.length - 1; i >= 0; i -= 1) {
@@ -450,6 +471,7 @@ export class WeaponFireFeedback {
       shotsFired: this.shotCount,
       isReloading: this.reloading,
       reloadProgress: Math.min(1, Math.max(0, this.currentReloadProgress())),
+      reloadFlash: this.reloadFlash,
       casings: this.casings.map((c) => ({
         x: c.x,
         y: c.y,

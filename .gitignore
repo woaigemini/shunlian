@@ -15,3 +15,5 @@ public/games
 .security
 .chrome-*/
 .tmp-*
+.tmp/
+games/tank-arena/.dev-server.log

@@ -220,10 +220,13 @@ export function applyWeaponHitToHull(
   weapon: WeaponSpec,
   hullDefense: number,
   distance = 0,
+  damageMultiplier = 1,
 ): WeaponHullHitOutcome {
   const hit = evaluateHit(weapon, nonNeg(hullDefense), { distance: nonNeg(distance) });
-  const outcome = applyDamageToHull(state, hit.damage);
-  return { ...outcome, hit };
+  const multiplier = Number.isFinite(damageMultiplier) ? Math.max(0, damageMultiplier) : 1;
+  const finalDamage = hit.damage * multiplier;
+  const outcome = applyDamageToHull(state, finalDamage);
+  return { ...outcome, hit: { ...hit, damage: finalDamage } };
 }
 
 /** 修理底盘：回满血条并恢复核心完好状态 */

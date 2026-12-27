@@ -6,7 +6,8 @@
  * - 底盘控制 2（tracks）：W 左履带前 / S 左履带后 / E 右履带前 / D 右履带后（履带分开）；
  * - 炮台控制 1（mouse）：鼠标控制炮台转动，鼠标开火键（默认左键）开火；
  * - 炮台控制 2（keys）：Q 左转，右转键随底盘切换（配底盘 1 默认 E，配底盘 2 默认 A），键盘开火键（默认空格）开火；
- * - 探测器（detector）：所有操作组合下始终生效的主动技能键，默认 F（按住探测，松开或到点进入冷却），可改键。
+ * - 探测器（detector）：所有操作组合下始终生效的主动技能键，默认 F（按住探测，松开或到点进入冷却），可改键；
+ * - 探测视野（detectorVision）：独立的战术视野开关，默认 V（按一下打开 / 再按一下关闭），可改键。
  *
  * 约定：
  * - 所有按键使用 KeyboardEvent.code（物理键位，不受中文输入法与大小写影响）；
@@ -30,7 +31,13 @@ export const TURRET_KEY_ACTIONS = [...TURRET_WASD_ACTIONS, ...TURRET_TRACK_ACTIO
 export type WasdActionId = (typeof WASD_ACTIONS)[number];
 export type TrackActionId = (typeof TRACK_ACTIONS)[number];
 export type TurretKeyActionId = (typeof TURRET_KEY_ACTIONS)[number];
-export type ActionId = WasdActionId | TrackActionId | TurretKeyActionId | 'fire' | 'detector';
+export type ActionId =
+  | WasdActionId
+  | TrackActionId
+  | TurretKeyActionId
+  | 'fire'
+  | 'detector'
+  | 'detectorVision';
 
 export type KeyBindings = Record<ActionId, string>;
 
@@ -40,6 +47,7 @@ export const ACTION_IDS: readonly ActionId[] = [
   ...TURRET_KEY_ACTIONS,
   'fire',
   'detector',
+  'detectorVision',
 ];
 
 export const ACTION_LABELS: Record<ActionId, string> = {
@@ -57,6 +65,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   turretRightTracks: '炮台右转（配底盘2）',
   fire: '键盘开火键',
   detector: '主动探测',
+  detectorVision: '探测视野',
 };
 
 export const ACTION_SHORT_LABELS: Record<ActionId, string> = {
@@ -74,6 +83,7 @@ export const ACTION_SHORT_LABELS: Record<ActionId, string> = {
   turretRightTracks: '炮台右转',
   fire: '开火',
   detector: '探测',
+  detectorVision: '探测视野',
 };
 
 export function createDefaultKeyBindings(): KeyBindings {
@@ -92,6 +102,7 @@ export function createDefaultKeyBindings(): KeyBindings {
     turretRightTracks: 'KeyA',
     fire: 'Space',
     detector: 'KeyF',
+    detectorVision: 'KeyV',
   };
 }
 
@@ -193,10 +204,17 @@ export function normalizeKeyBindings(raw: unknown): KeyBindings {
     const v = r[id];
     if (isCodeString(v)) out[id] = v;
   }
-  // 旧版存档没有 detector 字段：默认补 F；若 F 已被玩家自定义给其他动作，则保留原键并把探测器留空待改键
-  if (r.detector === undefined) {
-    const fTaken = ACTION_IDS.some((id) => id !== 'detector' && out[id] === defaults.detector);
-    if (fTaken) out.detector = '';
+  // 旧版存档没有 detector / detectorVision 字段：默认补 F / V；
+  // 若对应默认键已被玩家自定义给其他动作，则保留原键并把新动作留空待改键
+  const legacyGlobalDefaults: Array<[ActionId, string]> = [
+    ['detector', defaults.detector],
+    ['detectorVision', defaults.detectorVision],
+  ];
+  for (const [id, defaultCode] of legacyGlobalDefaults) {
+    if (r[id] === undefined) {
+      const taken = ACTION_IDS.some((other) => other !== id && out[other] === defaultCode);
+      if (taken) out[id] = '';
+    }
   }
   return out;
 }
@@ -247,10 +265,10 @@ export function activeActionIds(hullMode: HullControlMode, turretMode: TurretCon
   return [...hull, ...turret, 'fire', 'detector'];
 }
 
-/** 某一套底盘方案对应的完整按键上下文（底盘键 + 配套炮台双键 + 开火键 + 探测器键） */
+/** 某一套底盘方案对应的完整按键上下文（底盘键 + 配套炮台双键 + 开火键 + 探测器键 + 探测视野键） */
 function contextPool(hullMode: HullControlMode): ActionId[] {
   const hull = hullMode === 'wasd' ? [...WASD_ACTIONS] : [...TRACK_ACTIONS];
-  return [...hull, ...turretActionsForHull(hullMode), 'fire', 'detector'];
+  return [...hull, ...turretActionsForHull(hullMode), 'fire', 'detector', 'detectorVision'];
 }
 
 function isWasdContextAction(action: ActionId): boolean {
@@ -267,8 +285,9 @@ export interface RebindResult {
 /**
  * 修改一个动作的绑定键：
  * - newCode 为 '' 时清空该动作绑定；
- * - 冲突只在「同一套操作方案上下文」内检查：底盘 1（WSAD + QE + 开火 + 探测）与底盘 2（WESD + QA + 开火 + 探测）互不冲突；
- * - 键盘开火键与探测器键同时被两套方案使用，因此改它们时会同时检查两套上下文；
+ * - 冲突只在「同一套操作方案上下文」内检查：底盘 1（WSAD + QE + 开火 + 探测 + 探测视野）
+ *   与底盘 2（WESD + QA + 开火 + 探测 + 探测视野）互不冲突；
+ * - 键盘开火键、探测器键与探测视野键同时被两套方案使用，因此改它们时会同时检查两套上下文；
  * - 若 newCode 已被同一冲突池里的其他动作占用，采用「抢占清空」：新动作获得该键，原占用动作变为未绑定，
  *   避免连锁交换把别的模式也搞乱；返回 cleared 列表供界面提示与撤销。
  */
@@ -285,9 +304,9 @@ export function rebindKey(current: KeyBindings, action: ActionId, newCode: strin
   const code = typeof newCode === 'string' && newCode.trim() !== '' && newCode.length <= 40 ? newCode : '';
   const oldCode = next[action];
 
-  // 收集本动作涉及的冲突池：底盘 1 组、底盘 2 组、或两套都查（开火键 / 探测器键）
+  // 收集本动作涉及的冲突池：底盘 1 组、底盘 2 组、或两套都查（开火键 / 探测器键 / 探测视野键）
   const pools: ActionId[][] =
-    action === 'fire' || action === 'detector'
+    action === 'fire' || action === 'detector' || action === 'detectorVision'
       ? [contextPool('wasd'), contextPool('tracks')]
       : [isWasdContextAction(action) ? contextPool('wasd') : contextPool('tracks')];
 
@@ -414,6 +433,11 @@ export function resolveFireHeld(
 /** 探测器主动技能键：所有操作组合下始终生效；按住探测，松开进入冷却 */
 export function resolveDetectorHeld(pressed: ReadonlySet<string>, bindings: KeyBindings): boolean {
   return isActionPressed(pressed, bindings.detector);
+}
+
+/** 探测视野开关键：所有操作组合下始终生效；GameApp 用按下沿切换 open / closed */
+export function resolveDetectorVisionHeld(pressed: ReadonlySet<string>, bindings: KeyBindings): boolean {
+  return isActionPressed(pressed, bindings.detectorVision);
 }
 
 export function isHullControlMode(v: unknown): v is HullControlMode {

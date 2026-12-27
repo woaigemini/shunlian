@@ -146,6 +146,17 @@
             "seamJumpRatio": 0
           }
         },
+        "shift": {
+          "file": "armored-car-shift.wav",
+          "duration": 0.42,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.3651,
+            "stereoCorrelation": 0.8731,
+            "seamJumpRatio": 0
+          }
+        },
         "maneuverDemo": {
           "file": "armored-car-maneuver-demo.wav",
           "duration": 5.8,
@@ -263,6 +274,17 @@
             "peak": 0.85,
             "rms": 0.2408,
             "stereoCorrelation": 0.9587,
+            "seamJumpRatio": 0
+          }
+        },
+        "shift": {
+          "file": "light-tank-shift.wav",
+          "duration": 0.48,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2685,
+            "stereoCorrelation": 0.9514,
             "seamJumpRatio": 0
           }
         },
@@ -386,6 +408,17 @@
             "seamJumpRatio": 0
           }
         },
+        "shift": {
+          "file": "medium-tank-shift.wav",
+          "duration": 0.6,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2629,
+            "stereoCorrelation": 0.7556,
+            "seamJumpRatio": 0
+          }
+        },
         "maneuverDemo": {
           "file": "medium-tank-maneuver-demo.wav",
           "duration": 5.8,
@@ -503,6 +536,17 @@
             "peak": 0.85,
             "rms": 0.3004,
             "stereoCorrelation": 0.5779,
+            "seamJumpRatio": 0
+          }
+        },
+        "shift": {
+          "file": "heavy-tank-shift.wav",
+          "duration": 0.78,
+          "kind": "oneShot",
+          "stats": {
+            "peak": 0.85,
+            "rms": 0.2941,
+            "stereoCorrelation": 0.3725,
             "seamJumpRatio": 0
           }
         },

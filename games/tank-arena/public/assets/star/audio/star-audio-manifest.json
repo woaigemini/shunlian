@@ -1,0 +1,156 @@
+{
+  "meta": {
+    "title": "星阶机制音效",
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitDepth": 16,
+    "designSource": "src/game/sim.ts（starSpawn / starPickup / starOverdrive / starDrop）",
+    "synthKernel": "src/starAudio/starAudio.ts",
+    "player": "src/starAudio/starAudioPlayer.ts",
+    "bakeScript": "scripts/bake-star-audio.mjs",
+    "style": "精密沙盘 · 星辉：玻璃钟声 + D 大调琶音 + 轻质星尘噪声"
+  },
+  "brief": {
+    "style": "精密沙盘 · 星辉：玻璃钟声 + D 大调琶音 + 轻质星尘噪声",
+    "noteSet": "D 大调（D4/A4/D5/F#5/A5/D6/F#6/A6/D7），高音复用基地火控确认 1175/1760/2349Hz 音高族",
+    "pickupDurations": {
+      "1": 0.8,
+      "2": 0.98,
+      "3": 1.16
+    },
+    "spawnDuration": 1.6,
+    "overflowDuration": 0.95,
+    "overdriveDuration": 1.35,
+    "dropDuration": 0.95
+  },
+  "order": [
+    "star-spawn",
+    "star-pickup-1",
+    "star-pickup-2",
+    "star-pickup-3",
+    "star-overflow",
+    "star-overdrive",
+    "star-drop"
+  ],
+  "clips": {
+    "star-spawn": {
+      "kind": "star-spawn",
+      "label": "星刷新 · 远处风铃",
+      "file": "star-spawn.wav",
+      "loop": false,
+      "drivenBy": "starSpawn 事件（地图四角星位成对刷新）",
+      "note": "D4 / A4 轻质钟声 + 高频星尘铺底，音量随距离衰减",
+      "duration": 1.6,
+      "renderMs": 51,
+      "stats": {
+        "peak": 0.6200000047683716,
+        "rms": 0.1224496106796879,
+        "stereoCorrelation": 0.6082953711687802,
+        "lowRatio": 0.11597353568889002,
+        "highRatio": 0.002114400527610505
+      }
+    },
+    "star-pickup-1": {
+      "kind": "star-pickup-1",
+      "label": "拾取星 · 1 星",
+      "file": "star-pickup-1.wav",
+      "loop": false,
+      "drivenBy": "starPickup 事件（level = 1）",
+      "note": "D5 → A5 → D6 三音上行，短促清亮，像一次确认信号",
+      "duration": 0.8,
+      "renderMs": 23,
+      "stats": {
+        "peak": 0.7200000286102295,
+        "rms": 0.1802857226839966,
+        "stereoCorrelation": 0.40168961793819424,
+        "lowRatio": 0.005537476896687645,
+        "highRatio": 0.022600993956574087
+      }
+    },
+    "star-pickup-2": {
+      "kind": "star-pickup-2",
+      "label": "拾取星 · 2 星",
+      "file": "star-pickup-2.wav",
+      "loop": false,
+      "drivenBy": "starPickup 事件（level = 2）",
+      "note": "D5 → F#5 → A5 → D6 四音琶音，加入高频星尘与更宽立体声",
+      "duration": 0.98,
+      "renderMs": 35,
+      "stats": {
+        "peak": 0.7799999713897705,
+        "rms": 0.17090413695952697,
+        "stereoCorrelation": 0.23336112800470704,
+        "lowRatio": 0.004772462770306336,
+        "highRatio": 0.01804199794349173
+      }
+    },
+    "star-pickup-3": {
+      "kind": "star-pickup-3",
+      "label": "拾取星 · 3 星",
+      "file": "star-pickup-3.wav",
+      "loop": false,
+      "drivenBy": "starPickup 事件（level = 3）",
+      "note": "D5–A5–D6–F#6–A6–D7 全琶音 + D 大调和弦尾音，最高亮 / 最长",
+      "duration": 1.16,
+      "renderMs": 86,
+      "stats": {
+        "peak": 0.8399999737739563,
+        "rms": 0.16216477239441365,
+        "stereoCorrelation": 0.08056871987232313,
+        "lowRatio": 0.002698614694477681,
+        "highRatio": 0.05347480076680809
+      }
+    },
+    "star-overflow": {
+      "kind": "star-overflow",
+      "label": "拾取星 · 满星溢出",
+      "file": "star-overflow.wav",
+      "loop": false,
+      "drivenBy": "starPickup 事件（overflow = true）",
+      "note": "高频星尘逆扫 + D7 闪光，提示“已满 3 星，溢出转超载”",
+      "duration": 0.95,
+      "renderMs": 24,
+      "stats": {
+        "peak": 0.7599999904632568,
+        "rms": 0.1577258450221597,
+        "stereoCorrelation": 0.13779865316976847,
+        "lowRatio": 0.004516692389111581,
+        "highRatio": 0.09511454433195465
+      }
+    },
+    "star-overdrive": {
+      "kind": "star-overdrive",
+      "label": "星辉超载",
+      "file": "star-overdrive.wav",
+      "loop": false,
+      "drivenBy": "starOverdrive 事件（30s 临时超载开始 / 刷新）",
+      "note": "低频下潜 + 上行 D 大调和弦 + 星尘噪声，短促而有推力",
+      "duration": 1.35,
+      "renderMs": 32,
+      "stats": {
+        "peak": 0.8799999952316284,
+        "rms": 0.19116330353007666,
+        "stereoCorrelation": 0.7910533019032366,
+        "lowRatio": 0.31464101542358475,
+        "highRatio": 0.0014480834159684233
+      }
+    },
+    "star-drop": {
+      "kind": "star-drop",
+      "label": "死亡掉落 · 星消散",
+      "file": "star-drop.wav",
+      "loop": false,
+      "drivenBy": "starDrop 事件（坦克被击毁，全部星阶掉落消失）",
+      "note": "D5→A4→F4→D4 下行钟声 + 玻璃碎裂 + 低频闷响，干净但不喜庆",
+      "duration": 0.95,
+      "renderMs": 21,
+      "stats": {
+        "peak": 0.7200000286102295,
+        "rms": 0.1517524337327724,
+        "stereoCorrelation": 0.5273898588552904,
+        "lowRatio": 0.08633432973398943,
+        "highRatio": 0.0033548228496207548
+      }
+    }
+  }
+}

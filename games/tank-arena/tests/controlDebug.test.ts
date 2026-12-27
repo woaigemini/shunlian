@@ -13,6 +13,7 @@ import {
   rebindKey,
   resolveChassisIntent,
   resolveDetectorHeld,
+  resolveDetectorVisionHeld,
   resolveFireHeld,
   resolveTurretKeyTurn,
   serializeKeyBindings,
@@ -34,6 +35,7 @@ import {
   stepVehicle,
   wrapAngle,
   type HullDynamics,
+  type ReverseShiftFeel,
   type TurretSlotDynamics,
   type VehicleSimState,
 } from '../src/controlDebug/vehicleSim';
@@ -122,6 +124,7 @@ describe('按键绑定与意图映射', () => {
     assert.equal(b.turretRightTracks, 'KeyA');
     assert.equal(b.fire, 'Space');
     assert.equal(b.detector, 'KeyF');
+    assert.equal(b.detectorVision, 'KeyV');
     assert.equal(formatKeyCode('KeyF'), 'F');
     assert.equal(formatKeyCode('KeyW'), 'W');
     assert.equal(formatKeyCode('KeyQ'), 'Q');
@@ -276,6 +279,7 @@ describe('按键绑定与意图映射', () => {
     assert.equal(migrated.turretLeftTracks, 'KeyQ');
     assert.equal(migrated.turretRightTracks, 'KeyA');
     assert.equal(migrated.detector, 'KeyF', '旧存档缺少 detector 字段时默认补 F');
+    assert.equal(migrated.detectorVision, 'KeyV', '旧存档缺少 detectorVision 字段时默认补 V');
 
     // 用户自定义过的旧炮台键保留，缺失的履带炮台键补新默认
     const custom = { ...legacy, turretLeft: 'KeyJ', turretRight: 'KeyL' };
@@ -381,6 +385,89 @@ describe('底盘物理：传统 WSAD 与左右履带差动', () => {
     assert.equal(oldKey.leftTrackV, 0, '改键后原 W 不应再驱动左履带');
     const newKey = runVehicle({ keys: ['KeyU'], bindings: b, hullMode: 'tracks', seconds: 1 });
     assert(newKey.leftTrackV > 0.3, '改键后的 U 应驱动左履带');
+  });
+
+  it('突然反向：先增强制动，停稳后短暂顿挫再反向给油（可调参关闭）', () => {
+    const hull: HullDynamics = {
+      maxSpeed: 4,
+      maxReverseSpeed: 2.6,
+      launchAcceleration: 2,
+      maxTurnSpeed: 1,
+      maxTurnAcceleration: 2,
+      hullAccelerationAt: () => 2,
+      hullTurnAccelerationAt: () => 2,
+    };
+    const turret: TurretSlotDynamics = {
+      index: 0,
+      maxTurnSpeed: 1,
+      maxTurnAcceleration: 2,
+      turnAccelerationAt: () => 2,
+    };
+    const drive = (
+      state: VehicleSimState,
+      value: number,
+      frames: number,
+      feel?: Partial<ReverseShiftFeel>,
+    ): number[] => {
+      const samples: number[] = [];
+      for (let i = 0; i < frames; i += 1) {
+        stepVehicle(state, {
+          dt: 1 / 60,
+          hullMode: 'wasd',
+          turretMode: 'keys',
+          hull,
+          turretSlots: [turret],
+          trackGauge: 1.5,
+          chassisIntent: { drive: value, turn: 0, leftTrack: value, rightTrack: value },
+          turretKeyTurn: 0,
+          mouseAim: null,
+          turretPivot: () => ({ x: state.x, y: state.y }),
+          bounds: BOUNDS,
+          obstacles: NO_WALLS,
+          hullRadius: 0.8,
+          reverseShiftFeel: feel,
+        });
+        samples.push(state.hullV);
+      }
+      return samples;
+    };
+    const longestZeroRun = (samples: number[]): number => {
+      let best = 0;
+      let run = 0;
+      for (const v of samples) {
+        if (v === 0) {
+          run += 1;
+          best = Math.max(best, run);
+        } else {
+          run = 0;
+        }
+      }
+      return best;
+    };
+
+    // 行驶中直接按反方向：增强制动 → 约 0.1s 停稳 → 反向加速
+    const direct = createVehicleSimState(5, 9, [0]);
+    drive(direct, 1, 60);
+    assert(direct.hullV > 1);
+    const reversing = drive(direct, -1, 60);
+    const zeroRun = longestZeroRun(reversing);
+    assert(zeroRun >= 5 && zeroRun <= 8, `反向换挡应有约 0.1s 停稳顿挫，实际连续零速帧=${zeroRun}`);
+    assert(reversing[reversing.length - 1]! < -0.2, '顿挫结束后应正常反向加速');
+
+    // 快速点按换向（松 W 一帧后立即按 S）也应触发同一拍顿挫
+    const tap = createVehicleSimState(5, 9, [0]);
+    drive(tap, 1, 60);
+    drive(tap, 0, 1);
+    assert.equal(tap.hullV, 0);
+    const tapReverse = drive(tap, -1, 30);
+    assert(tapReverse.slice(0, 5).every((v) => v === 0), '快速换向应先停稳顿挫，不应立即倒退');
+    assert(tapReverse[10]! < 0, '顿挫结束后应开始倒退');
+
+    // 参数可调：pause=0 时只保留增强制动，不额外停稳
+    const off = createVehicleSimState(5, 9, [0]);
+    drive(off, 1, 60);
+    const noPause = drive(off, -1, 60, { pause: 0 });
+    assert(longestZeroRun(noPause) <= 2, 'pause=0 应关闭额外停稳顿挫');
   });
 });
 
@@ -562,6 +649,9 @@ describe('探测器操作键（默认 F，可改，所有组合始终生效）',
     assert.equal(resolveDetectorHeld(new Set(['KeyF']), b), true);
     assert.equal(resolveDetectorHeld(new Set(['KeyQ', 'KeyA', 'Space']), b), false, '其他键不应误触发探测');
     assert.equal(resolveDetectorHeld(new Set(), b), false);
+    assert.equal(resolveDetectorVisionHeld(new Set(['KeyV']), b), true);
+    assert.equal(resolveDetectorVisionHeld(new Set(['KeyF']), b), false, '探测键不应误触发探测视野');
+    assert.equal(resolveDetectorVisionHeld(new Set(), b), false);
   });
 
   it('改键后新键立即生效、旧键失效，且导入导出保留探测器绑定', () => {

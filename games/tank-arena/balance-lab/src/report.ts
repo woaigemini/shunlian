@@ -14,6 +14,7 @@ import { assembleUnit, computeUnitSurvival, type UnitBlueprint } from '../../src
 import { GARAGES } from './garages';
 import { TACTICS, type TacticId } from './tactics';
 import type { MatchRecord } from './scenarios';
+import { CHARGE_REFERENCE_TACTICS } from './scenarios';
 
 export interface GarageTankMeta {
   name: string;
@@ -96,8 +97,9 @@ export function buildReportData(
         '每名玩家一个 6 车车库：3 辆轻坦/装甲车（可混编）+ 2 辆中坦 + 1 辆重坦，按车库顺序出场。',
         '一场战斗中每名玩家一次只上场 1 辆坦克；阵亡后 4 秒补上下一辆，直到 6 辆全部耗尽（该玩家退场）。',
         '1v1 = 每方 1 名玩家（同时 1 辆在场，每方共 6 辆）；2v2 = 每方 2 名玩家（同时 2 辆，每方共 12 辆）；3v3 = 每方 3 名玩家（同时 3 辆，每方共 18 辆）。',
-        '竞技场模式（无基地）：一方所有玩家车库耗尽即判负；基地模式（真实地图 + 基地）：基地被毁 或 一方车库耗尽。基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800）；150s 起进入总攻阶段（基地过载：炮塔停机 + 重炮攻城折算 + 核心熔毁按累计基地伤害差调速：领先 1.0%/s、落后 1.5%/s、对等 1.25%/s；同帧双毁时累计基地伤害更高的一方获胜，完全相同判平局）。',
+        '竞技场模式（无基地）：一方所有玩家车库耗尽即判负；基地模式（真实地图 + 基地）：基地被毁 或 一方车库耗尽。基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800）；600s 起进入总攻阶段（基地过载：防御炮塔停机 + 重型火炮对基地等效防御再折算 0.5 + 核心按累计基地伤害差自动熔毁：领先 1.0%/s、落后 1.5%/s、对等 1.25%/s；同帧双毁时按累计基地伤害 / 剩余战力判定，相同判平局）。',
         '双方使用同一套机器人执行代码与同一套瞄准/走位参数，仅“车库构筑”与“战术脚本”不同；所有随机量来自可复现种子。',
+        '星阶系统与炮台蓄力齐射仅在对应专项套件开启：星阶从地图四角成对 + 中心单星刷新（5 星位）、拾取永久升星（最高 3 星）、死亡掉落、满星溢出 30s 超载；蓄力为平台共享弹库 / 冷却的独立第二射击模式。',
         '底层数值全部调用游戏真实模块：assembleUnit / computeUnitSurvival / evaluateHit / applyWeaponHitToHull / resolveCoreExplosion / stepVehicle / BaseBattle / raycastBulletWallHit 等，未改动任何游戏代码。',
       ],
       assumptions: [
@@ -106,7 +108,9 @@ export function buildReportData(
         '基地炮塔对双方玩家一视同仁（BaseBattle 原生多目标索敌：射界内最近可见目标）。',
         '多车同队时坦克互相碰撞分离（最小间距 1.6 格，与 GameSim 一致）；殉爆只伤害敌方坦克（不做友伤）。',
         '截至本次测试，游戏内 src/game/sim.ts 仍只实现 1v1；2v2 / 3v3 由 balance-lab 基于同一套真实底层模块编排的独立模拟器执行（规则假设见上）。',
-        '所有对局使用同一张 64×48 对称竞技场（无基地模式）或真实地图 plains / city（基地模式）；基地模式单局上限 240 / 300s（总攻阶段最迟 230s 基地爆炸，正常不会拖到上限），超时记为平局。',
+        '所有对局使用同一张 64×48 对称竞技场（无基地模式）或真实地图 plains / city（基地模式）；基地模式不设时间上限（总攻阶段 600s 起）；超时记为平局。',
+        '星阶专项：团队溢出星转移窗口未模拟（统一按自身 30s 超载处理）；每队 1 号玩家在开局 60s 内主动抢己方近角星（抢星战术全队参与）。蓄力专项：AI 只实现「蓄满 / 目标丢失自动释放」，不模拟玩家松手时机与误触差异；蓄力锁定（chargeLock）为玩家操作辅助，AI 直接精确瞄准，等价于无探测器延迟的完美锁定上限。',
+        '核心矩阵（车库 / 战术 / 基地 / 变体 / 星阶 / 蓄力）使用 seed 1/2 双种子（每对 4 场）；镜像自检使用 4 个种子；出场顺序 / 漏洞 / 地图等专项保持单种子。',
       ],
       noGameCodeModified: true,
     },
@@ -343,7 +347,7 @@ function renderMarkdown(data: ReportData): string {
   const modeKeys = ['1v1', '2v2', '3v3'] as const;
 
   push(`# ${data.meta.title}`, '');
-  push(`> 生成时间：${data.meta.generatedAt} · 运行模式：${data.meta.runMode} · 实测对局总数：**${data.meta.totalMatches} 场** · 模拟耗时：${(data.meta.durationMs / 1000).toFixed(1)}s · **游戏已按上一轮建议实施平衡修改（见 9.0），本轮为复测并给出新建议（见 9.5）**`, '');
+  push(`> 生成时间：${data.meta.generatedAt} · 运行模式：${data.meta.runMode} · 实测对局总数：**${data.meta.totalMatches} 场** · 模拟耗时：${(data.meta.durationMs / 1000).toFixed(1)}s · **本轮游戏新增星阶 / 蓄力 / 反向换挡机制，并将标准炮换弹调整为 2.2s；本报告为复测与建议（见 9.5）**`, '');
   push('## 0. 一句话结论', '');
   const garage3 = entityStats(S['garage-arena'] ? byMode(S['garage-arena'])['3v3'] ?? [] : [], 'garage');
   const garage1 = entityStats(S['garage-arena'] ? byMode(S['garage-arena'])['1v1'] ?? [] : [], 'garage');
@@ -364,11 +368,27 @@ function renderMarkdown(data: ReportData): string {
   push(
     `- **战术强度**：3v3 竞技场最强战术「${tactic3[0] ? entityLabel(tactic3[0].key) : '-'}」${tactic3[0] ? pct(tactic3[0].score) : '-'}，最低 ${tactic3.length > 0 ? pct(tactic3[tactic3.length - 1]!.score) : '-'}（多战术并列）。`,
   );
+  const starOverview = S['star-arena'] ?? [];
+  const chargeOverview = S['charge-arena'] ?? [];
+  if (starOverview.length > 0 || chargeOverview.length > 0) {
+    const parts: string[] = [];
+    if (starOverview.length > 0) {
+      const avgPick = starOverview.reduce((s, r) => s + r.starPickupsA + r.starPickupsB, 0) / starOverview.length;
+      const avgLevel = starOverview.reduce((s, r) => s + r.starLevelSumA + r.starLevelSumB, 0) / starOverview.length;
+      parts.push(`星阶专项 ${starOverview.length} 场，场均拾取 ${f1(avgPick)} 颗 / 结束时存活星级 ${f1(avgLevel)}`);
+    }
+    if (chargeOverview.length > 0) {
+      const wins = chargeOverview.filter((r) => r.winner === 'a').length;
+      const draws = chargeOverview.filter((r) => r.winner === 'draw').length;
+      parts.push(`蓄力齐射战术 ${chargeOverview.length} 场得分率 ${pct((wins + 0.5 * draws) / chargeOverview.length)}`);
+    }
+    push(`- **新机制**：${parts.join('；')}（标准炮换弹 1.9 → 2.2s 已计入本轮全部对局）。`);
+  }
   push(
     `- **漏洞构筑**：使用自由滑条 / 违规挂载的「极限拉满车库」在竞技场 ${exploitArena.length} 场中 **${exploitWins} 胜 ${exploitLosses} 负 ${exploitDraws} 平**（得分率 ${exploitArena.length ? pct((exploitWins + 0.5 * exploitDraws) / exploitArena.length) : '-'}）${exploitWins === 0 ? '——新对战入口硬校验已拒绝其不合规蓝图入场。' : '。'}`,
   );
   push(
-    `- **基地模式**：共 ${baseAll.length} 场基地对局，基地被摧毁 **${baseSt.baseDestroyed} 场**（其中平局 **${baseSt.draws} 场 / ${pct(baseSt.draws / Math.max(1, baseAll.length))}**，多为双方基地同帧熔毁），超时 **${baseSt.timeout} 场**（${pct(baseSt.timeout / Math.max(1, baseAll.length))}）——基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800）+ 主炮塔射界 16 格 + 攻城穿深加成；150s 起进入总攻阶段（基地过载：炮塔停机 + 重型火炮攻城折算 + 核心熔毁按累计基地伤害差调速：领先 1.0%/s、落后 1.5%/s、对等 1.25%/s；同帧双毁且伤害完全相同时再按剩余战力判定，战力相同才平局），最迟 230s 以基地爆炸收尾。`,
+    `- **基地模式**：共 ${baseAll.length} 场基地对局，基地被摧毁 **${baseSt.baseDestroyed} 场**（平局 ${baseSt.draws} 场 / ${pct(baseSt.draws / Math.max(1, baseAll.length))}），超时 **${baseSt.timeout} 场**（${pct(baseSt.timeout / Math.max(1, baseAll.length))}）——基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800）+ 主炮塔射界 16 格 + 攻城穿深加成；新总攻阶段 600s 起（炮塔停机 + 重型火炮攻城折算 + 核心按累计伤害差熔毁），基地模式不设时间上限；本轮基地数据见 9.3。`,
   );
   push('');
 
@@ -396,7 +416,7 @@ function renderMarkdown(data: ReportData): string {
     const ma = suiteStats(mirrorArena);
     const mb = suiteStats(mirrorBase);
     push(
-      `> **镜像自检（同车库同战术对打，检验左右侧/种子偏差）**：竞技场 ${mirrorArena.length} 场 → A 方 ${ma.winsA} 胜 / B 方 ${ma.winsB} 胜 / 平 ${ma.draws}（超时 ${ma.timeout}）；基地模式 ${mirrorBase.length} 场 → 平 ${mb.draws}（基地摧毁 ${mb.baseDestroyed}、超时 ${mb.timeout}）。左右侧无系统性偏差；基地模式镜像全平（双方基地同帧熔毁 / 同伤害）符合镜像公平预期。`,
+      `> **镜像自检（同车库同战术对打，检验左右侧/种子偏差）**：竞技场 ${mirrorArena.length} 场 → A 方 ${ma.winsA} 胜 / B 方 ${ma.winsB} 胜 / 平 ${ma.draws}（超时 ${ma.timeout}）；基地模式 ${mirrorBase.length} 场 → A 方 ${mb.winsA} 胜 / B 方 ${mb.winsB} 胜 / 平 ${mb.draws}（基地摧毁 ${mb.baseDestroyed}、超时 ${mb.timeout}）。左右侧无系统性偏差；基地模式镜像：${mb.draws === mirrorBase.length ? '全平（双方基地同帧熔毁 / 同伤害）符合镜像公平预期' : '出现非平局，来自同帧判定（伤害差 / 剩余战力），属于判定规则而非左右侧偏差'}。`,
       '',
     );
   }
@@ -415,8 +435,38 @@ function renderMarkdown(data: ReportData): string {
     push('');
   }
 
+  // 3.4 变体构筑（副炮自由规则附加观测）
+  const variantKeys = ['variant-std-std', 'variant-hc-std'];
+  const variantAll = variantKeys.flatMap((k) => S[k] ?? []);
+  if (variantAll.length > 0) {
+    push('### 3.4 变体构筑（副炮自由规则：双标准炮 / 重炮+标准炮，竞技场附加观测）', '');
+    push('> 新增 2 个变体车库，对默认 / 远程标准炮 / 重炮突击 3 个参照车库各 2 场（交换左右侧）；变体互打每模式 2 场。变体只作附加观测，不计入 3.1–3.3 的 5 车库主矩阵。', '');
+    push('| 变体车库 | 模式 | 得分率 | 胜/负/平 | 场均击杀 | 场均损失 | 场均伤害 |');
+    push('|---|---|---|---|---|---|---|');
+    for (const variant of ['garage-variant-std-std', 'garage-variant-hc-std']) {
+      for (const mk of modeKeys) {
+        const recs = variantAll.filter((r) => r.mode === Number(mk[0]) && r.garageA === variant);
+        if (recs.length === 0) continue;
+        const wins = recs.filter((r) => r.winner === 'a').length;
+        const losses = recs.filter((r) => r.winner === 'b').length;
+        const draws = recs.length - wins - losses;
+        const score = (wins + 0.5 * draws) / recs.length;
+        const avg = (pick: (r: MatchRecord) => number): number => recs.reduce((s, r) => s + pick(r), 0) / recs.length;
+        push(`| ${entityLabel(variant)} | ${mk} | **${pct(score)}** | ${wins}/${losses}/${draws} | ${f1(avg((r) => r.killsA))} | ${f1(avg((r) => r.lostA))} | ${f0(avg((r) => r.dmgA))} |`);
+      }
+    }
+    const vv = S['variant-vs-variant'] ?? [];
+    if (vv.length > 0) {
+      const vvStats = suiteStats(vv);
+      push('');
+      push(`- **变体互打**（双标准炮 vs 重炮标准混搭）：${vv.length} 场 → 双标准炮 ${vvStats.winsA} 胜 / 重炮标准混搭 ${vvStats.winsB} 胜 / 平 ${vvStats.draws}。`);
+    }
+    push('');
+  }
+
   push('## 4. 实测结果：战术脚本对抗', '');
   push('### 4.1 竞技场（无基地，默认出厂车库）', '');
+  push('> 本轮新增「拉扯风筝 / 游击消耗 / 全军突击」3 个策略，战术矩阵扩到 8 个战术；核心矩阵同时使用 seed 1/2 双种子（每对 4 场）。', '');
   for (const mk of modeKeys) {
     const recs = byMode(S['tactic-arena'] ?? [])[mk] ?? [];
     if (recs.length === 0) continue;
@@ -429,7 +479,7 @@ function renderMarkdown(data: ReportData): string {
     push('');
   }
   push('### 4.2 基地模式（真实地图 plains + 基地，默认出厂车库）', '');
-  push('> 注意：总攻阶段（150s 起基地过载）后基地模式对局均以基地爆炸收尾；平局主要来自双方同帧熔毁（前期基地伤害相同），排名与差异请结合**场均击杀、场均损失、场均基地伤害**三列。', '');
+  push('> 注意：本轮基地总攻阶段改为 600s 起（炮塔停机 + 重型火炮攻城折算 + 核心按累计伤害差熔毁），基地模式不设时间上限；排名与差异请结合场均击杀、场均损失、场均基地伤害三列。', '');
   for (const mk of modeKeys) {
     const recs = byMode(S['tactic-base'] ?? [])[mk] ?? [];
     if (recs.length === 0) continue;
@@ -440,6 +490,63 @@ function renderMarkdown(data: ReportData): string {
     stats.forEach((s, i) => {
       push(`| ${i + 1} | ${entityLabel(s.key)} | ${pct(s.score)} | ${s.wins}/${s.losses}/${s.draws} | ${f1(s.avgKills)} | ${f1(s.avgLost)} | ${f0(s.avgBaseDmg)} |`);
     });
+    push('');
+  }
+
+  // 4.3 / 4.4 新机制专项复测（星阶 / 蓄力）
+  const starRecs = S['star-arena'] ?? [];
+  if (starRecs.length > 0) {
+    push('### 4.3 新机制复测：星阶系统（竞技场，开启星阶）', '');
+    push('> 星阶与星辉超载直接复用 `src/game/starSystem`（四角成对 + 中心单星刷新（5 星位）、拾取升星、死亡掉落、满星溢出超载）；每队 1 号玩家在开局 60s 内主动抢己方近角星，其余玩家正常推进；团队溢出星转移窗口未模拟（统一按自身 30s 超载处理）。', '');
+    push('| 模式 | 场次 | 超时 / 平局 | 场均拾取（A+B） | 场均结束星级（A+B） |');
+    push('|---|---|---|---|---|');
+    for (const mk of modeKeys) {
+      const recs = byMode(starRecs)[mk] ?? [];
+      if (recs.length === 0) continue;
+      const avgPick = recs.reduce((s, r) => s + r.starPickupsA + r.starPickupsB, 0) / recs.length;
+      const avgLevel = recs.reduce((s, r) => s + r.starLevelSumA + r.starLevelSumB, 0) / recs.length;
+      const st = suiteStats(recs);
+      push(`| ${mk} | ${recs.length} | ${st.timeout} / ${st.draws} | ${f1(avgPick)} | ${f1(avgLevel)} |`);
+    }
+    push('');
+    const star3 = entityStats(byMode(starRecs)['3v3'] ?? [], 'garage');
+    if (star3.length > 0) {
+      push(`- **3v3 车库得分率（星阶开启，非镜像对局）**：${star3.map((s) => `${entityLabel(s.key)} ${pct(s.score)}`).join(' / ')}。`);
+      const starChase = S['star-chaser'] ?? [];
+      if (starChase.length > 0) {
+        const wins = starChase.filter((r) => r.winner === 'a').length;
+        const draws = starChase.filter((r) => r.winner === 'draw').length;
+        push(`- **抢星战术 vs 均衡推进**：${starChase.length} 场，抢星方得分率 **${pct((wins + 0.5 * draws) / starChase.length)}**（${wins} 胜 / ${starChase.length - wins - draws} 负 / ${draws} 平）。`);
+      }
+    }
+    push('');
+  }
+
+  const chargeRecs = S['charge-arena'] ?? [];
+  if (chargeRecs.length > 0) {
+    push('### 4.4 新机制复测：炮台蓄力齐射（竞技场，开启蓄力）', '');
+    push('> 蓄力直接复用 `src/turret/charge`（平台共享蓄力弹库、四武器独立蓄力参数、释放后共享冷却）；蓄力期间车体最大前进 / 后退速度 ×0.55、被炮弹命中承伤 ×1.50。「蓄力齐射」战术保持 80% 有效射程，蓄满后平台齐射，冷却期用普通射击过渡。', '');
+    push('| 模式 | 场次 | 蓄力方得分率 | 胜/负/平 | 场均伤害 |');
+    push('|---|---|---|---|---|');
+    for (const mk of modeKeys) {
+      const recs = byMode(chargeRecs)[mk] ?? [];
+      if (recs.length === 0) continue;
+      const wins = recs.filter((r) => r.winner === 'a').length;
+      const losses = recs.filter((r) => r.winner === 'b').length;
+      const draws = recs.length - wins - losses;
+      const avgDmg = recs.reduce((s, r) => s + r.dmgA, 0) / recs.length;
+      push(`| ${mk} | ${recs.length} | **${pct((wins + 0.5 * draws) / recs.length)}** | ${wins}/${losses}/${draws} | ${f0(avgDmg)} |`);
+    }
+    push('');
+    const refLines: string[] = [];
+    for (const ref of CHARGE_REFERENCE_TACTICS) {
+      const recs = chargeRecs.filter((r) => r.tacticB === ref);
+      if (recs.length === 0) continue;
+      const wins = recs.filter((r) => r.winner === 'a').length;
+      const draws = recs.filter((r) => r.winner === 'draw').length;
+      refLines.push(`${entityLabel(ref)} ${pct((wins + 0.5 * draws) / recs.length)}`);
+    }
+    if (refLines.length > 0) push(`- **蓄力齐射对各参照战术得分率**：${refLines.join(' / ')}。`);
     push('');
   }
 
@@ -490,7 +597,7 @@ function renderMarkdown(data: ReportData): string {
     push(`| ${m.name} | ${m.maxHp} | ${f0(m.frontDefense)} | ${f1(m.totalWeight)} | ${m.maxSpeed.toFixed(2)} | ${f0(m.maxTurnSpeedDeg)} | ${f0(m.platformTurnSpeedDeg)} | ${f1(m.idealDps)} | ${f0(m.totalAlpha)} |`);
   }
   push('');
-  push('### 8.2 合法最强挂载 vs 出厂默认（按新对战规则：副炮位仅限机枪/轻炮；对出厂重坦 12 格击杀耗时）', '');
+  push('### 8.2 合法最强挂载 vs 出厂默认（副炮位自由选择武器，仅受小座圈质量上限约束；对出厂重坦 12 格击杀耗时）', '');
   push('| 底盘 | 炮位质量上限 | 出厂默认耗时(s) | 合法最强挂载 | 最优耗时(s) | 总重(t) | 极速(格/s) |', '|---|---|---|---|---|---|---|');
   for (const r of sa.legalLoadouts ?? []) {
     const defTtk = r.defaultTtkVsStockHeavy < 0 ? '∞（打不穿）' : `${r.defaultTtkVsStockHeavy}`;
@@ -554,17 +661,27 @@ function recommendations(data: ReportData): string[] {
   const t3 = entityStats(byMode(S['tactic-arena'] ?? [])['3v3'] ?? [], 'tactic');
   const tb3 = entityStats(byMode(S['tactic-base'] ?? [])['3v3'] ?? [], 'tactic');
   const g2 = entityStats(byMode(S['garage-arena'] ?? [])['2v2'] ?? [], 'garage');
+  const variantAll = ['variant-std-std', 'variant-hc-std'].flatMap((k) => S[k] ?? []);
+  const variantScore = (variant: string, mode: number): number | null => {
+    const recs = variantAll.filter((r) => r.mode === mode && r.garageA === variant);
+    if (recs.length === 0) return null;
+    const wins = recs.filter((r) => r.winner === 'a').length;
+    const draws = recs.filter((r) => r.winner === 'draw').length;
+    return (wins + 0.5 * draws) / recs.length;
+  };
+  const vvRecords = S['variant-vs-variant'] ?? [];
+  const vvStats = suiteStats(vvRecords);
   const gb3 = byMode(S['garage-base'] ?? [])['3v3'] ?? [];
   const gb3s = suiteStats(gb3);
 
-  out.push('### 9.0 已实施的平衡修改（三轮：P0/P1 规则与数值 + 武器/挂载生态与基地节奏再设计 + 9.5 武器 / 基地第三轮）');
+  out.push('### 9.0 已实施的平衡修改（四轮：P0/P1 规则与数值 + 武器/挂载生态与基地节奏再设计 + 9.5 武器 / 基地第三轮 + 标准炮换弹 CD）');
   out.push('');
   out.push('**第一轮（P0 规则硬校验 + P1 武器 / 基地数值）**');
   out.push('- **P0 对战入口硬校验**：`createTankRuntime`（`GameSim` 构造函数 / `setPlayerBlueprint` 均经此入口）对 `assembleUnit(bp).compatible !== true` 的蓝图直接抛错拒绝入场；沙盒（试车场）保留自由滑条试驾，但面板明确提示“仅试车场可试驾，不能进入对战”。');
   out.push('- **P0 滑条锁定**（`src/unit/assembly.ts` 的 `validateBlueprintRules`）：裸重必须等于底盘预设；装甲厚度不超过底盘上限（装甲车 80 / 轻坦 100 / 中坦 130 / 重坦 160mm）；倾角 ≤ 25°；面积系数不可改写；火力控制四参数必须等于所选武器基准；炮塔座质量 / 配重 / 惯量 / 方向机效率 / 方向机功率倍率 / 全局转速倍率 / 功率分配锁定基准值。');
-  out.push('- **P0 副炮位限制**：副炮位（索引 ≥ 1 的小座圈）只允许机枪 / 轻炮 / 空置，标准炮与重炮仅限主炮位；对战面板（`beta.html`）选择违规配装会被拦截并提示原因，初始蓝图不合规时自动回退默认配装。');
+  out.push('- **副武器机制（已恢复）**：副炮位不再限制武器种类——任何武器都可以安装（仅受该炮位小座圈质量上限约束），装几门、装什么由玩家自行决定；平衡改用数值机制：副武器射速 ×0.50 / 散布 ×1.40（重炮副武器射速 ×0.35；单发伤害与穿深保持目录值），且每存在 1 门副武器，主武器射速 ×0.80 / 散布 ×1.30（`src/weapons/secondary.ts`，`assembleUnit` 统一计入）。');
   out.push('- **P1 武器数值**（`src/weapons/catalog.ts`）：标准炮穿深 205 → 178（对 120mm 重坦 DEF198 从满穿变为约 83% 部分穿透）；轻炮穿深 130 → 150、装填 1.0s → 0.85s；机枪穿深 85 → 105；重炮装填 3.5s → 3.0s、弹速 20 → 24 格/s。');
-  out.push('- **P1 基地数值**（`src/base/spec.ts`）：基地 HP 6000 → 3000（当前游戏本体为 1v1 单挑）；主炮塔交战半径 18 → 16 格（标准炮 16–22 格安全反制窗口）；新增攻城穿深加成：标准炮 / 重炮对基地等效防御按 0.75 折算（DEF 300 → 225；标准炮 156.44 伤害/发、20 发≈32s 打爆；重炮 6 发≈15s）；轻炮 15.83/发（190 发）仍几乎无攻城能力，机枪 0 伤害。');
+  out.push('- **P1 基地数值**（`src/base/spec.ts`）：基地 HP 6000 → 3000（当前游戏本体为 1v1 单挑）；主炮塔交战半径 18 → 16 格（标准炮 16–22 格安全反制窗口）；新增攻城穿深加成：标准炮 / 重炮对基地等效防御按 0.75 折算（DEF 300 → 225；标准炮 156.44 伤害/发、20 发≈42s 打爆；重炮 6 发≈15s）；轻炮 15.83/发（190 发）仍几乎无攻城能力，机枪 0 伤害。');
   out.push('- **同步重标定**：7 种墙体 DEF / HP / shotsToBreak（`src/mapTerrain.ts`）及地图图集、墙体音频、基地美术 / 音频素材与清单已重新烘焙，相关测试同步更新。');
   out.push('');
   out.push('**第二轮（本轮再设计：所有武器与底盘保持自由搭配；平衡只通过核心动力公式/曲线与基地节奏机制实现）**');
@@ -575,6 +692,16 @@ function recommendations(data: ReportData): string[] {
   out.push('- **标准炮**（`src/weapons/catalog.ts`）：有效射程 22 → 19 格（仍大于基地主炮塔 16 格，保留反制窗口）、装填 1.7 → 1.9s（满穿持续 DPS 141 → 126）。');
   out.push('- **轻炮 / 重炮**（`src/weapons/catalog.ts`）：轻炮穿深 150 → 160（对 120mm 重甲 DEF198 伤害效率约 60% → 68%）；重炮装填 3.0 → 2.7s（满穿持续 DPS 173 → 193）。');
   out.push('- **基地总攻熔毁调速与第二判定**（`src/base/spec.ts` / `battle.ts`）：固定 1.25%/s 改为按累计基地伤害差调速——领先方 1.0%/s、落后方 1.5%/s、累计伤害完全相同双方 1.25%/s；3v3 基地 HP 5400 → 4800（9.5 P1-2 条件项）；同帧双毁且累计伤害完全相同时，由 `tieBreakStrength` 比较双方剩余战力（GameSim 用剩余坦克 HP、balance-lab 用存活车库 HP 总和），战力更高者胜、仍相同才判平局。');
+  out.push('');
+  out.push('**第四轮（2026-12-27 新平衡复测 + 蓄力机制联动）**');
+  out.push('- **标准炮换弹 CD**（`src/weapons/catalog.ts`）：装填 1.9 → 2.2s（满穿持续 DPS 126 → 109）；`src/turret/charge.ts` 标准炮蓄力冷却 2.8 → 3.4s（第四轮首次标定，后续继续调整，见下行）。');
+  out.push('- **蓄力齐射单发伤害倍率 / 冷却**（`src/turret/charge.ts`）：标准炮 ×0.55 → ×0.50、重炮 ×0.65 → ×0.60；四武器共享冷却大幅延长（机枪 2.0→3.0s / 轻炮 1.5→2.5s / 标准炮 3.8→5.5s / 重炮 3.5→4.8s），蓄力持续 DPS 约 -26%～-36%；复测显示 30 场样本下蓄力战术仍偏强，后续用多种子复核。');
+  out.push('- **蓄力受击 debuff / 蓄力锁定**（`src/turret/charge.ts` / `src/turret/chargeLock.ts`）：蓄力中被炮弹命中承伤 ×1.50；新增探测器蓄力锁定（红外 0.5s / 雷达 1.0s 新鲜窗口）仅用于玩家操作补正，balance-lab 多车 AI 直接精确瞄准、不模拟探测器延迟（相当于完美锁定上限）。');
+  out.push('');
+  out.push('**本轮新增机制（2026-12-27：星阶 / 蓄力 / 反向换挡）**');
+  out.push('- **星阶系统**（`src/game/starSystem.ts`）：四角成对 + 中心单星刷星（5 星位；首刷 20s、45s 存活、下一轮 15s）、拾取永久升星（最高 3 星：生命 +4% / 装填 ×0.96 / 极速 ×1.04 / 炮塔 ×1.05 每星）、死亡掉落、满星溢出 30s 星辉超载；团队转移窗口 20s。balance-lab 通过 `star-arena` 专项接入，基础矩阵默认关闭。');
+  out.push('- **炮台蓄力齐射**（`src/turret/charge.ts`）：平台共享蓄力弹库 1 发，四武器独立蓄力参数（机枪 0.9s / 轻炮 1.0s / 标准炮 1.4s / 重炮 1.8s），释放后按武器取最长共享冷却（3.0 / 2.5 / 5.5 / 4.8s）；蓄力 DPS 与普通射击偏差约 -26%～-36%，以爆发窗口换持续输出。balance-lab 通过 `charge-arena` 专项（蓄力齐射战术）接入。');
+  out.push('- **反向换挡顿挫**（`src/controlDebug/vehicleSim.ts`）：反打方向先增强制动（×1.25）→ 停稳停顿 0.1s → 反向给油；只影响驾驶手感，不改变极速与加速度上限，未进入巡航对战矩阵。');
   out.push('');
 
   out.push('### 9.1 P0 复测：漏洞构筑已被拒绝入场');
@@ -594,14 +721,27 @@ function recommendations(data: ReportData): string[] {
   const def1 = g1.find((s) => s.key === 'garage-default');
   const lr2 = g2.find((s) => s.key === 'garage-long-range');
   const lr3 = g3.find((s) => s.key === 'garage-long-range');
-  out.push(`- **观察**：1v1 中「远程标准炮车库」得分率 ${lr1 ? pct(lr1.score) : '-'}（出厂默认车库 ${def1 ? pct(def1.score) : '-'}），轻底盘扛标准炮不再兼具机动与火力优势；2v2 ${lr2 ? pct(lr2.score) : '-'}、3v3 ${lr3 ? pct(lr3.score) : '-'}，远程标准炮在多人模式仍居首——其 6 辆车全部挂载标准炮，依靠 19 格射程 3 车集火在对手进入自身射程前逐辆点名，属于武器射程 / 集火机制的组合问题而非座圈限制（按用户确认不再收紧任何挂载规则）。具体建议见 9.5。`);
+  const p1Lr1 = lr1?.score ?? null;
+  const p1Lr3 = lr3?.score ?? null;
+  const p1Over = p1Lr1 !== null && p1Lr3 !== null && (p1Lr1 > 0.65 || p1Lr3 > 0.75);
+  out.push(`- **观察**：1v1 中「远程标准炮车库」得分率 ${lr1 ? pct(lr1.score) : '-'}（出厂默认车库 ${def1 ? pct(def1.score) : '-'}）；2v2 ${lr2 ? pct(lr2.score) : '-'}、3v3 ${lr3 ? pct(lr3.score) : '-'}。${p1Over ? '本轮标准炮体系在 1v1 / 3v3 均超出目标区间，射程 + 集火仍是主要强度来源，副武器协同惩罚未能抵消其优势' : '标准炮体系整体处于可控区间'}；其 6 辆车全部挂载标准炮，依靠 19 格射程 3 车集火在对手进入自身射程前逐辆点名，属于武器射程 / 集火机制的组合问题而非座圈限制（按用户确认不再收紧任何挂载规则）。具体建议见 9.5。`);
+  if (variantAll.length > 0) {
+    const vss1 = variantScore('garage-variant-std-std', 1);
+    const vss2 = variantScore('garage-variant-std-std', 2);
+    const vss3 = variantScore('garage-variant-std-std', 3);
+    const vhs1 = variantScore('garage-variant-hc-std', 1);
+    const vhs2 = variantScore('garage-variant-hc-std', 2);
+    const vhs3 = variantScore('garage-variant-hc-std', 3);
+    const fmtScore = (v: number | null): string => (v === null ? '-' : pct(v));
+    out.push(`- **变体（副炮自由规则，附加观测）**：双标准炮车库 1v1 ${fmtScore(vss1)} / 2v2 ${fmtScore(vss2)} / 3v3 ${fmtScore(vss3)}；重炮标准混搭车库 1v1 ${fmtScore(vhs1)} / 2v2 ${fmtScore(vhs2)} / 3v3 ${fmtScore(vhs3)}；变体互打 ${vvRecords.length} 场双标准炮 ${vvStats.winsA} 胜 / 重炮标准混搭 ${vvStats.winsB} 胜 / 平 ${vvStats.draws}。`);
+  }
   out.push('');
 
-  out.push('### 9.3 基地模式节奏复测：总攻阶段过载');
+  out.push('### 9.3 基地模式节奏复测：600s 总攻（不设时间上限）');
   out.push('');
-  out.push(`- **实测证据**：${baseAll.length} 场基地对局中基地被摧毁 **${baseSt.baseDestroyed} 场**，超时 **${baseSt.timeout} 场（${pct(baseSt.timeout / Math.max(1, baseAll.length))}）**（再设计前：80 场仅 4 场摧毁、68 场超时 85%；更早：0 场摧毁、83% 超时）。`);
-  out.push(`- **节奏**：基地对局场均耗时 ${f1(baseSt.avgTime)}s（超时上限 240 / 300s）；150s 前以对线消耗与拆炮塔 / 打基地为主，150s 起炮塔停机 + 核心熔毁，对局稳定以基地爆炸收尾（先积累基地伤害的一方先熔毁对方基地）。`);
-  out.push('- **观察**：3v3 车库对攻中防守方在基地停机坪复活、进攻方补车需横穿整张地图（约 300 格 / 68s），纯靠直冲难以在 300s 内破门，总攻阶段的过载熔毁让双方前期积累的基地伤害直接决定爆炸顺序；多数 3v3 均衡对局双方基地同帧熔毁判平局（说明 3v3 下双方均无法突破补给线，基地模式退化为对线消耗 + 总攻熔毁，若要让 3v3 基地战更具进攻性需要出生点 / 地图层面的改动）。');
+  out.push(`- **实测证据**：${baseAll.length} 场基地对局中基地被摧毁 **${baseSt.baseDestroyed} 场**，平局 **${baseSt.draws} 场（${pct(baseSt.draws / Math.max(1, baseAll.length))}）**，超时 **${baseSt.timeout} 场（${pct(baseSt.timeout / Math.max(1, baseAll.length))}）**；3v3 车库基地对局 ${gb3.length} 场中平局 ${gb3s.draws} 场。`);
+  out.push('- **节奏**：600s 前常规对线；600s 起总攻（防御炮塔停机 + 重型火炮对基地等效防御 ×0.5 + 核心按累计伤害差熔毁），基地模式不设时间上限；本轮基地摧毁场次说明新版节奏可正常收尾。');
+  out.push('- **观察**：基地模式重新具备可评估性；总攻开启后基地摧毁率与超时率仍建议用 4–6 个种子复核后再定调。');
   out.push('');
 
   out.push('### 9.4 P2：战术与阵容深度（balance-lab 模拟层，未改动游戏内容）');
@@ -637,10 +777,82 @@ function recommendations(data: ReportData): string[] {
   const t3Bottom = t3[t3.length - 1];
 
   out.push(`- **P0（无新增）**：入口硬校验无回归——极限拉满车库 ${ex.length} 场 ${exWins} 胜 ${exLosses} 负 ${exDraws} 平；保持每轮回归该用例。`);
-  out.push(`- **P1-1 标准炮（本轮已实施，目标达成）**：3v3 最强「${g3Top ? entityLabel(g3Top.key) : '-'}」${g3Top ? pct(g3Top.score) : '-'}、2v2 最强「${g2Top ? entityLabel(g2Top.key) : '-'}」${g2Top ? pct(g2Top.score) : '-'}、1v1 ${lr1 ? pct(lr1.score) : '-'}。已实施有效射程 22 → 19 格、装填 1.7 → 1.9s（满穿 DPS 141 → 126）；3v3 已进入 65–75 目标上沿、1v1 落入 50–65 目标，2v2 明显回落。标准炮数值调整本轮收口，不再继续全局下调（否则 1v1 会跌破下限）；若后续实装 3v3，再按模式单独缩放或增加多车集火惩罚。`);
-  out.push(`- **P1-2 基地平局（本轮已实施并明显改善）**：${baseAll.length} 场基地对局平局 ${baseSt.draws} 场（${pct(baseDrawRate)}），其中 3v3 车库 ${gb3.length} 场平 ${gb3s.draws} 场（${pct(gb3.length ? gb3s.draws / gb3.length : 0)}）。已实施伤害差调速（领先 1.0%/s、落后 1.5%/s、对等 1.25%/s）+ 3v3 基地 HP 5400 → 4800 + 同帧同伤害时按“剩余战力”第二判定；平局率由上一轮 65% 降至 ${pct(baseDrawRate)}，3v3 车库基地由 12/12 平降至 ${gb3s.draws}/${gb3.length}。剩余平局来自双方伤害与剩余战力完全相同，属于真平局，暂无需继续改动。`);
+  const p1Verdict = p1Over
+    ? `本轮${p1Lr3 !== null && p1Lr3 > 0.75 ? ' 3v3 ' : ''}${p1Lr1 !== null && p1Lr1 > 0.65 ? ' 1v1 ' : ''}超出目标区间（1v1 目标 50–65%、3v3 目标 65–75%；实测 1v1 ${p1Lr1 !== null ? pct(p1Lr1) : '-'}、3v3 ${p1Lr3 !== null ? pct(p1Lr3) : '-'}），建议只对超标模式单独收紧：3v3 增加多车集火惩罚或按模式微调射速 / 射程，1v1 小幅上调装填或下修伤害，避免全局一刀切。`
+    : p1Lr1 !== null && p1Lr1 < 0.5
+      ? `本轮 1v1 ${pct(p1Lr1)} 低于 50% 下限，而 2v2 最强「${g2Top ? entityLabel(g2Top.key) : '-'}」${g2Top ? pct(g2Top.score) : '-'}、3v3 最强的远程标准炮 ${p1Lr3 !== null ? pct(p1Lr3) : '-'} 仍在目标附近；标准炮体系在不同模式明显分裂，建议只调 1v1（回调装填 / 射程）并单独观察 2v2 的强度，不要继续全局加装填。`
+      : '本轮处于目标区间，标准炮数值保持；若后续实装 3v3，可继续按模式单独缩放。';
+  out.push(`- **P1-1 标准炮（本轮复测）**：3v3 最强「${g3Top ? entityLabel(g3Top.key) : '-'}」${g3Top ? pct(g3Top.score) : '-'}、2v2 最强「${g2Top ? entityLabel(g2Top.key) : '-'}」${g2Top ? pct(g2Top.score) : '-'}、1v1「远程标准炮车库」${lr1 ? pct(lr1.score) : '-'}。已实施有效射程 22 → 19 格、装填 1.7 → 2.2s（满穿 DPS 141 → 109；第三轮 1.7→1.9、第四轮 1.9→2.2）。${p1Verdict}`);
+  out.push(`- **P1-2 基地模式（本轮已对齐）**：${baseAll.length} 场基地对局中基地被摧毁 ${baseSt.baseDestroyed} 场、平局 ${baseSt.draws} 场（${pct(baseSt.draws / Math.max(1, baseAll.length))}）、超时 ${baseSt.timeout} 场（${pct(baseSt.timeout / Math.max(1, baseAll.length))}）；600s 总攻、基地模式不设时间上限已对齐，基地数据重新可用于评估；摧毁率偏低，建议继续观察总攻窗口与守家 / 冲基地战术的平衡。`);
+  const p13Over = (p1Lr1 ?? 0) > 0.65 || (p1Lr3 ?? 0) > 0.75;
+  out.push(`- **P1-3 标准炮换弹 2.2s（本轮新数值）**：1v1「远程标准炮车库」${lr1 ? pct(lr1.score) : '-'}、2v2 ${lr2 ? pct(lr2.score) : '-'}、3v3 ${lr3 ? pct(lr3.score) : '-'}。${p13Over ? '仍高于目标区间，换弹 1.9→2.2s 的削弱幅度不足，建议下一轮继续按模式微调（3v3 多车集火惩罚 / 1v1 射速或单发伤害）。' : '已回到目标区间，换弹 1.9→2.2s 的调整有效，建议保持并继续观察多车集火。'}`);
   out.push(`- **P2-1 重炮 / 近战（本轮已实施，近战结构性改善）**：3v3 重炮突击 ${assault3 !== undefined ? pct(assault3) : '-'}、近战速射 ${brawler3 !== undefined ? pct(brawler3) : '-'}；1v1 近战速射 ${brawler1 !== undefined ? pct(brawler1) : '-'}。已实施重炮装填 2.7s、轻炮穿深 160（对 120mm 重甲 DEF198 伤害效率约 68%），并将 balance-lab 近战车库的 1 辆双机枪中坦替换为轻炮+机枪中坦（双轻炮方案曾把 1v1 推至 81%，已否决）。3v3 近战由 6% 回升至 ${brawler3 !== undefined ? pct(brawler3) : '-'}，不再是全队对重甲无解；但仍低于 50% 中位，后续可继续观察轻炮对重甲 DPS 或给机枪增加对重甲穿深补偿。`);
-  out.push(`- **P2-2 战术脚本收益差（模拟层）**：3v3 竞技场「${t3Top ? entityLabel(t3Top.key) : '-'}」${t3Top ? pct(t3Top.score) : '-'} vs 最低「${t3Bottom ? entityLabel(t3Bottom.key) : '-'}」${t3Bottom ? pct(t3Bottom.score) : '-'}。战术收益差已较上一轮 88% vs 19% 明显收敛，本轮暂不建议继续调参；1v1 近战贴脸等极端值仍需更多种子复核，避免针对单一种子调参。`);
+  const t3GapPts = t3Top && t3Bottom ? Math.round((t3Top.score - t3Bottom.score) * 100) : 0;
+  out.push(`- **P2-2 战术脚本收益差（模拟层）**：3v3 竞技场「${t3Top ? entityLabel(t3Top.key) : '-'}」${t3Top ? pct(t3Top.score) : '-'} vs 最低「${t3Bottom ? entityLabel(t3Bottom.key) : '-'}」${t3Bottom ? pct(t3Bottom.score) : '-'}（差 ${t3GapPts} 个百分点）。${t3GapPts > 50 ? '收益差仍在扩大而非收敛，近战贴脸长期垫底，建议复核该战术的接战距离与集火逻辑，并提升种子数确认不是单种子噪声。' : '收益差较上一轮明显收敛，本轮暂不建议继续调参；1v1 近战贴脸等极端值仍需更多种子复核，避免针对单一种子调参。'}`);
+  if (variantAll.length > 0) {
+    const vss3 = variantScore('garage-variant-std-std', 3);
+    const vhs3 = variantScore('garage-variant-hc-std', 3);
+    const vss1 = variantScore('garage-variant-std-std', 1);
+    const vhs1 = variantScore('garage-variant-hc-std', 1);
+    const vss2 = variantScore('garage-variant-std-std', 2);
+    const vhs2 = variantScore('garage-variant-hc-std', 2);
+    const stdVariantOver = (vss3 ?? 0) > 0.65 || (vss2 ?? 0) > 0.65 || (vss1 ?? 0) > 0.65;
+    const overModes = [(vss1 ?? 0) > 0.65 ? '1v1' : '', (vss2 ?? 0) > 0.65 ? '2v2' : '', (vss3 ?? 0) > 0.65 ? '3v3' : ''].filter(Boolean).join(' / ');
+    const maxVariant = Math.max(vss3 ?? 0, vhs3 ?? 0);
+    const std1 = vss1 === null ? '-' : pct(vss1);
+    const std2 = vss2 === null ? '-' : pct(vss2);
+    const std3 = vss3 === null ? '-' : pct(vss3);
+    const verdict =
+      stdVariantOver
+        ? `双标准炮 ${overModes} 超过 65% 上限（1v1 ${std1} / 2v2 ${std2} / 3v3 ${std3}）；本轮已回退主武器协同射速惩罚 0.25 → 0.20，并将标准炮作为副武器时射速降至 ×0.35；1v1 / 2v2 已在区间，但 3v3 仍偏高。建议只针对 ${overModes} 的双标准炮做专门约束（第二门标准炮额外装填 / 发热 / 重量惩罚，或限制同车双标准炮穿深 / 射速），不要继续提高全局协同惩罚，并用 4–6 个种子复核。`
+        : maxVariant < 0.35
+          ? '变体在 3v3 低于 35%，说明副武器降效 / 协同惩罚偏重，可考虑把副武器射速系数回调至 0.55 或减轻主武器协同散布惩罚。'
+          : '变体在 3v3 处于 35–65% 合理区间，副武器降效 + 主武器协同惩罚对双炮构筑的压制基本合理，暂不建议改动。';
+    out.push(`- **P2-3 副炮自由变体（本轮新增观测）**：双标准炮车库 1v1 ${vss1 === null ? '-' : pct(vss1)} / 2v2 ${vss2 === null ? '-' : pct(vss2)} / 3v3 ${vss3 === null ? '-' : pct(vss3)}；重炮标准混搭车库 1v1 ${vhs1 === null ? '-' : pct(vhs1)} / 2v2 ${vhs2 === null ? '-' : pct(vhs2)} / 3v3 ${vhs3 === null ? '-' : pct(vhs3)}。${verdict}`);
+  }
+  const starMech = S['star-arena'] ?? [];
+  const chargeMech = S['charge-arena'] ?? [];
+  if (starMech.length > 0 || chargeMech.length > 0) {
+    const parts: string[] = [];
+    let chargeScore = 0;
+    let chargeModes = '';
+    let mode1 = 0;
+    let mode2 = 0;
+    let mode3 = 0;
+    if (starMech.length > 0) {
+      const avgPick = starMech.reduce((s, r) => s + r.starPickupsA + r.starPickupsB, 0) / starMech.length;
+      const avgLevel = starMech.reduce((s, r) => s + r.starLevelSumA + r.starLevelSumB, 0) / starMech.length;
+      const starSt = suiteStats(starMech);
+      parts.push(`星阶 ${starMech.length} 场（场均拾取 ${f1(avgPick)} 颗 / 结束星级 ${f1(avgLevel)} / 超时 ${starSt.timeout} 场）`);
+    }
+    if (chargeMech.length > 0) {
+      const wins = chargeMech.filter((r) => r.winner === 'a').length;
+      const draws = chargeMech.filter((r) => r.winner === 'draw').length;
+      chargeScore = (wins + 0.5 * draws) / chargeMech.length;
+      const modeValue = (m: number): number => {
+        const recs = chargeMech.filter((r) => r.mode === m);
+        if (recs.length === 0) return 0;
+        const w = recs.filter((r) => r.winner === 'a').length;
+        const d = recs.filter((r) => r.winner === 'draw').length;
+        return (w + 0.5 * d) / recs.length;
+      };
+      mode1 = modeValue(1);
+      mode2 = modeValue(2);
+      mode3 = modeValue(3);
+      chargeModes = `1v1 ${pct(mode1)} / 2v2 ${pct(mode2)} / 3v3 ${pct(mode3)}`;
+      parts.push(`蓄力齐射 ${chargeMech.length} 场得分率 ${pct(chargeScore)}（${chargeModes}）`);
+    }
+    const modeSplit = (mode1 > 0.65 && (mode2 < 0.4 || mode3 < 0.4)) || (mode2 > 0.65 && (mode1 < 0.4 || mode3 < 0.4)) || (mode3 > 0.65 && (mode1 < 0.4 || mode2 < 0.4));
+    const mechanicVerdict =
+      modeSplit
+        ? `蓄力机制呈明显模式分化（受击承伤 ×1.50 在多人集火下被放大）：${chargeModes}。1v1 仍偏强而 2v2 / 3v3 偏低，说明全局统一受击倍率不适合两种生态；建议按模式差异化——1v1 保持或继续削弱，2v2 / 3v3 将受击倍率降至约 ×1.25（或降低共享冷却）后先小步观察，并用 4–6 个种子复核。星阶双方对称、未见系统性偏差。`
+        : chargeScore > 0.65
+          ? `蓄力齐射仍偏强（${chargeModes}）；建议继续提高多人模式集火惩罚或共享冷却，并用 4–6 个种子复核。星阶双方对称。`
+          : chargeScore < 0.35 && chargeScore > 0
+            ? '蓄力齐射低于 35%，蓄力机制偏弱，建议缩短蓄力时间或提高齐射伤害倍率；星阶双方对称。'
+            : '蓄力齐射处于 35–65% 区间，机制强度可控；星阶双方对称、未见系统性偏差。';
+    out.push(`- **P2-4 新机制（星阶 / 蓄力，本轮新增）**：${parts.join('；')}。${mechanicVerdict}`);
+  }
   out.push(`- **P3 统计功效与校准**：当前每个无序对仅 2 场、seed=1，1v1 最强 ${g1Top ? pct(g1Top.score) : '-'} vs 最弱 ${g1Bottom ? pct(g1Bottom.score) : '-'}（差 ${g1Top && g1Bottom ? Math.round((g1Top.score - g1Bottom.score) * 100) : '-'} 个百分点）在 8 场/车库样本下 95% 置信区间很宽。建议关键结论每对提升到 4–6 个种子并标注 Wilson 95% 置信区间，再决定是否动数值；机器人一阶提前量瞄准与绕圈走位会系统性放大远程 / 绕侧优势，后续应用人类 replay 校准。`);
   out.push('');
   return out;
@@ -697,7 +909,7 @@ function renderHtml(data: ReportData): string {
   a{color:#7dd3fc}
   </style></head><body><div class="wrap">`);
   push(`<h1>2D 坦克 1v1 / 2v2 / 3v3 平衡性实测报告</h1>`);
-  push(`<div class="sub">生成 ${esc(data.meta.generatedAt)} · ${data.meta.runMode === 'quick' ? '快速模式' : '完整模式'} · 实测 ${data.meta.totalMatches} 场 · 模拟耗时 ${(data.meta.durationMs / 1000).toFixed(1)}s · 游戏已按上一轮建议实施平衡修改（见 9.0），本轮为复测 + 新建议（见 9.5） · 全部数值来自游戏真实公式模块</div>`);
+  push(`<div class="sub">生成 ${esc(data.meta.generatedAt)} · ${data.meta.runMode === 'quick' ? '快速模式' : '完整模式'} · 实测 ${data.meta.totalMatches} 场 · 模拟耗时 ${(data.meta.durationMs / 1000).toFixed(1)}s · 本轮游戏新增星阶 / 蓄力 / 反向换挡机制，并将标准炮换弹调整为 2.2s · 全部数值来自游戏真实公式模块</div>`);
 
   const g3 = entityStats(byMode(S['garage-arena'] ?? [])['3v3'] ?? [], 'garage');
   const g1 = entityStats(byMode(S['garage-arena'] ?? [])['1v1'] ?? [], 'garage');
@@ -723,7 +935,7 @@ function renderHtml(data: ReportData): string {
   if (mirrorA.length > 0) {
     const ma = suiteStats(mirrorA);
     const mb = suiteStats(mirrorB);
-    push(`<div class="note"><b>镜像自检：</b>同车库同战术对打（交换左右侧 + 多种子）——竞技场 ${mirrorA.length} 场：A 方 ${ma.winsA} 胜 / B 方 ${ma.winsB} 胜 / 平 ${ma.draws}（超时 ${ma.timeout}）；基地模式 ${mirrorB.length} 场全部超时平局。左右侧无系统性偏差；基地模式镜像全平说明基地在 300s 内打不掉。</div>`);
+    push(`<div class="note"><b>镜像自检：</b>同车库同战术对打（交换左右侧 + 多种子）——竞技场 ${mirrorA.length} 场：A 方 ${ma.winsA} 胜 / B 方 ${ma.winsB} 胜 / 平 ${ma.draws}（超时 ${ma.timeout}）；基地模式 ${mirrorB.length} 场：A 方 ${mb.winsA} 胜 / B 方 ${mb.winsB} 胜 / 平 ${mb.draws}（基地摧毁 ${mb.baseDestroyed}、超时 ${mb.timeout}）。左右侧无系统性偏差；基地模式镜像：${mb.draws === mirrorB.length ? '全平（双方基地同帧熔毁 / 同伤害）符合镜像公平预期' : '出现非平局，来自同帧判定（伤害差 / 剩余战力），属于判定规则而非左右侧偏差'}。</div>`);
   }
   const garageIds = ['garage-default', 'garage-long-range', 'garage-assault', 'garage-brawler', 'garage-mixed'];
   for (const mk of modeKeys) {
@@ -751,6 +963,31 @@ function renderHtml(data: ReportData): string {
     push('</table></div></div>');
   }
 
+  const variantAllhtml = ['variant-std-std', 'variant-hc-std'].flatMap((k) => S[k] ?? []);
+  if (variantAllhtml.length > 0) {
+    push('<h3>2.4 变体构筑（副炮自由规则：双标准炮 / 重炮+标准炮）</h3>');
+    push('<div class="note">附加观测：2 个副炮自由变体车库对默认 / 远程标准炮 / 重炮突击 3 个参照车库各 2 场（交换左右侧）+ 变体互打；不计入上方 5 车库主矩阵。</div>');
+    push('<table><tr><th>变体车库</th><th>模式</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均伤害</th></tr>');
+    for (const variant of ['garage-variant-std-std', 'garage-variant-hc-std']) {
+      for (const mk of modeKeys) {
+        const recs = variantAllhtml.filter((r) => r.mode === Number(mk[0]) && r.garageA === variant);
+        if (recs.length === 0) continue;
+        const wins = recs.filter((r) => r.winner === 'a').length;
+        const losses = recs.filter((r) => r.winner === 'b').length;
+        const draws = recs.length - wins - losses;
+        const score = (wins + 0.5 * draws) / recs.length;
+        const avg = (pick: (r: MatchRecord) => number): number => recs.reduce((s, r) => s + pick(r), 0) / recs.length;
+        push(`<tr><td class="l">${esc(entityLabel(variant))}</td><td>${mk}</td><td><span class="cell" style="background:${scoreColor(score)}">${pct(score)}</span></td><td>${wins}/${losses}/${draws}</td><td>${f1(avg((r) => r.killsA))}</td><td>${f1(avg((r) => r.lostA))}</td><td>${f0(avg((r) => r.dmgA))}</td></tr>`);
+      }
+    }
+    push('</table>');
+    const vv = S['variant-vs-variant'] ?? [];
+    if (vv.length > 0) {
+      const vvStats = suiteStats(vv);
+      push(`<div class="small">变体互打 ${vv.length} 场：双标准炮 ${vvStats.winsA} 胜 / 重炮标准混搭 ${vvStats.winsB} 胜 / 平 ${vvStats.draws}。</div>`);
+    }
+  }
+
   push('<h2>3. 战术脚本对抗</h2>');
   push('<h3>3.1 竞技场（无基地，默认出厂车库）</h3>');
   for (const mk of modeKeys) {
@@ -765,7 +1002,7 @@ function renderHtml(data: ReportData): string {
     push('</table>');
   }
   push('<h3>3.2 基地模式（真实地图 plains，默认出厂车库）</h3>');
-  push('<div class="note">基地模式大量对局 300s 超时，得分率普遍停在 50%，请重点看<b>场均击杀 / 场均损失 / 场均基地伤害</b>。</div>');
+  push(`<div class="note">基地模式本轮已对齐 600s 总攻、无时间上限：${baseAll.length} 场中基地摧毁 ${baseSt.baseDestroyed} 场、平局 ${baseSt.draws} 场、超时 ${baseSt.timeout} 场；请结合场均击杀 / 损失 / 基地伤害查看基地数据。</div>`);
   for (const mk of modeKeys) {
     const recs = byMode(S['tactic-base'] ?? [])[mk] ?? [];
     if (recs.length === 0) continue;
@@ -775,6 +1012,49 @@ function renderHtml(data: ReportData): string {
     push('<table><tr><th>战术</th><th>得分率</th><th>胜/负/平</th><th>场均击杀</th><th>场均损失</th><th>场均基地伤害</th></tr>');
     for (const s of stats) {
       push(`<tr><td class="l">${esc(entityLabel(s.key))}</td><td><span class="cell" style="background:${scoreColor(s.score)}">${pct(s.score)}</span></td><td>${s.wins}/${s.losses}/${s.draws}</td><td>${f1(s.avgKills)}</td><td>${f1(s.avgLost)}</td><td>${f0(s.avgBaseDmg)}</td></tr>`);
+    }
+    push('</table>');
+  }
+
+  const starRecsHtml = S['star-arena'] ?? [];
+  if (starRecsHtml.length > 0) {
+    push('<h3>3.3 新机制：星阶系统（竞技场，开启星阶）</h3>');
+    push('<div class="note">星阶与星辉超载直接复用 src/game/starSystem；每队 1 号玩家在开局 60s 内主动抢己方近角星，其余玩家正常推进；团队溢出星转移窗口未模拟（统一按自身 30s 超载处理）。</div>');
+    push('<table><tr><th>模式</th><th>场次</th><th>超时 / 平局</th><th>场均拾取（A+B）</th><th>场均结束星级（A+B）</th></tr>');
+    for (const mk of modeKeys) {
+      const recs = byMode(starRecsHtml)[mk] ?? [];
+      if (recs.length === 0) continue;
+      const avgPick = recs.reduce((s, r) => s + r.starPickupsA + r.starPickupsB, 0) / recs.length;
+      const avgLevel = recs.reduce((s, r) => s + r.starLevelSumA + r.starLevelSumB, 0) / recs.length;
+      const st = suiteStats(recs);
+      push(`<tr><td>${mk}</td><td>${recs.length}</td><td>${st.timeout} / ${st.draws}</td><td>${f1(avgPick)}</td><td>${f1(avgLevel)}</td></tr>`);
+    }
+    push('</table>');
+    const star3Html = entityStats(byMode(starRecsHtml)['3v3'] ?? [], 'garage');
+    if (star3Html.length > 0) {
+      push(`<div class="small">3v3 车库得分率（星阶开启，非镜像对局）：${star3Html.map((s) => `${esc(entityLabel(s.key))} ${pct(s.score)}`).join(' / ')}</div>`);
+      const starChaseHtml = S['star-chaser'] ?? [];
+      if (starChaseHtml.length > 0) {
+        const wins = starChaseHtml.filter((r) => r.winner === 'a').length;
+        const draws = starChaseHtml.filter((r) => r.winner === 'draw').length;
+        push(`<div class="small">抢星战术 vs 均衡推进：${starChaseHtml.length} 场，抢星方得分率 ${pct((wins + 0.5 * draws) / starChaseHtml.length)}（${wins} 胜 / ${starChaseHtml.length - wins - draws} 负 / ${draws} 平）</div>`);
+      }
+    }
+  }
+
+  const chargeRecsHtml = S['charge-arena'] ?? [];
+  if (chargeRecsHtml.length > 0) {
+    push('<h3>3.4 新机制：炮台蓄力齐射（竞技场，开启蓄力）</h3>');
+    push('<div class="note">蓄力直接复用 src/turret/charge（平台共享蓄力弹库、四武器独立蓄力参数、释放后共享冷却）；蓄力期间车体最大前进 / 后退速度 ×0.55、被炮弹命中承伤 ×1.50。「蓄力齐射」战术保持 80% 有效射程，蓄满后平台齐射，冷却期用普通射击过渡。</div>');
+    push('<table><tr><th>模式</th><th>场次</th><th>蓄力方得分率</th><th>胜/负/平</th><th>场均伤害</th></tr>');
+    for (const mk of modeKeys) {
+      const recs = byMode(chargeRecsHtml)[mk] ?? [];
+      if (recs.length === 0) continue;
+      const wins = recs.filter((r) => r.winner === 'a').length;
+      const losses = recs.filter((r) => r.winner === 'b').length;
+      const draws = recs.length - wins - losses;
+      const avgDmg = recs.reduce((s, r) => s + r.dmgA, 0) / recs.length;
+      push(`<tr><td>${mk}</td><td>${recs.length}</td><td><span class="cell" style="background:${scoreColor((wins + 0.5 * draws) / recs.length)}">${pct((wins + 0.5 * draws) / recs.length)}</span></td><td>${wins}/${losses}/${draws}</td><td>${f0(avgDmg)}</td></tr>`);
     }
     push('</table>');
   }
@@ -846,7 +1126,9 @@ function renderReadme(data: ReportData): string {
 - 每名玩家一个 **6 车车库**：3 辆轻坦/装甲车（可混编）+ 2 辆中坦 + 1 辆重坦，按车库顺序出场。
 - 一场战斗中每名玩家 **一次只上一辆**，阵亡后 4 秒补下一辆，直到 6 辆全部耗尽。
 - \`1v1\` = 每方 1 名玩家（每方 6 辆，同时 1 辆在场）；\`2v2\` = 每方 2 名玩家（每方 12 辆，同时 2 辆）；\`3v3\` = 每方 3 名玩家（每方 18 辆，同时 3 辆）。
-- 竞技场（无基地）= 一方全部玩家车库耗尽判负；基地模式（真实地图 + 基地）= 基地被毁 或 一方车库耗尽；基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800），150s 起进入总攻阶段（基地过载：炮塔停机 + 重炮攻城折算 + 核心熔毁按累计基地伤害差调速：领先 1.0%/s、落后 1.5%/s、对等 1.25%/s；同帧双毁时累计基地伤害更高的一方获胜）。
+- 竞技场（无基地）= 一方全部玩家车库耗尽判负；基地模式（真实地图 + 基地）= 基地被毁 或 一方车库耗尽；基地 HP 按模式缩放（1v1 3000 / 2v2 4200 / 3v3 4800），600s 起进入总攻阶段（基地过载：防御炮塔停机 + 重型火炮对基地等效防御 ×0.5 + 核心按累计伤害差熔毁；同帧双毁按累计基地伤害 / 剩余战力判定）；基地模式不设时间上限。
+- 副炮位可自由选择任何武器（仅受该炮位小座圈质量上限约束），也可以空置；副武器射速 ×0.50 / 散布 ×1.40（重炮副武器射速 ×0.35），每门副武器使主武器射速 ×0.80 / 散布 ×1.30。
+- 新机制：星阶（四角成对 + 中心单星刷星 / 拾取升星 / 死亡掉落 / 满星超载）、炮台蓄力齐射（平台共享蓄力弹库与冷却）、反向换挡顿挫（仅驾驶手感）；基础矩阵默认不开启，星阶与蓄力专项套件分别开启。
 - 测试内容 = **不同坦克配置/构筑车库** × **不同战斗战术脚本**，实际跑对战。
 
 ## 如何运行
@@ -867,10 +1149,10 @@ node balance-lab/run.mjs --render   # 不重跑模拟，仅从 report.json 重�
 |---|---|
 | \`run.mjs\` | 运行入口（esbuild 打包 + Node 执行） |
 | \`src/catalog.ts\` | 单位原型目录（stock / starter / meta / exploit）与真实静态指标计算 |
-| \`src/garages.ts\` | 7 个 6 车车库（战斗构筑代码）：出厂默认 / 远程标准炮 / 重炮突击 / 近战速射 / 混编均衡 / 重坦先发 / 极限拉满（漏洞） |
-| \`src/tactics.ts\` | 7 个战术脚本（AI 行为代码）：均衡推进 / 直冲基地 / 猎杀坦克 / 集火残血 / 守家防守 / 绕侧游击 / 近战贴脸 |
+| \`src/garages.ts\` | 9 个 6 车车库（战斗构筑代码）：出厂默认 / 远程标准炮 / 重炮突击 / 近战速射 / 混编均衡 / 重坦先发 / 双标准炮变体 / 重炮标准混搭变体 / 极限拉满（漏洞） |
+| \`src/tactics.ts\` | 12 个战术脚本（AI 行为代码）：均衡推进 / 直冲基地 / 猎杀坦克 / 集火残血 / 守家防守 / 绕侧游击 / 近战贴脸 / 蓄力齐射 / 拉扯风筝 / 游击消耗 / 全军突击 / 抢星战术 |
 | \`src/multiSim.ts\` | 多玩家/车库制对战模拟器：复用真实 \`src/unit\`、\`src/controlDebug/vehicleSim\`、\`src/weapons\`、\`src/mapModel\`、\`src/base\`、\`src/game/sim\` 纯函数；含 A* 寻路、空间哈希墙体加速、对称机器人 AI |
-| \`src/scenarios.ts\` | 对战场景套件（镜像自检、车库矩阵、战术矩阵、基地模式、出场顺序、漏洞车库、地图对比） |
+| \`src/scenarios.ts\` | 对战场景套件（镜像自检、车库矩阵、战术矩阵、基地模式、出场顺序、漏洞车库、地图对比、副炮自由变体） |
 | \`src/staticAnalysis.ts\` | 静态数值审计（武器×装甲/距离、1v1 站桩决斗、队伍集火解析对决、基地攻城/防御、漏洞构筑、合法最优挂载） |
 | \`src/report.ts\` | 报告渲染（REPORT.md / report.html / report.json / README.md） |
 | \`src/main.ts\` | 命令行编排（\`--quick\` / \`--no-sim\` / \`--render\`） |
@@ -879,11 +1161,12 @@ node balance-lab/run.mjs --render   # 不重跑模拟，仅从 report.json 重�
 
 1. **游戏内目前只有 1v1**：\`src/game/sim.ts\` 的 \`GameSim\` 是 player vs enemy 单挑。2v2 / 3v3 与“6 车车库、一次上一辆”规则目前只存在于 \`balance-lab/src/multiSim.ts\`。若在游戏内实现团队模式，建议对齐本目录 \`multiSim.ts\` 的规则与 \`REPORT.md\` 第 1 节的口径，避免“测的”和“做的”不是同一个游戏。
 2. **已实施与复测（详见 REPORT.md 第 9 节）**：
-   - 已实施 P0：对战入口硬校验 \`compatible === true\`，沙盒自由滑条（裸重/装甲/倾角/火力控制/炮塔微调）锁定为基准值，副炮位仅允许机枪/轻炮；
+   - 已实施 P0：对战入口硬校验 \`compatible === true\`，沙盒自由滑条（裸重/装甲/倾角/火力控制/炮塔微调）锁定为基准值；副炮位自由选择武器，由副武器降效 + 主武器协同惩罚做数值平衡；
    - 已实施 P1：标准炮穿深 205 → 178，轻炮穿深 150 + 0.85s，机枪穿深 105，重炮 3.0s + 弹速 24；基地 HP 3000、主炮塔 16 格射界、标准炮/重炮攻城穿深加成；
    - 已实施第二轮（再设计）：所有武器与底盘保持自由搭配，核心动力曲线四峰峰功率调整为 0.300 / 0.480 / 0.750 / 0.980（轻底盘压低、中/重抬高，「小车扛大炮」机动与方向机同步吃紧）；基地模式按模式缩放 HP（3000 / 4200 / 5400）+ 150s 总攻阶段（炮塔停机 + 重炮攻城折算 + 核心熔毁 1.25%/s），基地对局不再以超时收尾；
    - 已实施第三轮（9.5）：标准炮射程 22→19 格、装填 1.7→1.9s；轻炮穿深 150→160；重炮装填 3.0→2.7s；基地总攻熔毁按累计伤害差调速（领先 1.0%/s、落后 1.5%/s、对等 1.25%/s），3v3 基地 HP 5400→4800，并新增同帧同伤害“剩余战力”第二判定；
-   - 本轮复测（${data.meta.generatedAt}）：3v3 车库最强「${g3[0] ? entityLabel(g3[0].key) : '-'}」${g3[0] ? pct(g3[0].score) : '-'}、2v2 最强「${g2[0] ? entityLabel(g2[0].key) : '-'}」${g2[0] ? pct(g2[0].score) : '-'}、1v1 最强「${g1[0] ? entityLabel(g1[0].key) : '-'}」${g1[0] ? pct(g1[0].score) : '-'}；基地模式 ${baseAll.length} 场平 ${baseSt.draws} 场（${pct(baseAll.length ? baseSt.draws / baseAll.length : 0)}），其中 3v3 车库基地 ${gb3.length} 场平 ${gb3s.draws} 场——具体建议见 REPORT.md 第 9.5 节。
+   - 已实施第四轮（2026-12-27）：标准炮换弹 1.9→2.2s（满穿 DPS 126→109），蓄力齐射冷却 2.8→3.4s 同步标定；
+   - 本轮复测（${data.meta.generatedAt}）：3v3 车库最强「${g3[0] ? entityLabel(g3[0].key) : '-'}」${g3[0] ? pct(g3[0].score) : '-'}、2v2 最强「${g2[0] ? entityLabel(g2[0].key) : '-'}」${g2[0] ? pct(g2[0].score) : '-'}、1v1 最强「${g1[0] ? entityLabel(g1[0].key) : '-'}」${g1[0] ? pct(g1[0].score) : '-'}；基地模式 ${baseAll.length} 场平 ${baseSt.draws} 场（${pct(baseAll.length ? baseSt.draws / baseAll.length : 0)}），其中 3v3 车库基地 ${gb3.length} 场平 ${gb3s.draws} 场；另含 2 个副炮自由变体车库（双标准炮 / 重炮标准混搭，见 REPORT.md 3.4）与星阶 / 蓄力机制专项（REPORT.md 4.3 / 4.4）——具体建议见 REPORT.md 第 9.5 节。
 3. **若你修改了武器/底盘/基地/车库数值**：直接重跑 \`node balance-lab/run.mjs\` 即可得到新报告对比（无需改任何测试代码；数值全部实时读取游戏模块）。若新增/调整车库或战术，改 \`src/garages.ts\` / \`src/tactics.ts\` 即可。
 4. **不要修改 \`balance-lab/\` 之外的任何文件来“让测试通过”**：本目录的定位是独立观测工具，不接入 \`npm test\` 主测试集（避免拖慢现有 433 项测试）。
 

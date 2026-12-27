@@ -859,7 +859,7 @@ reloadBtn.addEventListener('click', () => {
 addControls(reload, makeRow(reloadBtn));
 addSpec(
   reload,
-  `<strong>驱动规格：</strong>baseTurretCycleSeconds = 2.4s（固定炮座自动供弹，比车载 1.9s 慢 0.5s）<br /><strong>声学构成：</strong>开闩 620/1380Hz → 抛壳 3050/4520Hz → 推弹电机 78→96Hz + 滚轮 8 连 → 闭锁 300/620/1280Hz<br /><strong>素材：</strong>base-turret-reload.wav（时长严格等于 2.4s）`,
+  `<strong>驱动规格：</strong>baseTurretCycleSeconds = 2.4s（固定炮座自动供弹，比车载 2.2s 慢 0.2s）<br /><strong>声学构成：</strong>开闩 620/1380Hz → 抛壳 3050/4520Hz → 推弹电机 78→96Hz + 滚轮 8 连 → 闭锁 300/620/1280Hz<br /><strong>素材：</strong>base-turret-reload.wav（时长严格等于 2.4s）`,
 );
 addFoot(reload, 'BAKED: base-turret-reload.wav', 'AUTOLOADER CYCLE');
 

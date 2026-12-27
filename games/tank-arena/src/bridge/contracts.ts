@@ -62,9 +62,7 @@ export type BridgeIssueCode =
   /** 对战规则：炮塔火力控制四参数被覆盖为非武器基准值（沙盒自由滑条仅限试车场） */
   | 'FIRE_CONTROL_OVERRIDE'
   /** 对战规则：炮塔座质量 / 配重 / 惯量 / 方向机效率 / 功率倍率 / 全局转速倍率被微调 */
-  | 'SLOT_TUNING_OVERRIDE'
-  /** 对战规则：副炮位（小座圈）安装了标准炮或重炮（仅允许机枪 / 轻炮 / 空置） */
-  | 'SECONDARY_WEAPON_RESTRICTED';
+  | 'SLOT_TUNING_OVERRIDE';
 
 export interface BridgeIssue {
   readonly level: BridgeIssueLevel;

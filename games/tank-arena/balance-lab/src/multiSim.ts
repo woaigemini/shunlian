@@ -59,14 +59,33 @@ import {
   type UnitBlueprint,
 } from '../../src/unit';
 import { evaluateHit, maxFlightDistance } from '../../src/weapons/formulas';
+import { WEAPON_CATALOG } from '../../src/weapons/catalog';
 import { WEAPON_MODELS } from '../../src/weapons/weaponModel';
 import type { WeaponKind, WeaponSpec } from '../../src/weapons/types';
+import {
+  TURRET_CHARGE_HIT_VULNERABILITY,
+  TURRET_CHARGE_MAGAZINE,
+  TURRET_CHARGE_MIN_HOLD,
+  TURRET_CHARGE_MOVE_DEBUFF,
+  chargeFanOffsets,
+  chargeRateScale,
+  chargeShotCountByRatio,
+  getTurretChargeSpec,
+} from '../../src/turret/charge';
+import {
+  StarField,
+  STAR_RULES,
+
+  starReloadMultiplier,
+  type StarPickup,
+} from '../../src/game/starSystem';
 import {
   convergeSecondaryWeaponAngle,
   DEFAULT_SECONDARY_WEAPON_CONVERGE,
 } from '../../src/turret/aimAssist';
 import { applyWeaponHitToDetector, isDetectorOperational } from '../../src/turret/detector';
 import {
+  applyTankStarLevel,
   createTankRuntime,
   hullDynamicsOf,
   innerBoundsOf,
@@ -571,6 +590,9 @@ export class PathGrid {
 
 /* ───────────────────────── 选项与结果类型 ───────────────────────── */
 
+/** 对局无硬性上限；满 20 分钟仍未分出胜负时强制平局 */
+export const MATCH_DRAW_TIME = 1200;
+
 export interface PlayerLoadout {
   /** 玩家名（仅展示） */
   name: string;
@@ -605,10 +627,15 @@ export interface TeamSimOptions {
   /** 无基地模式的出生点（按玩家索引）；基地模式自动使用停机坪/城内车位 */
   spawns?: { player: Point[]; enemy: Point[] };
   seed?: number;
+  /** 可选技术上限；缺省无上限，实际到 MATCH_DRAW_TIME 强制平局 */
   maxTime?: number;
   dt?: number;
   pathGrids?: { player: PathGrid; enemy: PathGrid };
   bot?: Partial<BotConfig>;
+  /** 是否启用星阶系统（默认关闭，保持既有平衡矩阵基线；专项套件显式开启） */
+  stars?: boolean;
+  /** 是否启用炮台蓄力齐射（默认关闭；仅蓄力战术会使用） */
+  charge?: boolean;
 }
 
 export interface DeploymentRecord {
@@ -662,6 +689,12 @@ export interface TeamSimResult {
   turretKills: Record<BaseSide, number>;
   firstKillTime: number;
   explosions: number;
+  /** 星阶拾取次数 / 星辉超载次数 / 结束时存活坦克星级总和（未开启星阶时全为 0） */
+  starPickups: Record<BaseSide, number>;
+  starOverdrives: Record<BaseSide, number>;
+  starLevelSum: Record<BaseSide, number>;
+  starsEnabled: boolean;
+  chargeEnabled: boolean;
   players: PlayerResult[];
 }
 
@@ -756,6 +789,13 @@ export class TeamSim {
   readonly reinforceDelay: number;
   readonly bot: BotConfig;
   readonly playersPerSide: number;
+  /** 星阶系统（仅 starsEnabled 时推进；纯逻辑复用 src/game/starSystem） */
+  readonly stars: StarField;
+  readonly starsEnabled: boolean;
+  /** 炮台蓄力齐射（仅 chargeEnabled 时允许蓄力战术使用） */
+  readonly chargeEnabled: boolean;
+  /** 本场每方玩家数（1 / 2 / 3），用于 3v3 多车集火公式 */
+  private readonly teamSize: number;
   readonly crews: Crew[] = [];
   simTime = 0;
   winner: BaseSide | 'draw' | null = null;
@@ -776,11 +816,14 @@ export class TeamSim {
     turretKills: { player: 0, enemy: 0 },
     firstKillTime: -1,
     explosions: 0,
+    starPickups: { player: 0, enemy: 0 },
+    starOverdrives: { player: 0, enemy: 0 },
   };
 
   constructor(options: TeamSimOptions) {
     // 基地 HP 按模式缩放：1v1 3000 / 2v2 4200 / 3v3 4800（与游戏 BASE_MODE_HP 同口径）
     const teamSize = Math.max(options.players.player.length, options.players.enemy.length);
+    this.teamSize = teamSize;
     this.baseSpec = baseSpecForMode(teamSize);
     this.baseBattle = new BaseBattle({
       map: options.map,
@@ -795,10 +838,13 @@ export class TeamSim {
     this.reinforceDelay = options.reinforceDelay ?? RESPAWN_DELAY;
     this.rng = mulberry32(options.seed ?? 1);
     this.dt = options.dt ?? 1 / 20;
-    this.maxTime = options.maxTime ?? 180;
+    this.maxTime = options.maxTime ?? Number.POSITIVE_INFINITY;
     this.bot = { ...DEFAULT_BOT, ...options.bot };
     this.pathGrids = options.pathGrids ?? null;
     this.playersPerSide = Math.max(options.players.player.length, options.players.enemy.length);
+    this.starsEnabled = options.stars ?? false;
+    this.chargeEnabled = options.charge ?? false;
+    this.stars = new StarField(this.map);
 
     this.initWallStates();
     this.spawnCrews(options);
@@ -999,6 +1045,7 @@ export class TeamSim {
     this.simTime += dt;
 
     this.stepDeploys();
+    this.stepStars();
     this.stepBots(dt);
     this.stepSeparate();
     this.stepLethal();
@@ -1009,7 +1056,7 @@ export class TeamSim {
   }
 
   run(): TeamSimResult {
-    while (this.winner === null && this.simTime < this.maxTime) {
+    while (this.winner === null && this.simTime < Math.min(this.maxTime, MATCH_DRAW_TIME)) {
       this.step();
     }
     if (this.winner === null) {
@@ -1027,6 +1074,55 @@ export class TeamSim {
       if (this.baseEnabled && !this.baseBattle.canRespawn(crew.side)) continue;
       this.deployNext(crew);
     }
+  }
+
+  /* ───────────────────────── 星阶系统（复用 src/game/starSystem） ───────────────────────── */
+
+  /**
+   * 推进星场刷新、拾取与星辉超载计时。
+   * 与 GameSim 口径一致：星成对刷新在四角对角；拾取最近者优先；死亡掉落（换车后新坦克 0 星）。
+   * 团队模式暂不模拟「溢出星转移窗口」，满星溢出统一转为自身 30s 星辉超载（在报告边界注明）。
+   */
+  private stepStars(): void {
+    if (!this.starsEnabled) return;
+    this.stars.step(this.simTime);
+
+    // 星辉超载到期
+    for (const crew of this.crews) {
+      const rt = crew.runtime;
+      if (!rt || !rt.overdriveActive) continue;
+      if (this.simTime >= rt.overdriveUntil) {
+        rt.overdriveActive = false;
+        rt.overdriveUntil = 0;
+        this.syncDynamics(crew);
+      }
+    }
+
+    const contacts = this.crews
+      .filter((c) => this.isAlive(c))
+      .map((c) => ({ id: c.id, x: c.sim.x, y: c.sim.y, alive: true }));
+    const picks = this.stars.collectAll(this.simTime, contacts);
+    for (const pick of picks) {
+      const crew = this.crews.find((c) => c.id === pick.ownerId);
+      if (crew) this.acquireStar(crew, pick.pickup);
+    }
+  }
+
+  /** 拾取一颗星：未满 3 星 → 永久 +1 星阶；满星 → 30s 星辉超载 */
+  private acquireStar(crew: Crew, pickup: StarPickup): void {
+    const rt = crew.runtime;
+    if (!rt || !rt.alive) return;
+    this.stats.starPickups[crew.side] += 1;
+    if (rt.starLevel >= 3) {
+      rt.overdriveUntil = this.simTime + STAR_RULES.overdriveDuration;
+      rt.overdriveActive = true;
+      this.stats.starOverdrives[crew.side] += 1;
+      this.syncDynamics(crew);
+    } else {
+      applyTankStarLevel(rt, rt.starLevel + 1);
+      this.syncDynamics(crew);
+    }
+    void pickup;
   }
 
   private checkEnd(): void {
@@ -1225,10 +1321,26 @@ export class TeamSim {
     }
   }
 
+  /** 最近的己方半场星：开局 60s 内主动抢（30 格），之后只顺路捡 10 格内，避免整场追星避战 */
+  private nearestActiveStar(crew: Crew): StarPickup | null {
+    let best: StarPickup | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const pickup of this.stars.activePickups) {
+      const ownHalf = crew.side === 'player' ? pickup.x <= this.map.width / 2 : pickup.x >= this.map.width / 2;
+      if (!ownHalf) continue;
+      const d = Math.hypot(pickup.x - crew.sim.x, pickup.y - crew.sim.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = pickup;
+      }
+    }
+    const chaseRadius = this.simTime < 60 ? 30 : 10;
+    return bestDist <= chaseRadius ? best : null;
+  }
+
   private stepBots(dt: number): void {
     const alive = this.crews.filter((c) => this.isAlive(c));
-    this.updateFocusTargets(alive);
-    // 两阶段更新：先基于同一帧快照为所有存活坦克计算意图/瞄准点，再统一推进车体。
+    this.updateFocusTargets(alive);    // 两阶段更新：先基于同一帧快照为所有存活坦克计算意图/瞄准点，再统一推进车体。
     // 避免先遍历的一方先移动、后遍历的一方“多看一帧”带来的左右侧系统性偏差。
     const decisions: Array<{ crew: Crew; intent: ChassisIntent; aimPoint: Point | null }> = [];
 
@@ -1398,9 +1510,16 @@ export class TeamSim {
         }
       } else {
         // ── 无可见目标 ──
+        // 星阶开启时，每队 1 号玩家在开局 60s 内主动抢己方近角星（starFocus 战术所有玩家都抢）
+        const starGoal =
+          this.starsEnabled && tactic.movement !== 'defend' && (crew.playerIndex === 0 || tactic.starFocus)
+            ? this.nearestActiveStar(crew)
+            : null;
         if (tactic.movement === 'defend') {
           if (distHome > 4) intent = this.followPath(crew, home, dt, null);
           else intent = { drive: 0, turn: 0, leftTrack: 0, rightTrack: 0 };
+        } else if (starGoal) {
+          intent = this.followPath(crew, { x: starGoal.x, y: starGoal.y }, dt, null);
         } else if (tactic.movement === 'hold-mid' && enemyBaseCenter) {
           const mid = { x: this.map.width / 2, y: this.map.height / 2 };
           const dm = Math.hypot(mid.x - sim.x, mid.y - sim.y);
@@ -1446,6 +1565,7 @@ export class TeamSim {
         hullMode: 'wasd',
         turretMode: 'mouse',
         hull: crew.hullDyn!,
+        moveSpeedScale: rt.chargeActive ? TURRET_CHARGE_MOVE_DEBUFF : 1,
         turretSlots: [crew.platformDyn!],
         platform: crew.platformDyn!,
         trackGauge: TRACK_GAUGE,
@@ -1651,6 +1771,21 @@ export class TeamSim {
       const sim = crew.sim;
       const aimPoint = crew.pendingAim ?? null;
       const wantsFire = crew.pendingFire === true;
+      // 星阶 / 星辉超载：缩短装填与射击间隔（与 GameSim 同口径）
+      const cadence = starReloadMultiplier(rt.starLevel, rt.overdriveActive);
+
+      // 蓄力共享冷却 / 弹库补弹（与 GameSim 同口径）
+      if (rt.chargeCooldown > EPS) {
+        rt.chargeCooldown = Math.max(0, rt.chargeCooldown - dt);
+        if (rt.chargeCooldown <= EPS) {
+          rt.chargeCooldown = 0;
+          rt.chargeAmmo = rt.chargeAmmoMax;
+        }
+      }
+      if (this.chargeEnabled && crew.tactic.charge === true) {
+        this.stepCrewCharge(crew, dt, cadence, wantsFire && aimPoint !== null);
+      }
+
       for (const turret of rt.turrets) {
         const ts = sim.turrets.find((t) => t.slotIndex === turret.slotIndex) ?? null;
         if (turret.reloadLeft > EPS) {
@@ -1664,6 +1799,8 @@ export class TeamSim {
           turret.cooldown = Math.max(0, turret.cooldown - dt);
           if (turret.cooldown <= EPS) turret.cooldown = 0;
         }
+        // 平台蓄力期间所有武器停火，等待统一齐射
+        if (rt.chargeActive) continue;
         if (!turret.weapon || !ts || !wantsFire) continue;
         if (turret.reloadLeft > EPS || turret.cooldown > EPS || turret.ammo <= 0) continue;
 
@@ -1697,14 +1834,138 @@ export class TeamSim {
         const rec = this.currentDeployment(crew);
         if (rec) rec.shots += 1;
         if (turret.ammo <= 0) {
-          const reloadTime = Math.max(0, w.reloadTime);
+          const reloadTime = Math.max(0, w.reloadTime * cadence);
           turret.reloadLeft = reloadTime;
           if (reloadTime <= 0) turret.ammo = w.magazineSize;
         } else {
-          turret.cooldown = Math.max(0, w.fireInterval);
+          turret.cooldown = Math.max(0, w.fireInterval * cadence);
         }
       }
     }
+  }
+
+  /** 副武器 / 主武器协同惩罚对蓄力节奏的放大系数（与 GameSim 同口径） */
+  private chargeRateScaleOf(turret: { weapon: WeaponSpec | null; weaponId: WeaponKind | null }): number {
+    if (!turret.weapon || !turret.weaponId) return 1;
+    const base = WEAPON_CATALOG[turret.weaponId];
+    return chargeRateScale(base.fireInterval, turret.weapon.fireInterval);
+  }
+
+  /**
+   * 蓄力战术状态机（简化版 GameSim 平台蓄力）：
+   * - 有目标且蓄力弹库可用时开始蓄力，平台所有武器同帧充能；
+   * - 蓄满 / 目标丢失时释放各自弹幕（满蓄档按 ratio 计算弹丸数）；
+   * - 释放后消耗 1 发蓄力弹，进入共享冷却；冷却期间继续普通射击。
+   * 与 GameSim 的差异：团队溢出星转移窗口、蓄力事件提示未进入本模拟层（只影响表现，不影响数值）。
+   */
+  private stepCrewCharge(crew: Crew, dt: number, cadence: number, wantsCharge: boolean): void {
+    const rt = crew.runtime;
+    if (!rt) return;
+    const chargeTurrets = rt.turrets.filter((t) => t.weapon && getTurretChargeSpec(t.weaponId));
+    if (chargeTurrets.length === 0) {
+      this.cancelCrewCharge(rt);
+      return;
+    }
+    if (rt.chargeActive) {
+      if (!wantsCharge) {
+        this.releaseCrewCharge(crew, cadence);
+        return;
+      }
+      rt.charge = Math.min(rt.chargeDuration, rt.charge + dt);
+      if (rt.charge >= rt.chargeDuration - 1e-9) {
+        rt.chargeFullHeld += dt;
+        if (rt.chargeFullHeld >= rt.chargeFullHoldLimit - 1e-9) this.releaseCrewCharge(crew, cadence);
+      }
+      return;
+    }
+    if (!wantsCharge || rt.chargeAmmo <= 0 || rt.chargeCooldown > 1e-9) return;
+    let duration = 0;
+    let fullHold = 0;
+    for (const turret of chargeTurrets) {
+      const spec = getTurretChargeSpec(turret.weaponId)!;
+      const rateScale = this.chargeRateScaleOf(turret);
+      duration = Math.max(duration, spec.chargeTime / rateScale);
+      fullHold = Math.max(fullHold, spec.fullHoldTime);
+    }
+    if (duration <= 0) return;
+    rt.chargeActive = true;
+    rt.charge = Math.min(duration, dt);
+    rt.chargeDuration = duration;
+    rt.chargeFullHoldLimit = Math.max(0.05, fullHold);
+    rt.chargeFullHeld = 0;
+    rt.chargeHeld = true;
+  }
+
+  /** 释放平台蓄力齐射（每门武器按各自蓄力参数发射弹幕） */
+  private releaseCrewCharge(crew: Crew, cadence: number): void {
+    const rt = crew.runtime;
+    if (!rt) return;
+    const chargeElapsed = rt.charge;
+    let fired = false;
+    let sharedCooldown = 0;
+    if (chargeElapsed >= TURRET_CHARGE_MIN_HOLD) {
+      for (const turret of rt.turrets) {
+        const w = turret.weapon;
+        if (!w) continue;
+        const spec = getTurretChargeSpec(turret.weaponId);
+        if (!spec) continue;
+        const ts = crew.sim.turrets.find((t) => t.slotIndex === turret.slotIndex);
+        if (!ts) continue;
+        const rateScale = this.chargeRateScaleOf(turret);
+        const turretDuration = Math.max(1e-9, spec.chargeTime / rateScale);
+        const ratio = Math.min(1, Math.max(0, chargeElapsed / turretDuration));
+        const shots = Math.max(spec.minShots, chargeShotCountByRatio(spec, ratio));
+        const pivot = turretPivotWorld(rt, crew.sim, turret.slotIndex);
+        const muzzleLocal = WEAPON_MODELS[w.id].muzzle;
+        const muzzleDist = Math.max(0.25, muzzleLocal[0] * turret.sizeScale * rt.cellsPerMaster);
+        const fireAngle = this.turretFiringAngle(crew, turret.slotIndex, ts, crew.pendingAim);
+        const x = pivot.x + Math.cos(fireAngle) * muzzleDist;
+        const y = pivot.y + Math.sin(fireAngle) * muzzleDist;
+        const salvoWeapon: WeaponSpec = {
+          ...w,
+          damage: w.damage * spec.damageScale,
+          penetration: w.penetration * spec.penetrationScale,
+          muzzleVelocity: w.muzzleVelocity * spec.speedScale,
+        };
+        const offsets = chargeFanOffsets(shots, spec.spreadDeg, true, undefined, spec.pattern);
+        for (const offset of offsets) {
+          const angle = fireAngle + offset;
+          this.shells.push({
+            ownerSide: crew.side,
+            ownerUnitId: crew.id,
+            slotIndex: turret.slotIndex,
+            weaponId: w.id,
+            weapon: salvoWeapon,
+            x,
+            y,
+            vx: Math.cos(angle) * salvoWeapon.muzzleVelocity,
+            vy: Math.sin(angle) * salvoWeapon.muzzleVelocity,
+            traveled: 0,
+            maxDistance: maxFlightDistance(salvoWeapon),
+          });
+        }
+        crew.shots += shots;
+        this.stats.shots[crew.side] += shots;
+        const rec = this.currentDeployment(crew);
+        if (rec) rec.shots += shots;
+        sharedCooldown = Math.max(sharedCooldown, (spec.cooldown * cadence) / rateScale);
+        fired = true;
+      }
+    }
+    if (fired) {
+      rt.chargeAmmo = Math.max(0, rt.chargeAmmo - 1);
+      rt.chargeCooldown = Math.max(0.05, sharedCooldown);
+      rt.chargeCooldownDuration = rt.chargeCooldown;
+    }
+    this.cancelCrewCharge(rt);
+  }
+
+  private cancelCrewCharge(rt: TankRuntime): void {
+    rt.charge = 0;
+    rt.chargeDuration = 0;
+    rt.chargeFullHoldLimit = 0;
+    rt.chargeActive = false;
+    rt.chargeFullHeld = 0;
   }
 
   private stepBaseTurrets(dt: number): void {
@@ -1890,11 +2151,14 @@ export class TeamSim {
         }
 
         const distAtHit = sh.traveled + tHit * segLen;
+        // 3v3 多车集火惩罚：标准炮在三人编队中的单发伤害 ×0.90；1v1 / 2v2 不生效
+        const teamStandardScale = this.teamSize >= 3 && sh.weapon.id === 'standard-cannon' ? 0.9 : 1;
         const out = applyWeaponHitToHull(
           targetRt.life,
           sh.weapon,
           targetRt.assembled.summary.frontDefense,
           distAtHit,
+          teamStandardScale * (targetRt.chargeActive ? TURRET_CHARGE_HIT_VULNERABILITY : 1),
         );
         if (out.damageTaken > 0) {
           target.lastHitBy = sh.ownerUnitId;
@@ -1933,6 +2197,7 @@ export class TeamSim {
     const tanksDeployed = { player: 0, enemy: 0 };
     const tanksLost = { player: 0, enemy: 0 };
     const tanksTotal = { player: 0, enemy: 0 };
+    const starLevelSum = { player: 0, enemy: 0 };
     for (const c of this.crews) {
       tanksTotal[c.side] += c.garage.length;
       tanksDeployed[c.side] += c.nextTankIndex;
@@ -1940,6 +2205,7 @@ export class TeamSim {
       if (this.isAlive(c)) {
         tanksAlive[c.side] += 1;
         tankHp[c.side] += c.runtime!.life.hp;
+        starLevelSum[c.side] += c.runtime!.starLevel;
       }
     }
     const baseHp = {
@@ -1988,6 +2254,11 @@ export class TeamSim {
       turretKills: { ...this.stats.turretKills },
       firstKillTime: this.stats.firstKillTime >= 0 ? Math.round(this.stats.firstKillTime * 100) / 100 : -1,
       explosions: this.stats.explosions,
+      starPickups: { ...this.stats.starPickups },
+      starOverdrives: { ...this.stats.starOverdrives },
+      starLevelSum,
+      starsEnabled: this.starsEnabled,
+      chargeEnabled: this.chargeEnabled,
       players,
     };
   }

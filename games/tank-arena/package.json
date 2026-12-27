@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/optimize-assets.mjs && tsc --noEmit && vite build && node scripts/prune-dist-assets.mjs",
+    "optimize:assets": "node scripts/optimize-assets.mjs",
     "preview": "vite preview",
     "bake:chassis": "node scripts/bake-chassis.mjs",
     "bake:audio": "node scripts/bake-chassis-audio.mjs",
@@ -18,6 +19,7 @@
     "bake:wall-audio": "node scripts/bake-wall-audio.mjs",
     "bake:outcome-audio": "node scripts/bake-outcome-audio.mjs",
     "bake:tank-combat-audio": "node scripts/bake-tank-combat-audio.mjs",
+    "bake:star-audio": "node scripts/bake-star-audio.mjs",
     "bake:projectiles": "node scripts/bake-projectiles.mjs",
     "bake:maps": "node scripts/bake-maps.mjs",
     "bake:base": "node scripts/bake-base.mjs",
@@ -25,11 +27,15 @@
     "bake:minimap-art": "node scripts/bake-minimap-art.mjs",
     "bake:detectors": "node scripts/bake-detectors.mjs",
     "bake:menu-audio": "node scripts/bake-menu-audio.mjs",
+    "bake:loading": "node scripts/bake-loading-art.mjs",
+    "bake:loading-audio": "node scripts/bake-loading-audio.mjs",
     "bake:finale": "node scripts/bake-finale-art.mjs",
     "bake:spawn": "node scripts/bake-spawn-art.mjs",
     "bake:explosions": "node scripts/bake-explosions.mjs",
     "bake:hits": "node scripts/bake-hits.mjs",
     "test": "node scripts/run-tests.mjs",
+    "test:mechanics": "node mechanics-lab/run.mjs",
+    "snapshot:mechanics": "node scripts/mechanics-snapshot.mjs",
     "save:debug-defaults": "node scripts/debug-defaults-save-server.mjs"
   },
   "devDependencies": {

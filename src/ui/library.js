@@ -97,10 +97,10 @@ function tankArt(variant = 'card') {
 
     <g class="tank-real" transform="translate(480 320) scale(1.95) translate(-480 -320)">
       <ellipse cx="480" cy="342" rx="205" ry="58" fill="#02050a" opacity="0.62"/>
-      <image href="games/tank-arena/assets/chassis/medium-tank.png" x="352" y="192" width="256" height="256"/>
-      <image href="games/tank-arena/assets/chassis/medium-tank-platform.png" x="352" y="192" width="256" height="256"/>
-      <image href="games/tank-arena/assets/weapons/heavy-cannon.png" x="368" y="192" width="256" height="256" transform="rotate(-14 480 320)"/>
-      <image href="games/tank-arena/assets/detectors/detector-radar.png" x="456" y="272" width="128" height="128"/>
+      <image href="games/tank-arena/assets/chassis/medium-tank.webp" x="352" y="192" width="256" height="256"/>
+      <image href="games/tank-arena/assets/chassis/medium-tank-platform.webp" x="352" y="192" width="256" height="256"/>
+      <image href="games/tank-arena/assets/weapons/heavy-cannon.webp" x="368" y="192" width="256" height="256" transform="rotate(-14 480 320)"/>
+      <image href="games/tank-arena/assets/detectors/detector-radar.webp" x="456" y="272" width="128" height="128"/>
     </g>
 
     <g class="tank-unit" transform="translate(470 322)">

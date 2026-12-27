@@ -83,7 +83,7 @@ export class MenuAudio {
     return this.desiredTrack;
   }
 
-  /** 在用户手势中调用：创建 / 恢复 AudioContext，预加载音效并开始播放已请求的配乐 */
+  /** 创建 / 恢复 AudioContext；返回时以 isUnlocked 表示是否真正处于可播放状态 */
   async unlock(): Promise<void> {
     if (!this.ctx) {
       const Ctor =
@@ -109,7 +109,6 @@ export class MenuAudio {
       this.musicGain = music;
       this.sfxGain = sfx;
     }
-    this.unlocked = true;
     if (this.ctx.state === 'suspended') {
       try {
         await this.ctx.resume();
@@ -117,8 +116,12 @@ export class MenuAudio {
         // 某些环境无法恢复时保持静默，不影响界面
       }
     }
+    // 关键：只有在 AudioContext 真正 running 后才标记为已解锁。
+    // 页面刚加载时的自动起播尝试可能被浏览器挂起，此时保留锁定状态，
+    // 让首次 pointerdown / keydown 还能再次调用 unlock() 恢复播放。
+    this.unlocked = this.ctx.state === 'running';
     this.preloadSfx();
-    if (this.desiredTrack) void this.startMusic(this.desiredTrack);
+    if (this.unlocked && this.desiredTrack) void this.startMusic(this.desiredTrack);
   }
 
   /** 更新音量（与设置页的主音量 / 音效 / 音乐 / 静音联动） */
@@ -233,16 +236,26 @@ export class MenuAudio {
     const ctx = this.ctx;
     if (!ctx) return null;
     const task = (async (): Promise<AudioBuffer | null> => {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) return null;
-        const raw = await res.arrayBuffer();
-        const buffer = await ctx.decodeAudioData(raw);
-        this.buffers.set(key, buffer);
-        return buffer;
-      } catch {
-        return null;
+      // 正式构建会把 .wav 改写为压缩后的 .mp3；若压缩资源缺失（干净检出 / 无 ffmpeg 的构建），
+      // 回退到仓库中始终存在的原始 .wav，保证界面音乐不会静默消失。
+      const candidates = [url];
+      // 用拼接避免 Vite 的 .wav -> .mp3 资源引用改写把回退扩展名也替换掉。
+      const wavExtension = ['.', 'wav'].join('');
+      const wavUrl = url.replace(/\.mp3(?=($|\?))/i, wavExtension);
+      if (wavUrl !== url) candidates.push(wavUrl);
+      for (const candidate of candidates) {
+        try {
+          const res = await fetch(candidate);
+          if (!res.ok) continue;
+          const raw = await res.arrayBuffer();
+          const buffer = await ctx.decodeAudioData(raw);
+          this.buffers.set(key, buffer);
+          return buffer;
+        } catch {
+          // 继续尝试下一个格式
+        }
       }
+      return null;
     })();
     this.pending.set(key, task);
     try {

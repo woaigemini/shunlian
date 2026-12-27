@@ -31,6 +31,7 @@ import {
   spreadToAccuracyPercent,
 } from '../turret/fireControl';
 import { WEAPON_CATALOG } from '../weapons/catalog';
+import { applySecondaryWeaponRules } from '../weapons/secondary';
 import {
   weaponBurstDps,
   weaponCycleDuration,
@@ -95,8 +96,6 @@ export const ARMOR_THICKNESS_CAPS: Readonly<Record<ChassisProfileId, number>> = 
 /** 对战规则：车体装甲倾角上限（度）；超过上限只可在试车场试驾，不能进入对战 */
 export const BATTLE_ARMOR_SLOPE_MAX_DEG = 25;
 
-/** 对战规则：副炮位（小座圈，索引 ≥ 1）允许安装的武器；标准炮 / 重炮仅限主炮位 */
-export const SECONDARY_SLOT_ALLOWED_WEAPONS: readonly WeaponKind[] = ['machine-gun', 'light-cannon'];
 
 /** 各底盘默认核心规格取对应共振峰位置 */
 export function defaultCoreSpecFor(profile: ChassisProfileId): number {
@@ -106,6 +105,23 @@ export function defaultCoreSpecFor(profile: ChassisProfileId): number {
 
 function nonNeg(v: number): number {
   return Math.max(0, v);
+}
+
+/**
+ * 该槽位是否覆盖了武器基准火力控制（仅试车场允许）：
+ * 试车场微调需要精确验证四个参数，强制保留玩家覆盖值；
+ * 对战入口 validateBlueprintRules 会拒绝这类覆盖，因此不影响实战平衡。
+ */
+function isSlotFireControlOverridden(slot: UnitSlotAssembly): boolean {
+  if (!slot.weaponId) return false;
+  const base = defaultSlotFireControl(slot.weaponId);
+  const fc = resolveSlotFireControl(slot);
+  return (
+    Math.abs(fc.fireInterval - base.fireInterval) > 1e-6 ||
+    Math.abs(fc.reloadTime - base.reloadTime) > 1e-6 ||
+    Math.round(fc.magazineSize) !== Math.round(base.magazineSize) ||
+    Math.abs(fc.spreadDeg - base.spreadDeg) > 1e-6
+  );
 }
 
 function isFiniteNum(v: unknown): v is number {
@@ -411,7 +427,8 @@ export function createStarterBlueprints(): UnitBlueprint[] {
  * - 装甲厚度不超过该底盘上限、倾角不超过 25°、不得改写面积系数；
  * - 炮塔火力控制四参数必须等于所选武器基准（不能带 0.1s 极限射速 / 999 弹匣等覆盖）；
  * - 炮塔座质量 / 额外配重 / 惯量倍率 / 方向机效率 / 方向机功率倍率 / 全局转速倍率 / 功率分配保持基准值；
- * - 副炮位（小座圈）只允许机枪 / 轻炮 / 空置，标准炮与重炮仅限主炮位。
+ * - 副炮位不再限制武器种类：任何武器都可以安装（仅受该炮位座圈质量上限约束），装几门、装什么由玩家决定；
+ *   副武器的数值削弱与主武器协同惩罚由 src/weapons/secondary.ts 统一处理，不用禁用代替平衡。
  * 违反任意一条都会产生 error 级 issue，使 compatible = false（沙盒仍可预览与试驾，但对战入口拒绝入场）。
  */
 export function validateBlueprintRules(input: UnitBlueprint): BridgeIssue[] {
@@ -500,14 +517,7 @@ export function validateBlueprintRules(input: UnitBlueprint): BridgeIssue[] {
           message: `${label}：射速 / 换弹 / 弹匣 / 散布覆盖仅限试车场（对战锁定所选武器基准值）`,
         });
       }
-      if (i >= 1 && !SECONDARY_SLOT_ALLOWED_WEAPONS.includes(slot.weaponId)) {
-        issues.push({
-          level: 'error',
-          code: 'SECONDARY_WEAPON_RESTRICTED',
-          slotIndex: i,
-          message: `${label}：副炮位小座圈只允许安装机枪 / 轻炮（标准炮与重炮仅限主炮位）`,
-        });
-      }
+
     }
   }
   return issues;
@@ -518,9 +528,48 @@ export function assembleUnit(input: UnitBlueprint): AssembledUnit {
   const blueprint = normalizeUnitBlueprint(input);
   const globalSpeedScale = blueprint.turretSpeedScale ?? 1;
   const ruleIssues = validateBlueprintRules(blueprint);
-  const turretSpecs: (TurretSpecifics | null)[] = blueprint.slots.map((slot) =>
-    slotToTurretSpecifics(slot, globalSpeedScale),
+
+  // 先按槽位展开玩家选择的武器（含试车场火力控制覆盖），再统一套用副武器机制：
+  // - 副炮位武器按副武器效率削弱（射速 / 散布，单发伤害与穿深保持目录值）；
+  // - 存在副武器时，主武器按副武器数量吃射速 / 散布协同惩罚。
+  const weaponModifiers = applySecondaryWeaponRules(
+    blueprint.slots.map((slot) => {
+      if (!slot.installed || !slot.weaponId) return null;
+      const base = WEAPON_CATALOG[slot.weaponId];
+      const fc = resolveSlotFireControl(slot);
+      return {
+        ...base,
+        fireInterval: fc.fireInterval,
+        reloadTime: fc.reloadTime,
+        magazineSize: fc.magazineSize,
+        spreadDeg: fc.spreadDeg,
+      };
+    }),
   );
+  // 试车场微调的槽位保留玩家覆盖值（对战配置不允许火力控制覆盖，实战不受此分支影响）
+  for (let i = 0; i < weaponModifiers.length; i += 1) {
+    const modifier = weaponModifiers[i];
+    if (modifier && modifier.base && isSlotFireControlOverridden(blueprint.slots[i]!)) {
+      weaponModifiers[i] = { ...modifier, effective: modifier.base };
+    }
+  }
+
+  // 炮塔机械规格（质量 / 惯量 / 方向机）仍按玩家原配置走桥接；只有火力参数取修正后的武器。
+  const turretSpecs: (TurretSpecifics | null)[] = blueprint.slots.map((slot, i) => {
+    const effective = weaponModifiers[i]?.effective ?? null;
+    return slotToTurretSpecifics(
+      effective && slot.installed
+        ? {
+            ...slot,
+            fireInterval: effective.fireInterval,
+            reloadTime: effective.reloadTime,
+            magazineSize: effective.magazineSize,
+            spreadDeg: effective.spreadDeg,
+          }
+        : slot,
+      globalSpeedScale,
+    );
+  });
 
   const connection = connectChassisDetector(
     {
@@ -545,18 +594,17 @@ export function assembleUnit(input: UnitBlueprint): AssembledUnit {
     if (!choice.installed && i >= nativeSlotCount) continue;
     if (!bridgeSlot) continue;
 
-    const baseWeapon = choice.installed && choice.weaponId ? WEAPON_CATALOG[choice.weaponId] : null;
-    const fc = resolveSlotFireControl(choice);
-    // 用槽位火力控制四参数覆盖武器基准的射速/换弹/弹匣/散布，生成该炮位专属的有效武器规格
-    const weapon: WeaponSpec | null = baseWeapon
+    const modifier = weaponModifiers[i] ?? { base: null, effective: null, role: 'empty' as const };
+    const weapon = modifier.effective;
+    // 火力控制指标取实际生效武器（副武器 / 主武器协同惩罚后的射速、换弹、散布），保证 UI 与实战一致
+    const fc: SlotFireControl = weapon
       ? {
-          ...baseWeapon,
-          fireInterval: fc.fireInterval,
-          reloadTime: fc.reloadTime,
-          magazineSize: fc.magazineSize,
-          spreadDeg: fc.spreadDeg,
+          fireInterval: weapon.fireInterval,
+          reloadTime: weapon.reloadTime,
+          magazineSize: weapon.magazineSize,
+          spreadDeg: weapon.spreadDeg,
         }
-      : null;
+      : resolveSlotFireControl(choice);
     const tSpec = bridgeSlot.turret ? resolveTurretSpec(bridgeSlot.turret.spec) : null;
     const tMass = tSpec ? tSpec.mass : 0;
 
@@ -590,6 +638,7 @@ export function assembleUnit(input: UnitBlueprint): AssembledUnit {
       label: bridgeSlot.slotLabel,
       installed: bridgeSlot.mounted,
       overflow: bridgeSlot.overflow,
+      role: modifier.role,
       turretSpec: tSpec,
       turretMass: tMass,
       maxTurretMass: bridgeSlot.maxTurretMass,

@@ -11,3 +11,7 @@ export * from './turretAudioPlayer';
 export * from './turretReloadAudio';
 export * from './detector';
 export * from './detectorSpec';
+export * from './detectorAudio';
+export * from './detectorAudioPlayer';
+export * from './charge';
+export * from './chargeLock';

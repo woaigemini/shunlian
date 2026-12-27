@@ -7,6 +7,7 @@ import { maxSpeed, maxTurnSpeed, radToDeg } from './mobility.ts';
 import { armorWeight } from './armor.ts';
 import {
   CHASSIS_ACTION_LABELS,
+  CHASSIS_ACTION_SOUNDS,
   CHASSIS_SOUND_SPECS,
   MANEUVER_DURATION,
   MANEUVER_START_AT,
@@ -14,7 +15,6 @@ import {
   getManeuverEvents,
   getManeuverStateAt,
   coreResonanceAt,
-  type ChassisActionSound,
 } from './chassisAudio';
 import { ChassisAudioEngine } from './chassisAudioPlayer';
 
@@ -384,8 +384,7 @@ function buildCard(id: ChassisId, index: number): CardUI {
 
   const actionRow = document.createElement('div');
   actionRow.className = 'btn-row';
-  const actionIds: ChassisActionSound[] = ['start', 'stop', 'pivot', 'bump'];
-  for (const action of actionIds) {
+  for (const action of CHASSIS_ACTION_SOUNDS) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn btn-action';

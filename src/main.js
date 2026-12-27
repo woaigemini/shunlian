@@ -1,6 +1,7 @@
 import './styles.css'
 import './deck.css'
 import {GAME_CATALOG, FEATURED_GAME_ID, getGame} from './games/catalog.js'
+import {openGameOverlay} from './ui/gameOverlay.js'
 import {showLaunchSequence, showLibrary} from './ui/library.js'
 import {toast} from './ui/toast.js'
 import {bindSoundUi, bindSoundUnlock, mountSoundControl, sound} from './ui/sound.js'
@@ -43,6 +44,16 @@ function showLibraryView({openGameId = ''} = {}) {
   mountSoundControl(root)
 }
 
+let activeOverlay = null
+
+/** 在启动点击的用户手势内请求浏览器全屏；失败时仍保留视口覆盖层 */
+function requestPageFullscreen() {
+  if (document.fullscreenElement || typeof document.documentElement.requestFullscreen !== 'function') return
+  void document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {
+    /* 浏览器拒绝时退化为普通覆盖层 */
+  })
+}
+
 function launchGame(game, mode = 'solo') {
   const entry = mode === 'online' ? game?.onlineEntry || game?.entry : game?.entry
   if (!entry) {
@@ -51,9 +62,17 @@ function launchGame(game, mode = 'solo') {
     return
   }
   sound.play('launch')
+  requestPageFullscreen()
   showLaunchSequence(root, game, () => {
-    const separator = entry.includes('?') ? '&' : '?'
-    window.location.href = `${entry}${separator}from=platform`
+    activeOverlay?.close()
+    activeOverlay = openGameOverlay({
+      game,
+      entry,
+      onExit() {
+        activeOverlay = null
+        sound.play('back')
+      },
+    })
   })
 }
 

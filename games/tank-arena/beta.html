@@ -10,8 +10,109 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2334d399'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2334d399'/%3E%3C/svg%3E"
     />
     <title>坦克对战 · 战斗地图</title>
+    <!-- 加载界面样式独立引入：先于所有模块脚本加载，保证首屏立即有视觉反馈 -->
+    <style>
+      html {
+        background: #050a12;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/loading/loadingScreen.css" />
   </head>
   <body>
+    <!-- 对局开始加载界面（静态骨架，JS 接管后显示战场部署进度） -->
+    <div class="boot-screen" id="boot-screen" data-variant="battle" role="status" aria-live="polite" aria-label="正在部署战场">
+      <div class="boot-backdrop" aria-hidden="true">
+        <span class="boot-grid"></span>
+        <span class="boot-glow"></span>
+        <span class="boot-scanlines"></span>
+        <span class="boot-beam"></span>
+      </div>
+      <div class="boot-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+      <section class="boot-panel">
+        <header class="boot-head">
+          <span class="boot-kicker"><i class="boot-signal-dot"></i>COMBAT DEPLOYMENT</span>
+          <span class="boot-version">V1.1 · BUILD 2026.12</span>
+        </header>
+
+        <div class="boot-main">
+          <div class="boot-emblem" aria-hidden="true">
+            <span class="boot-radar"></span>
+            <span class="boot-rings"></span>
+            <svg viewBox="0 0 64 64" class="boot-tank">
+              <rect x="20" y="24" width="20" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="2" />
+              <rect x="14" y="28" width="8" height="22" rx="2" fill="currentColor" opacity=".35" />
+              <rect x="42" y="28" width="8" height="22" rx="2" fill="currentColor" opacity=".35" />
+              <rect x="24" y="20" width="12" height="12" rx="3" fill="currentColor" opacity=".8" />
+              <rect x="29" y="6" width="2.6" height="16" rx="1.3" fill="currentColor" />
+              <circle cx="30" cy="26" r="2" fill="var(--ls-bg)" />
+            </svg>
+            <span class="boot-emblem-code">T/A</span>
+          </div>
+          <div class="boot-brand">
+            <h1 class="boot-title">坦克对战</h1>
+            <p class="boot-subtitle">TANK ARENA</p>
+            <p class="boot-mode" id="boot-mode">正在部署战场</p>
+          </div>
+        </div>
+
+        <!-- 实时战斗画面：加载进度 = 敌方装甲条，血条归零即加载完成 -->
+        <div class="boot-arena" id="boot-arena" aria-hidden="true">
+          <div class="boot-arena-top">
+            <span class="boot-arena-live"><i></i>LIVE COMBAT FEED</span>
+            <span class="boot-arena-tag">TARGET LOCKED</span>
+          </div>
+          <div class="boot-arena-stage">
+            <img class="boot-arena-tank is-player" src="./assets/loading/tank-player.webp" alt="" draggable="false" />
+            <img class="boot-arena-tank is-enemy" src="./assets/loading/tank-enemy.webp" alt="" draggable="false" />
+            <canvas id="boot-battle-canvas"></canvas>
+          </div>
+          <div class="boot-hp" id="boot-hp">
+            <div class="boot-hp-head">
+              <span class="boot-hp-label">敌方装甲 · ENEMY ARMOR</span>
+              <span class="boot-hp-value"><b id="boot-hp-number">100</b><small>HP</small></span>
+            </div>
+            <div class="boot-hp-track" id="boot-hp-track">
+              <i class="boot-hp-fill" id="boot-hp-fill" data-level="ok"></i>
+              <span class="boot-hp-ticks" aria-hidden="true"></span>
+              <span class="boot-hp-hit" id="boot-hp-hit" aria-hidden="true"></span>
+            </div>
+            <div class="boot-hp-foot">
+              <span id="boot-hp-note">装甲完整 · SUPPRESSING</span>
+              <span class="boot-hp-code">T/A-13</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="boot-progress">
+          <div class="boot-progress-head">
+            <span class="boot-stage" id="boot-stage">正在准备战场…</span>
+            <span class="boot-percent"><em>LOAD</em><b id="boot-percent">00</b><small>%</small></span>
+          </div>
+          <div class="boot-meta">
+            <span class="boot-detail" id="boot-detail">正在唤醒战场核心</span>
+            <span class="boot-step" id="boot-step">DEPLOY</span>
+          </div>
+        </div>
+
+        <div class="boot-context" id="boot-context" hidden>
+          <span class="boot-chip"><em>战场</em><b id="boot-map">—</b></span>
+          <span class="boot-chip"><em>模式</em><b id="boot-mode-name">—</b></span>
+          <span class="boot-chip"><em>出战</em><b id="boot-vehicle">—</b></span>
+        </div>
+
+        <div class="boot-error" id="boot-error" hidden>
+          <p id="boot-error-msg">加载失败</p>
+          <button type="button" id="boot-retry">重新加载</button>
+        </div>
+      </section>
+
+      <footer class="boot-footer">
+        <span class="boot-tip" id="boot-tip">作战提示 · 车头恒朝屏幕上方 · 四角抢星升阶</span>
+        <span class="boot-status"><i></i>BATTLE LINK · STANDBY</span>
+      </footer>
+    </div>
+
     <div class="app-shell beta-shell">
       <header class="topbar beta-topbar">
         <div class="brand">
@@ -30,6 +131,7 @@
 
         <div class="beta-nav">
           <span class="beta-map-chip" id="beta-map-name">战斗地图</span>
+          <span class="beta-garage-chip" id="beta-garage-chip" hidden>本场出战 · —</span>
           <a class="beta-home-link" id="beta-home-link" href="./menu.html" title="返回主菜单">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
               <path d="M2.6 8.2 8 3l5.4 5.2V14H2.6V8.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
@@ -47,6 +149,12 @@
           <section class="game-stage beta-stage" aria-label="战斗地图画面">
             <canvas id="game-canvas">当前浏览器不支持 Canvas。</canvas>
 
+            <!-- 战场重建（换图 / 重置）时的轻量忙碌提示 -->
+            <div class="game-busy" id="game-busy" hidden aria-live="polite">
+              <span class="game-busy-label" id="game-busy-label">正在重建战场…</span>
+              <span class="game-busy-bar" aria-hidden="true"><i></i></span>
+            </div>
+
             <div class="game-minimap" aria-label="战术雷达小地图">
               <div class="game-minimap-head">
                 <span class="game-minimap-title">战术雷达</span>
@@ -55,7 +163,7 @@
               <canvas id="game-minimap-canvas"></canvas>
             </div>
 
-            <!-- 地图视角缩放：滚轮 / 按钮（1.0× 默认视野 ～ 2.4× 局部跟随，静止自动回默认视野） -->
+            <!-- 地图视角缩放：滚轮 / 按钮（0.41× 最远 ～ 1.0× 默认 ～ 2.4× 最近，镜头始终跟随车头朝向） -->
             <div class="beta-zoom" role="group" aria-label="地图视角缩放">
               <button type="button" class="beta-zoom-btn" id="beta-zoom-out" title="缩小视野（-）" aria-label="缩小视野">−</button>
               <button type="button" class="beta-zoom-value" id="beta-zoom-value" title="回到默认视野（1.0×）">1.0×</button>
@@ -69,7 +177,7 @@
               <button type="button" id="g-reset" title="重置战场（R）">重置 (R)</button>
             </div>
 
-            <!-- 转盘探测器状态面板（探测效果同时直接绘制在战场上） -->
+            <!-- 转盘探测器状态面板（扫描与接触在“探测视野”建模视图中显示） -->
             <aside class="beta-detector" id="beta-detector" data-state="none" aria-label="转盘探测器状态">
               <header class="beta-detector-head">
                 <span class="beta-detector-title">转盘探测器</span>
@@ -81,10 +189,12 @@
               </div>
               <div class="beta-detector-bar" aria-hidden="true"><i id="beta-detector-bar"></i></div>
               <p class="beta-detector-contacts" id="beta-detector-contacts">前往主菜单「坦克库」装配红外 / 雷达探测器</p>
-              <p class="beta-detector-hint" id="beta-detector-hint">装配后按住探测键启动扫描</p>
+              <p class="beta-detector-hint" id="beta-detector-hint">装配后按住 F 探测 · V 打开探测视野</p>
             </aside>
 
-            <div class="game-hint">WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 按住 F 探测 · R 重置 · P 暂停</div>
+            <div class="game-hint">
+              WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 按住 F 探测 · V 探测视野 · 四角抢星升阶 · 车头恒朝屏幕上方 · 按住 Alt 显示鼠标 · R 重置 · P 暂停
+            </div>
             <p class="beta-build-notice" id="g-build-notice" role="status" hidden></p>
           </section>
         </section>
@@ -109,6 +219,9 @@
       </main>
     </div>
 
+    <!-- 战斗前车库选择：从当前出战车库选择 1 台坦克，确认后本场锁定 -->
+    <div class="garage-select-overlay" id="garage-select-overlay" hidden></div>
+
     <!-- P2P 联机等待 / 同步遮罩（单机模式不显示） -->
     <div class="online-overlay" id="online-overlay" hidden>
       <div class="online-panel" role="dialog" aria-modal="true" aria-labelledby="online-title">
@@ -121,6 +234,57 @@
       </div>
     </div>
 
+    <script>
+      // 慢网络兜底：模块脚本下载期间显示明确状态，超时提供重试，避免无限空白加载
+      (() => {
+        const root = document.getElementById('boot-screen');
+        if (!root) return;
+        const started = performance.now();
+        const stage = document.getElementById('boot-stage');
+        const detail = document.getElementById('boot-detail');
+        const error = document.getElementById('boot-error');
+        const message = document.getElementById('boot-error-msg');
+        const retry = document.getElementById('boot-retry');
+        let stopped = false;
+        const stop = () => {
+          stopped = true;
+          clearInterval(timer);
+        };
+        const failed = (text) => {
+          if (stopped) return;
+          stop();
+          root.classList.add('is-error');
+          if (error) error.hidden = false;
+          if (message) message.textContent = text;
+          if (stage) stage.textContent = '加载失败';
+        };
+        const timer = setInterval(() => {
+          if (
+            stopped ||
+            root.hidden ||
+            root.classList.contains('is-hidden') ||
+            root.classList.contains('is-leaving') ||
+            root.classList.contains('is-done') ||
+            window.__gameApp
+          ) {
+            stop();
+            return;
+          }
+          const seconds = (performance.now() - started) / 1000;
+          if (seconds > 6 && detail) detail.textContent = '网络较慢，正在下载战场核心资源…';
+          if (seconds > 15 && stage) stage.textContent = '仍在加载战场模块，请稍候…';
+          if (seconds > 30) failed('加载超时：请检查网络连接后重试');
+        }, 1000);
+        retry?.addEventListener('click', () => location.reload());
+        window.addEventListener(
+          'error',
+          (event) => {
+            if (event.target instanceof HTMLScriptElement) failed('核心脚本加载失败：请检查网络后重试');
+          },
+          true,
+        );
+      })();
+    </script>
     <script type="module" src="/src/beta/main.ts"></script>
   </body>
 </html>

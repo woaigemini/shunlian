@@ -19,7 +19,7 @@ import {
   type AssembledUnit,
   type UnitSurvivalStats,
 } from '../../src/unit';
-import { SECONDARY_SLOT_ALLOWED_WEAPONS } from '../../src/unit/assembly';
+
 import { WEAPON_CATALOG, WEAPON_ORDER } from '../../src/weapons/catalog';
 import {
   evaluateHit,
@@ -601,11 +601,9 @@ export function buildLegalLoadoutAudit(): LegalLoadoutRow[] {
 
   for (const p of profiles) {
     const mainOptions = WEAPON_ORDER.filter((k) => weaponMass(k) <= p.mainMax);
-    // 新对战规则：副炮位（小座圈）只允许机枪 / 轻炮
+    // 副炮位自由选择武器：只受该小座圈的质量上限约束（数值削弱与主武器协同惩罚由 assembleUnit 统一计入）
     const subOptions =
-      p.subMax !== null
-        ? WEAPON_ORDER.filter((k) => SECONDARY_SLOT_ALLOWED_WEAPONS.includes(k) && weaponMass(k) <= p.subMax!)
-        : null;
+      p.subMax !== null ? WEAPON_ORDER.filter((k) => weaponMass(k) <= p.subMax!) : null;
     // 枚举全部合法挂载（含空炮位），找对 stock-heavy 12 格击杀最快者
     const combos: Array<Array<WeaponKind | null>> = [];
     if (p.slotCount === 1) {

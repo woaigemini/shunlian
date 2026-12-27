@@ -19,7 +19,9 @@ import { renderContactShock } from './v7ContactShock';
 import { renderHeartbeatContact } from './v9HeartbeatContact';
 
 export {
+  BIOME_BATTLE_MUSIC,
   BATTLE_VARIANTS,
+  getBattleMusicForBiome,
   getBattleVariantMeta,
   type BattleStructureSection,
   type BattleVariantMeta,

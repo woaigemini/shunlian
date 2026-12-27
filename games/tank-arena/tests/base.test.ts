@@ -7,7 +7,7 @@
  * 2. 选址：七张地图核心在出生停机坪后方 2.6 格、镜像公平、三座炮塔落在城墙塔楼上；
  * 3. 城墙体：大型瓮城可同时容纳 5 辆重坦（BASE_PARKING_SLOTS），全部为可破坏墙体类型，
  *    带 ownerSide 特殊阵营标记——不挡己方（坦克 / 炮弹 / 视线）、只挡敌方；双门洞可通行；
- * 4. 炮塔行为：主 18 格 / 副 11 格射界、墙体视线、回转锁定、弹链换弹、无提前量、可被击毁；
+ * 4. 炮塔行为：主 16 格 / 副 11 格射界、墙体视线、回转锁定、弹链换弹、无提前量、可被击毁；
  * 5. 规则：基地为出生 / 复活点、被打爆判负、基地停用兜底；
  * 6. 模块边界：src/base 纯逻辑，不依赖整合版 / 界面 / 渲染 / 音频。
  */
@@ -35,6 +35,7 @@ import {
   BASE_WALL_GEOMETRY,
   BASE_WALL_PLANS,
   BaseBattle,
+  baseInAssaultPhase,
   baseKillEvaluation,
   baseLocalToWorld,
   baseOverloadMeltPerSec,
@@ -135,8 +136,11 @@ describe('1. 基地规格、多炮塔标定与耐久', () => {
     near(stdHit.damage, 156.4444, 0.01);
     const stdRange = baseSiegeRange(standard);
     assert.ok(stdRange !== null && stdRange > 26.5 && stdRange < 27.5);
-    assert.equal(baseKillEvaluation(standard, 10).shots, 20);
-    near(baseKillEvaluation(standard, 10).timeToKill, 36.1, 0.01);
+    const stdKill = baseKillEvaluation(standard, 10);
+    assert.equal(stdKill.shots, 20);
+    // 单发装填炮的稳态击杀时间 = (发数 - 1) × 当前武器装填时间；跟随 catalog 的 2.2s 新口径，
+    // 不再硬编码旧版 1.9s 对应的 36.1s。
+    near(stdKill.timeToKill, (stdKill.shots - 1) * standard.reloadTime, 0.01);
     near(evaluateWeaponAgainstBase(standard, 22).damage, 78.9, 0.1);
 
     const heavyHit = evaluateWeaponAgainstBase(heavy, 0);
@@ -144,8 +148,9 @@ describe('1. 基地规格、多炮塔标定与耐久', () => {
     assert.equal(heavyHit.damage, 520);
     const heavyRange = baseSiegeRange(heavy);
     assert.ok(heavyRange !== null && heavyRange > 24.5 && heavyRange < 25);
-    assert.equal(baseKillEvaluation(heavy, 10).shots, 6);
-    near(baseKillEvaluation(heavy, 10).timeToKill, 13.5, 0.01);
+    const heavyKill = baseKillEvaluation(heavy, 10);
+    assert.equal(heavyKill.shots, 6);
+    near(heavyKill.timeToKill, (heavyKill.shots - 1) * heavy.reloadTime, 0.01);
     near(evaluateWeaponAgainstBase(heavy, 13).damage, 520, 1e-6);
     const heavyAt18 = evaluateWeaponAgainstBase(heavy, 18).damage;
     assert.ok(heavyAt18 > 300 && heavyAt18 < 520);
@@ -832,9 +837,17 @@ describe('4.1 总攻阶段（基地过载）与按模式缩放', () => {
     assert.equal(baseSpecForMode(3).defense, BASE_SPEC.defense);
   });
 
+  it('新版总攻时点：600s 才进入过载，599.9s 仍为常规阶段', () => {
+    assert.equal(BASE_ASSAULT_PHASE_TIME, 600);
+    assert.equal(baseInAssaultPhase(599.9), false);
+    assert.equal(baseInAssaultPhase(600), true);
+    assert.equal(baseInAssaultPhase(600.1), true);
+    assert.equal(baseInAssaultPhase(100, 100), true);
+  });
+
   it('总攻阶段：炮塔停机、重型火炮攻城伤害提升、双方基地同帧熔毁判平局', () => {
     const battle = new BaseBattle({ map: buildMapByBiome('plains'), assaultPhaseTime: 10 });
-    assert.equal(BASE_ASSAULT_PHASE_TIME, 150);
+    assert.equal(BASE_ASSAULT_PHASE_TIME, 600);
     assert.equal(BASE_OVERLOAD_MELT_RATE, 0.0125);
     assert.equal(baseOverloadMeltPerSec(BASE_SPEC), 37.5);
     // 过载前：标准炮攻城 156.44/发

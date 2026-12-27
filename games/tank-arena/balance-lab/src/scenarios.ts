@@ -101,6 +101,10 @@ export interface MatchSpec {
   /** true 时 A 方作为 enemy 侧（消除地图左右/出生顺序偏差） */
   swap: boolean;
   maxTime: number;
+  /** 是否开启星阶系统（默认关闭；星阶专项开启） */
+  stars?: boolean;
+  /** 是否开启炮台蓄力齐射（默认关闭；蓄力战术专项开启） */
+  charge?: boolean;
 }
 
 export interface MatchRecord {
@@ -131,6 +135,13 @@ export interface MatchRecord {
   turretKillsA: number;
   turretKillsB: number;
   firstKillTime: number;
+  /** 新机制开关（用于报告区分基线 / 专项套件） */
+  stars: boolean;
+  charge: boolean;
+  starPickupsA: number;
+  starPickupsB: number;
+  starLevelSumA: number;
+  starLevelSumB: number;
 }
 
 const garagePlayersCache = new Map<string, { player: PlayerLoadout[]; enemy: PlayerLoadout[] }>();
@@ -175,6 +186,8 @@ export function runMatch(spec: MatchSpec): MatchRecord {
     ...(pathGrids ? { pathGrids } : {}),
     seed: spec.seed,
     maxTime: spec.maxTime,
+    stars: spec.stars,
+    charge: spec.charge,
   });
   const r = sim.run();
   // 结果按“A 视角 / B 视角”归一化（与 swap 无关）
@@ -209,6 +222,12 @@ export function runMatch(spec: MatchSpec): MatchRecord {
     turretKillsA: r.turretKills[aSide],
     turretKillsB: r.turretKills[bSide],
     firstKillTime: r.firstKillTime,
+    stars: r.starsEnabled,
+    charge: r.chargeEnabled,
+    starPickupsA: r.starPickups[aSide],
+    starPickupsB: r.starPickups[bSide],
+    starLevelSumA: r.starLevelSum[aSide],
+    starLevelSumB: r.starLevelSum[bSide],
   };
 }
 
@@ -236,7 +255,7 @@ export function runMirrorSuite(quick: boolean): MatchRecord[] {
             tacticB: 'balanced',
             seed,
             swap,
-            maxTime: mode === 1 ? 300 : 240,
+            maxTime: Number.POSITIVE_INFINITY,
           }),
         );
       }
@@ -255,7 +274,7 @@ export function runMirrorSuite(quick: boolean): MatchRecord[] {
           tacticB: 'balanced',
           seed: 1,
           swap,
-          maxTime: 240,
+          maxTime: BASE_MATCH_MAX_TIME,
         }),
       );
     }
@@ -271,25 +290,30 @@ function runMatrix(
   mode: 1 | 2 | 3,
   maxTime: number,
   makeSpec: (a: string, b: string, swap: boolean) => { garageA: string; garageB: string; tacticA: TacticId; tacticB: TacticId },
+  options?: { stars?: boolean; charge?: boolean; seeds?: readonly number[] },
 ): MatchRecord[] {
   const out: MatchRecord[] = [];
   for (let i = 0; i < entities.length; i += 1) {
     for (let j = i; j < entities.length; j += 1) {
       const a = entities[i]!;
       const b = entities[j]!;
-      for (const swap of [false, true]) {
-        const s = makeSpec(a, b, swap);
-        out.push(
-          runMatch({
-            suite,
-            mapKind,
-            mode,
-            ...s,
-            seed: 1,
-            swap,
-            maxTime,
-          }),
-        );
+      for (const seed of options?.seeds ?? [1]) {
+        for (const swap of [false, true]) {
+          const s = makeSpec(a, b, swap);
+          out.push(
+            runMatch({
+              suite,
+              mapKind,
+              mode,
+              ...s,
+              seed,
+              swap,
+              maxTime,
+              ...(options?.stars !== undefined ? { stars: options.stars } : {}),
+              ...(options?.charge !== undefined ? { charge: options.charge } : {}),
+            }),
+          );
+        }
       }
     }
   }
@@ -297,8 +321,23 @@ function runMatrix(
 }
 
 export const FAIR_GARAGES = ['garage-default', 'garage-long-range', 'garage-assault', 'garage-brawler', 'garage-mixed'] as const;
-export const ARENA_TACTICS: readonly TacticId[] = ['balanced', 'hunter', 'focus-weak', 'flank', 'brawler'];
+export const VARIANT_GARAGES = ['garage-variant-std-std', 'garage-variant-hc-std'] as const;
+export const VARIANT_REFERENCE_GARAGES = ['garage-default', 'garage-long-range', 'garage-assault'] as const;
+export const ARENA_TACTICS: readonly TacticId[] = [
+  'balanced',
+  'hunter',
+  'focus-weak',
+  'flank',
+  'brawler',
+  'kite',
+  'skirmish',
+  'all-in',
+];
 export const BASE_TACTICS: readonly TacticId[] = ['balanced', 'rush-base', 'defend', 'hunter'];
+/** 核心矩阵使用 2 个种子（每对 2 场 → 4 场，降低单种子噪声）；快速模式仍只用 seed 1 */
+export const CORE_SEEDS: readonly number[] = [1, 2];
+/** 基地总攻阶段 600s 起；对局无硬性上限，满 1200s（20 分钟）强制平局 */
+export const BASE_MATCH_MAX_TIME = Number.POSITIVE_INFINITY;
 
 /** S2 车库对抗矩阵（竞技场，纯坦克淘汰） */
 export function runGarageArenaSuite(quick: boolean): MatchRecord[] {
@@ -311,7 +350,7 @@ export function runGarageArenaSuite(quick: boolean): MatchRecord[] {
         garageB: b,
         tacticA: 'balanced',
         tacticB: 'balanced',
-      })),
+      }), { seeds: quick ? [1] : CORE_SEEDS }),
     );
   }
   return out;
@@ -328,7 +367,7 @@ export function runTacticArenaSuite(quick: boolean): MatchRecord[] {
         garageB: 'garage-default',
         tacticA: a as TacticId,
         tacticB: b as TacticId,
-      })),
+      }), { seeds: quick ? [1] : CORE_SEEDS }),
     );
   }
   return out;
@@ -340,12 +379,12 @@ export function runTacticBaseSuite(quick: boolean): MatchRecord[] {
   const modes: Array<1 | 2 | 3> = quick ? [1, 3] : [1, 2, 3];
   for (const mode of modes) {
     out.push(
-      ...runMatrix('tactic-base', 'plains', BASE_TACTICS, mode, 300, (a, b) => ({
+      ...runMatrix('tactic-base', 'plains', BASE_TACTICS, mode, BASE_MATCH_MAX_TIME, (a, b) => ({
         garageA: 'garage-default',
         garageB: 'garage-default',
         tacticA: a as TacticId,
         tacticB: b as TacticId,
-      })),
+      }), { seeds: quick ? [1] : CORE_SEEDS }),
     );
   }
   return out;
@@ -358,12 +397,12 @@ export function runGarageBaseSuite(quick: boolean): MatchRecord[] {
   const modes: Array<1 | 2 | 3> = quick ? [1, 3] : [1, 2, 3];
   for (const mode of modes) {
     out.push(
-      ...runMatrix('garage-base', 'plains', garages, mode, 300, (a, b) => ({
+      ...runMatrix('garage-base', 'plains', garages, mode, BASE_MATCH_MAX_TIME, (a, b) => ({
         garageA: a,
         garageB: b,
         tacticA: 'balanced',
         tacticB: 'balanced',
-      })),
+      }), { seeds: quick ? [1] : CORE_SEEDS }),
     );
   }
   // 基地攻防专项：远程车库冲基地 vs 默认车库（守家 / 均衡推进）
@@ -381,7 +420,7 @@ export function runGarageBaseSuite(quick: boolean): MatchRecord[] {
             tacticB: defenderTactic,
             seed: 1,
             swap,
-            maxTime: 300,
+            maxTime: BASE_MATCH_MAX_TIME,
           }),
         );
       }
@@ -406,7 +445,7 @@ export function runOrderSuite(): MatchRecord[] {
           tacticB: 'balanced',
           seed: 1,
           swap,
-          maxTime: mode === 1 ? 300 : 240,
+          maxTime: Number.POSITIVE_INFINITY,
         }),
       );
     }
@@ -424,7 +463,7 @@ export function runOrderSuite(): MatchRecord[] {
           tacticB: 'balanced',
           seed: 1,
           swap,
-          maxTime: 240,
+          maxTime: BASE_MATCH_MAX_TIME,
         }),
       );
     }
@@ -451,7 +490,7 @@ export function runExploitSuite(quick: boolean): MatchRecord[] {
             tacticB: 'balanced',
             seed: 1,
             swap,
-            maxTime: mode === 1 ? 300 : 240,
+            maxTime: Number.POSITIVE_INFINITY,
           }),
         );
       }
@@ -471,7 +510,7 @@ export function runExploitSuite(quick: boolean): MatchRecord[] {
           tacticB: 'balanced',
           seed: 1,
           swap,
-          maxTime: 240,
+          maxTime: BASE_MATCH_MAX_TIME,
         }),
       );
     }
@@ -497,7 +536,169 @@ export function runMapSuite(quick: boolean): MatchRecord[] {
             tacticB: 'balanced',
             seed: 1,
             swap,
-            maxTime: 300,
+            maxTime: BASE_MATCH_MAX_TIME,
+          }),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * S9 变体构筑（副炮自由规则）：新增「双标准炮 / 重炮标准混搭」两个变体车库，
+ * 对 3 个参照车库（默认 / 远程 / 重炮突击）跑竞技场矩阵，另加变体互打。
+ * 只作为附加观测，不改变 S2 主矩阵的 5 车库口径。
+ */
+export function runGarageVariantSuite(quick: boolean): MatchRecord[] {
+  const out: MatchRecord[] = [];
+  const modes: Array<1 | 2 | 3> = quick ? [1, 3] : [1, 2, 3];
+  const seeds = quick ? [1] : CORE_SEEDS;
+  for (const mode of modes) {
+    for (const seed of seeds) {
+      for (const variant of VARIANT_GARAGES) {
+        const suite = `variant-${variant.replace('garage-variant-', '')}`;
+        for (const ref of VARIANT_REFERENCE_GARAGES) {
+          for (const swap of [false, true]) {
+            out.push(
+              runMatch({
+                suite,
+                mapKind: 'arena',
+                mode,
+                garageA: variant,
+                garageB: ref,
+                tacticA: 'balanced',
+                tacticB: 'balanced',
+                seed,
+                swap,
+                maxTime: Number.POSITIVE_INFINITY,
+              }),
+            );
+          }
+        }
+      }
+      for (const swap of [false, true]) {
+        out.push(
+          runMatch({
+            suite: 'variant-vs-variant',
+            mapKind: 'arena',
+            mode,
+            garageA: VARIANT_GARAGES[0],
+            garageB: VARIANT_GARAGES[1],
+            tacticA: 'balanced',
+            tacticB: 'balanced',
+            seed,
+            swap,
+            maxTime: Number.POSITIVE_INFINITY,
+          }),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/* ───────────────────────── 新机制专项（2026-12-27） ───────────────────────── */
+
+/** 星阶专项使用的车库子集：覆盖默认 / 远程 / 近战三种构筑对星点的争夺 */
+export const STAR_GARAGES = ['garage-default', 'garage-long-range', 'garage-brawler'] as const;
+/** 蓄力专项参照战术（charge-volley 为被测战术） */
+export const CHARGE_REFERENCE_TACTICS: readonly TacticId[] = ['balanced', 'hunter', 'flank', 'brawler'];
+
+/**
+ * S10 星阶系统专项（竞技场，开启星阶）：
+ * 3 个车库两两对战（含镜像），每对 2 场（交换左右侧）× 1v1/2v2/3v3。
+ * 星阶由双方 AI 共同争夺（非守家战术会前往 30 格内最近的星）。
+ */
+export function runStarSuite(quick: boolean): MatchRecord[] {
+  const out: MatchRecord[] = [];
+  const modes: Array<1 | 2 | 3> = quick ? [1, 3] : [1, 2, 3];
+  const seeds = quick ? [1] : CORE_SEEDS;
+  for (const mode of modes) {
+    out.push(
+      ...runMatrix(
+        'star-arena',
+        'arena',
+        STAR_GARAGES,
+        mode,
+        mode === 2 ? 240 : 300,
+        (a, b) => ({
+          garageA: a,
+          garageB: b,
+          tacticA: 'balanced',
+          tacticB: 'balanced',
+        }),
+        { stars: true, seeds },
+      ),
+    );
+    // 抢星战术专项：星阶开启时全队主动抢星 vs 均衡推进
+    for (const seed of seeds) {
+      for (const swap of [false, true]) {
+        out.push(
+          runMatch({
+            suite: 'star-chaser',
+            mapKind: 'arena',
+            mode,
+            garageA: 'garage-default',
+            garageB: 'garage-default',
+            tacticA: 'star-chaser',
+            tacticB: 'balanced',
+            seed,
+            swap,
+            maxTime: Number.POSITIVE_INFINITY,
+            stars: true,
+          }),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * S11 炮台蓄力齐射专项（竞技场，开启蓄力）：
+ * 「蓄力齐射」战术 vs 均衡推进 / 猎杀坦克 / 绕侧游击 / 近战贴脸（默认车库），
+ * 每对 2 场（交换左右侧）× 1v1/2v2/3v3；另加蓄力镜像自检。
+ */
+export function runChargeSuite(quick: boolean): MatchRecord[] {
+  const out: MatchRecord[] = [];
+  const modes: Array<1 | 2 | 3> = quick ? [1, 3] : [1, 2, 3];
+  const seeds = quick ? [1] : CORE_SEEDS;
+  for (const mode of modes) {
+    for (const seed of seeds) {
+      for (const ref of CHARGE_REFERENCE_TACTICS) {
+        for (const swap of [false, true]) {
+          out.push(
+            runMatch({
+              suite: 'charge-arena',
+              mapKind: 'arena',
+              mode,
+              garageA: 'garage-default',
+              garageB: 'garage-default',
+              tacticA: 'charge-volley',
+              tacticB: ref,
+              seed,
+              swap,
+              maxTime: Number.POSITIVE_INFINITY,
+              charge: true,
+            }),
+          );
+        }
+      }
+      for (const swap of [false, true]) {
+        out.push(
+          runMatch({
+            suite: 'charge-arena',
+            mapKind: 'arena',
+            mode,
+            garageA: 'garage-default',
+            garageB: 'garage-default',
+            tacticA: 'charge-volley',
+            tacticB: 'charge-volley',
+            seed,
+            swap,
+            maxTime: Number.POSITIVE_INFINITY,
+            charge: true,
           }),
         );
       }
@@ -646,6 +847,9 @@ export function runAllSuites(quick: boolean): Record<string, MatchRecord[]> {
     ...runOrderSuite(),
     ...runExploitSuite(quick),
     ...runMapSuite(quick),
+    ...runGarageVariantSuite(quick),
+    ...runStarSuite(quick),
+    ...runChargeSuite(quick),
   ];
   const grouped: Record<string, MatchRecord[]> = {};
   for (const r of all) (grouped[r.suite] ??= []).push(r);

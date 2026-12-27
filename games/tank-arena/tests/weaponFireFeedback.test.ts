@@ -120,6 +120,28 @@ describe('武器开炮机械反馈', () => {
     assert(Math.abs(settled.feedWheelAngle - 8 * (Math.PI / 3)) < 0.02, '8 发后拨弹轮应累计转位 8 × 60°');
   });
 
+  it('换弹开始与完成瞬间产生轻微机械顿挫（后坐小脉冲），但不改变装填节奏', () => {
+    const c = createFireFeedbackController('standard-cannon');
+    c.setReloadState({ active: true, progress: 0 });
+    let s = c.update(STEP);
+    assert.equal(s.isReloading, true);
+    assert(s.recoil > 0.005, '换弹开始应有一次轻微后坐顿挫（有落点）');
+
+    // 装填中段推进（外部同步）：顿挫应快速衰减，不持续影响武器姿态
+    const recoilPeak = s.recoil;
+    s = advance(c, 0.8);
+    assert(s.recoil < recoilPeak * 0.5, '换弹顿挫应快速衰减');
+
+    // 完成瞬间：再给一次更小的上膛回弹 + 闭锁闪光（美术层）
+    c.setReloadState({ active: false, progress: 1 });
+    s = c.update(STEP);
+    assert.equal(s.isReloading, false);
+    assert(s.recoil > 0.003, '换弹完成应有一次上膛回弹顿挫');
+    assert((s.reloadFlash ?? 0) > 0.5, '换弹完成应触发一次闭锁闪光');
+    s = advance(c, 0.5);
+    assert((s.reloadFlash ?? 0) < 0.05, '闭锁闪光应快速衰减');
+  });
+
   it('外部装填同步：装填期间舱盖开启、供弹机构持续进给，交还内部管理后收尾', () => {
     const c = createFireFeedbackController('machine-gun');
     c.setReloadState({ active: true, progress: 0 });

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>坦克对战 · 数值与机制测试报告（公开）</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 28px; background: #070c17; color: #cbd5e1;
+  font: 13px/1.6 'Microsoft YaHei', sans-serif; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { margin: 0 0 6px; font-size: 22px; color: #fbbf24; }
+h2 { margin-top: 26px; font-size: 16px; color: #7dd3fc; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,.18); text-align: left; }
+th { color: #94a3b8; } code, pre { font-family: Consolas, monospace; }
+pre { background: rgba(3,8,18,.8); padding: 8px 10px; border-radius: 6px; overflow: auto; }
+.meta { color: #94a3b8; font-size: 12.5px; }
+.ok { color: #34d399; } .bad { color: #f87171; }
+details { margin: 8px 0; border: 1px solid rgba(148,163,184,.18); border-radius: 8px; padding: 8px 12px; }
+summary { cursor: pointer; color: #e2e8f0; }
+ul { margin: 8px 0 0; padding-left: 18px; }
+li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>坦克对战 · 数值与机制测试报告（公开）</h1>
+<p class="meta">生成时间：2026-12-27T11:46:38.333Z · 耗时 0.48 s ·
+检查 44 项 / 通过 <span class="ok">44</span> /
+失败 <span class="ok">0</span></p>
+<h2>分套件结果</h2>
+<table><thead><tr><th>套件</th><th>检查项</th><th>通过</th><th>失败</th><th>耗时</th></tr></thead>
+<tbody><tr><td>星阶系统<br><code>star-system</code></td><td>11</td><td class="ok">11</td><td class="">0</td><td>0.33 s</td></tr>
+<tr><td>炮台蓄力齐射<br><code>turret-charge</code></td><td>13</td><td class="ok">13</td><td class="">0</td><td>0.14 s</td></tr>
+<tr><td>副武器协同<br><code>secondary-weapon</code></td><td>9</td><td class="ok">9</td><td class="">0</td><td>0.00 s</td></tr>
+<tr><td>反向换挡顿挫<br><code>reverse-shift</code></td><td>5</td><td class="ok">5</td><td class="">0</td><td>0.00 s</td></tr>
+<tr><td>整合自检<br><code>integration</code></td><td>6</td><td class="ok">6</td><td class="">0</td><td>0.00 s</td></tr></tbody></table>
+<h2>检查明细</h2>
+<details><summary>星阶系统 · 11/11</summary><ul><li class="ok">✔ 七张地图星位：4 个角落 + 中心共 5 个、镜像、可通行、非致命、远离出生点 <code>star-sites-all-maps</code></li>
+<li class="ok">✔ 开局 20s 首刷必出：一对 2 颗、pair0、存在 45s <code>star-first-spawn</code></li>
+<li class="ok">✔ 一对星消失后进入 15s 冷却，之后可再次刷新 <code>star-expire-cooldown</code></li>
+<li class="ok">✔ 拾取竞争：最近优先、同距按输入顺序、同帧可各拿一颗 <code>star-pickup-competition</code></li>
+<li class="ok">✔ 刷新骰子只依赖地图与序号，双方 P2P 无需交换随机数 <code>star-deterministic-roll</code></li>
+<li class="ok">✔ 星阶倍率：每星乘法叠乘，0 星为 1，3 星口径符合设计 <code>star-multipliers</code></li>
+<li class="ok">✔ GameSim 拾取两颗星：2 星、生命上限 ×1.04²、极速与炮塔转速同步生效 <code>star-gamesim-pickup</code></li>
+<li class="ok">✔ 满 3 星拾取溢出星：进入 20s 转移窗口，可转给队友 <code>star-gamesim-overflow-team</code></li>
+<li class="ok">✔ 死亡掉落全部星且掉落物不可拾取，星阶与生命上限归零 <code>star-gamesim-death-drop</code></li>
+<li class="ok">✔ 双份确定性 GameSim 的刷星时间线完全一致（P2P 锁步） <code>star-deterministic-timeline</code></li>
+<li class="ok">✔ STAR_RULES 关键口径：上限 2 颗、最高 3 星、超载 30s、团队窗口 20s <code>star-rule-sanity</code></li></ul></details>
+<details><summary>炮台蓄力齐射 · 13/13</summary><ul><li class="ok">✔ 四种武器均有独立蓄力机制且参数互相区分 <code>charge-specs</code></li>
+<li class="ok">✔ 蓄力档位按比例映射弹丸数：比例 0 → 1 发，满蓄 → maxShots <code>charge-shot-count</code></li>
+<li class="ok">✔ 扇形展开左右对称；重炮集束在确定性模式下沿同一方向 <code>charge-fan-offsets</code></li>
+<li class="ok">✔ 副武器射速惩罚正确放大蓄力节奏：射速 ×0.5 → 蓄力 ×2 <code>charge-rate-scale</code></li>
+<li class="ok">✔ 满蓄持续 DPS 不高于普通射击，四武器均保持最低 55% 持续输出 <code>charge-dps-balance</code></li>
+<li class="ok">✔ 四武器蓄力共享冷却全部按本轮大胆延长后的口径生效 <code>charge-cooldown-calibration</code></li>
+<li class="ok">✔ 标准炮换弹 CD 2.2s、蓄力冷却 5.5s、单发伤害 ×0.50 的持续 DPS 标定一致 <code>charge-standard-reload-calibration</code></li>
+<li class="ok">✔ 重炮蓄力单发伤害 ×0.60、冷却 4.8s 的持续 DPS 标定一致 <code>charge-heavy-calibration</code></li>
+<li class="ok">✔ 标准炮满蓄齐射：4 发、只耗 1 发蓄力弹、普通弹匣不动、进入共享冷却 <code>charge-gamesim-full</code></li>
+<li class="ok">✔ 短按不足最小蓄力时间：取消且不消耗弹库 / 不触发冷却 <code>charge-gamesim-short</code></li>
+<li class="ok">✔ 满蓄后继续按住 fullHoldTime 自动释放，不能无限保持 <code>charge-gamesim-auto-release</code></li>
+<li class="ok">✔ 同平台主炮 + 副炮：蓄力时长取更慢武器，同帧齐射、只耗 1 发弹 <code>charge-dual-platform</code></li>
+<li class="ok">✔ 确定性模式下相同输入产生完全一致的齐射弹道 <code>charge-deterministic</code></li></ul></details>
+<details><summary>副武器协同 · 9/9</summary><ul><li class="ok">✔ 规则口径：副武器射速 ×0.50 / 散布 ×1.40，重炮 / 标准炮副武器 ×0.35 <code>secondary-rule-values</code></li>
+<li class="ok">✔ 主标准炮 + 副轻炮：副武器射速减半、散布 ×1.4，伤害 / 穿深不变 <code>secondary-apply</code></li>
+<li class="ok">✔ 两门副武器：主武器射速 ×0.60、散布 ×1.60（按数量线性叠加） <code>secondary-stack</code></li>
+<li class="ok">✔ 重炮作为副武器：射速 ×0.35（额外受限），伤害与穿深保持目录值 <code>secondary-heavy-rate</code></li>
+<li class="ok">✔ 主炮位空置时副炮位自动成为主武器基准，不承受副武器削弱 <code>secondary-empty-slots</code></li>
+<li class="ok">✔ 中坦双标准炮组装：角色标注正确，主 / 副武器参数均按规则生效 <code>secondary-assembly</code></li>
+<li class="ok">✔ 中坦副炮位重型武器因座圈承载超重被拒绝（TURRET_MASS_EXCEEDED） <code>secondary-mass-limit</code></li>
+<li class="ok">✔ 双炮总 DPS 高于单主炮，但低于两门武器满额之和（用精度 / 重量换火力） <code>secondary-dps-tradeoff</code></li>
+<li class="ok">✔ 中文摘要包含副武器效率与主武器协同惩罚 <code>secondary-summary</code></li></ul></details>
+<details><summary>反向换挡顿挫 · 5/5</summary><ul><li class="ok">✔ 默认手感参数：0.3 格/秒触发、0.15s 窗口、×1.25 制动、0.1s 停顿 <code>reverse-shift-defaults</code></li>
+<li class="ok">✔ 行驶中直接反向：先增强制动，约 0.1s 停稳，再反向加速 <code>reverse-shift-direct</code></li>
+<li class="ok">✔ 快速点按换向（松油门一帧后立即反向）同样触发停稳顿挫 <code>reverse-shift-tap</code></li>
+<li class="ok">✔ pause=0 时关闭额外停稳顿挫，仅保留增强制动 <code>reverse-shift-pause-off</code></li>
+<li class="ok">✔ 履带模式不经过反向换挡状态机 <code>reverse-shift-tracks-mode</code></li></ul></details>
+<details><summary>整合自检 · 6/6</summary><ul><li class="ok">✔ 全部机制登记且 ID 唯一 <code>integration-registry</code></li>
+<li class="ok">✔ 注册表 params 直接引用源模块常量（无漂移副本） <code>integration-params-identity</code></li>
+<li class="ok">✔ JSON 快照结构稳定、可序列化、两次生成完全一致 <code>integration-snapshot</code></li>
+<li class="ok">✔ 源码 / 测试 / 调试页 / 快照脚本 / 公告板全部存在 <code>integration-files</code></li>
+<li class="ok">✔ 统一入口为纯逻辑聚合：不引用 DOM / Canvas / 随机数 <code>integration-pure-entry</code></li>
+<li class="ok">✔ 公开测试文件实际包含全部机制的用例 <code>integration-test-count</code></li></ul></details>
+<h2>机制参数快照</h2>
+<pre>{
+  &quot;schema&quot;: 1,
+  &quot;count&quot;: 6,
+  &quot;mechanics&quot;: [
+    {
+      &quot;id&quot;: &quot;star-system&quot;,
+      &quot;name&quot;: &quot;星阶系统&quot;,
+      &quot;category&quot;: &quot;progression&quot;,
+      &quot;summary&quot;: &quot;地图四角星位成对刷新；拾取每颗星获得 1 级本局永久加成（最高 3 星），死亡全部掉落；满星溢出转为 30s 星辉超载。&quot;,
+      &quot;sourceFile&quot;: &quot;src/game/starSystem.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/starSystem.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;rules&quot;: {
+          &quot;firstRollDelay&quot;: 20,
+          &quot;retryInterval&quot;: 10,
+          &quot;spawnChance&quot;: 0.6,
+          &quot;firstSpawnGuaranteed&quot;: true,
+          &quot;starLifetime&quot;: 45,
+          &quot;nextPairDelay&quot;: 15,
+          &quot;pickupRadius&quot;: 1.4,
+          &quot;overflowTransferWindow&quot;: 20,
+          &quot;overdriveDuration&quot;: 30,
+          &quot;maxActiveStars&quot;: 2
+        },
+        &quot;perLevel&quot;: {
+          &quot;maxHp&quot;: 1.04,
+          &quot;reload&quot;: 0.96,
+          &quot;hullSpeed&quot;: 1.04,
+          &quot;turretSpeed&quot;: 1.05
+        },
+        &quot;overdrive&quot;: {
+          &quot;reload&quot;: 0.94,
+          &quot;hullSpeed&quot;: 1.06,
+          &quot;turretSpeed&quot;: 1.08
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;turret-charge&quot;,
+      &quot;name&quot;: &quot;炮台蓄力齐射&quot;,
+      &quot;category&quot;: &quot;fire-control&quot;,
+      &quot;summary&quot;: &quot;按住蓄力键整平台一起充能，蓄力期间车体移速 ×0.55、受击伤害 ×1.50；松开释放各自弹幕，蓄力弹库与普通弹匣分离，释放后进入平台共享冷却。&quot;,
+      &quot;sourceFile&quot;: &quot;src/turret/charge.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/chargeShot.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;magazine&quot;: 1,
+        &quot;minHold&quot;: 0.12,
+        &quot;moveDebuff&quot;: 0.55,
+        &quot;hitVulnerability&quot;: 1.5,
+        &quot;weapons&quot;: {
+          &quot;machine-gun&quot;: {
+            &quot;label&quot;: &quot;弹幕倾泻&quot;,
+            &quot;pattern&quot;: &quot;fan&quot;,
+            &quot;visual&quot;: &quot;pellet&quot;,
+            &quot;chargeTime&quot;: 0.9,
+            &quot;minChargeTime&quot;: 0.12,
+            &quot;minShots&quot;: 8,
+            &quot;maxShots&quot;: 20,
+            &quot;damageScale&quot;: 0.9,
+            &quot;penetrationScale&quot;: 0.85,
+            &quot;speedScale&quot;: 1.05,
+            &quot;spreadDeg&quot;: 5.2,
+            &quot;cooldown&quot;: 3,
+            &quot;fullHoldTime&quot;: 0.35
+          },
+          &quot;light-cannon&quot;: {
+            &quot;label&quot;: &quot;散射速蓄&quot;,
+            &quot;pattern&quot;: &quot;fan&quot;,
+            &quot;visual&quot;: &quot;pellet&quot;,
+            &quot;chargeTime&quot;: 1,
+            &quot;minChargeTime&quot;: 0.15,
+            &quot;minShots&quot;: 2,
+            &quot;maxShots&quot;: 4,
+            &quot;damageScale&quot;: 0.7,
+            &quot;penetrationScale&quot;: 0.85,
+            &quot;speedScale&quot;: 0.95,
+            &quot;spreadDeg&quot;: 3.6,
+            &quot;cooldown&quot;: 2.5,
+            &quot;fullHoldTime&quot;: 0.4
+          },
+          &quot;standard-cannon&quot;: {
+            &quot;label&quot;: &quot;精准齐射&quot;,
+            &quot;pattern&quot;: &quot;fan&quot;,
+            &quot;visual&quot;: &quot;salvo&quot;,
+            &quot;chargeTime&quot;: 1.4,
+            &quot;minChargeTime&quot;: 0.2,
+            &quot;minShots&quot;: 2,
+            &quot;maxShots&quot;: 4,
+            &quot;damageScale&quot;: 0.5,
+            &quot;penetrationScale&quot;: 1,
+            &quot;speedScale&quot;: 1,
+            &quot;spreadDeg&quot;: 1.8,
+            &quot;cooldown&quot;: 5.5,
+            &quot;fullHoldTime&quot;: 0.6
+          },
+          &quot;heavy-cannon&quot;: {
+            &quot;label&quot;: &quot;重击集束&quot;,
+            &quot;pattern&quot;: &quot;cluster&quot;,
+            &quot;visual&quot;: &quot;ap&quot;,
+            &quot;chargeTime&quot;: 1.8,
+            &quot;minChargeTime&quot;: 0.25,
+            &quot;minShots&quot;: 2,
+            &quot;maxShots&quot;: 3,
+            &quot;damageScale&quot;: 0.6,
+            &quot;penetrationScale&quot;: 1.3,
+            &quot;speedScale&quot;: 0.9,
+            &quot;spreadDeg&quot;: 0.9,
+            &quot;cooldown&quot;: 4.8,
+            &quot;fullHoldTime&quot;: 0.8
+          }
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;secondary-weapon&quot;,
+      &quot;name&quot;: &quot;副武器协同&quot;,
+      &quot;category&quot;: &quot;loadout&quot;,
+      &quot;summary&quot;: &quot;副炮位可自由安装任何武器（仅受座圈质量上限约束）；副武器射速 / 散布受效率削弱，同时主武器按副武器数量吃协同惩罚。&quot;,
+      &quot;sourceFile&quot;: &quot;src/weapons/secondary.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/secondaryWeapon.test.ts&quot;,
+        &quot;tests/unitAssembly.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;rules&quot;: {
+          &quot;damageScale&quot;: 1,
+          &quot;fireRateScale&quot;: 0.5,
+          &quot;fireRateScaleByWeapon&quot;: {
+            &quot;heavy-cannon&quot;: 0.35,
+            &quot;standard-cannon&quot;: 0.35
+          },
+          &quot;spreadScale&quot;: 1.4,
+          &quot;primaryFireRatePenaltyPerSecondary&quot;: 0.2,
+          &quot;primarySpreadPenaltyPerSecondary&quot;: 0.3
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;reverse-shift&quot;,
+      &quot;name&quot;: &quot;反向换挡顿挫&quot;,
+      &quot;category&quot;: &quot;handling&quot;,
+      &quot;summary&quot;: &quot;行驶中突然反打方向时先增强制动、停稳后短暂停顿再反向给油，避免无缝倒车；只影响驾驶手感，不改变极速与加速度上限。&quot;,
+      &quot;sourceFile&quot;: &quot;src/controlDebug/vehicleSim.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/controlDebug.test.ts&quot;,
+        &quot;tests/reverseShiftArt.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;feel&quot;: {
+          &quot;minSpeed&quot;: 0.3,
+          &quot;inputWindow&quot;: 0.15,
+          &quot;brakeBoost&quot;: 1.25,
+          &quot;pause&quot;: 0.1
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;bot-programs&quot;,
+      &quot;name&quot;: &quot;人机作战程序&quot;,
+      &quot;category&quot;: &quot;ai&quot;,
+      &quot;summary&quot;: &quot;人机对战 1v1 / 2v2 / 3v3 的 AI 行为库：12 套作战程序（推进 / 直冲基地 / 集火 / 守家 / 绕侧 / 蓄力 / 抢星等）与 4 档操作水平；所有 AI 共用同一套 BotController，仅参数不同。&quot;,
+      &quot;sourceFile&quot;: &quot;src/game/bot/tactics.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/bot.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;tactics&quot;: [
+          {
+            &quot;id&quot;: &quot;balanced&quot;,
+            &quot;name&quot;: &quot;均衡推进&quot;,
+            &quot;description&quot;: &quot;沿最短路径推进；遇敌先打坦克、无敌再打基地；保持主武器 75% 有效射程绕圈。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.75
+          },
+          {
+            &quot;id&quot;: &quot;rush-base&quot;,
+            &quot;name&quot;: &quot;直冲基地&quot;,
+            &quot;description&quot;: &quot;无视路上坦克，只要基地进入视线与射程就优先轰基地，贴脸绕圈躲炮塔。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;first&quot;,
+            &quot;movement&quot;: &quot;rush-base&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.75
+          },
+          {
+            &quot;id&quot;: &quot;hunter&quot;,
+            &quot;name&quot;: &quot;猎杀坦克&quot;,
+            &quot;description&quot;: &quot;团队集火最近的可见敌方坦克，清完有生力量后才转火基地。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: true,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.75
+          },
+          {
+            &quot;id&quot;: &quot;focus-weak&quot;,
+            &quot;name&quot;: &quot;集火残血&quot;,
+            &quot;description&quot;: &quot;团队优先集火当前血量最低的敌方坦克，快速造成减员形成多打少。&quot;,
+            &quot;targetPriority&quot;: &quot;lowest-hp&quot;,
+            &quot;focusFire&quot;: true,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.75
+          },
+          {
+            &quot;id&quot;: &quot;defend&quot;,
+            &quot;name&quot;: &quot;守家防守&quot;,
+            &quot;description&quot;: &quot;不主动出击，停在己方基地炮塔射界内；敌人进入射程才接战，借基地炮塔打反手。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: true,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;defend&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.8,
+            &quot;defendRadius&quot;: 10
+          },
+          {
+            &quot;id&quot;: &quot;flank&quot;,
+            &quot;name&quot;: &quot;绕侧游击&quot;,
+            &quot;description&quot;: &quot;先绕到敌方基地侧翼再压进，保持 90% 有效射程远距离输出，不正面冲门。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;flank&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.9
+          },
+          {
+            &quot;id&quot;: &quot;brawler&quot;,
+            &quot;name&quot;: &quot;近战贴脸&quot;,
+            &quot;description&quot;: &quot;压到 45% 有效射程内绕圈贴脸，最大化近距火力与散布优势。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.45
+          },
+          {
+            &quot;id&quot;: &quot;charge-volley&quot;,
+            &quot;name&quot;: &quot;蓄力齐射&quot;,
+            &quot;description&quot;: &quot;保持 80% 有效射程，平台蓄满后四类武器同帧齐射；蓄力冷却期用普通射击过渡。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.8,
+            &quot;charge&quot;: true
+          },
+          {
+            &quot;id&quot;: &quot;kite&quot;,
+            &quot;name&quot;: &quot;拉扯风筝&quot;,
+            &quot;description&quot;: &quot;始终保持在主武器 100% 有效射程上沿，敌人逼近就后撤，利用射程差消耗对手。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 1
+          },
+          {
+            &quot;id&quot;: &quot;skirmish&quot;,
+            &quot;name&quot;: &quot;游击消耗&quot;,
+            &quot;description&quot;: &quot;控中场打游击：保持 70% 有效射程绕圈，优先补刀残血目标，不主动冲基地。&quot;,
+            &quot;targetPriority&quot;: &quot;lowest-hp&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;hold-mid&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.7
+          },
+          {
+            &quot;id&quot;: &quot;all-in&quot;,
+            &quot;name&quot;: &quot;全军突击&quot;,
+            &quot;description&quot;: &quot;不绕圈、直线压上，45% 有效射程内集火最近目标；基地模式为基地优先的强攻策略。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: true,
+            &quot;basePriority&quot;: &quot;first&quot;,
+            &quot;movement&quot;: &quot;rush-base&quot;,
+            &quot;orbit&quot;: false,
+            &quot;engageRangeFactor&quot;: 0.45
+          },
+          {
+            &quot;id&quot;: &quot;star-chaser&quot;,
+            &quot;name&quot;: &quot;抢星战术&quot;,
+            &quot;description&quot;: &quot;星阶开启时全队主动抢己方近角星，拿星后回中接战；无星时按均衡推进。&quot;,
+            &quot;targetPriority&quot;: &quot;nearest&quot;,
+            &quot;focusFire&quot;: false,
+            &quot;basePriority&quot;: &quot;after-tanks&quot;,
+            &quot;movement&quot;: &quot;advance&quot;,
+            &quot;orbit&quot;: true,
+            &quot;engageRangeFactor&quot;: 0.75,
+            &quot;starFocus&quot;: true
+          }
+        ],
+        &quot;difficulties&quot;: [
+          {
+            &quot;id&quot;: &quot;easy&quot;,
+            &quot;name&quot;: &quot;简单&quot;,
+            &quot;en&quot;: &quot;RECRUIT&quot;,
+            &quot;desc&quot;: &quot;AI 瞄准慢、还击少，适合熟悉操作。&quot;,
+            &quot;aimToleranceRad&quot;: 0.2,
+            &quot;aimErrorRad&quot;: 0.14,
+            &quot;fireRangeFactor&quot;: 0.72,
+            &quot;reactionTime&quot;: 0.85,
+            &quot;leadTargets&quot;: false
+          },
+          {
+            &quot;id&quot;: &quot;normal&quot;,
+            &quot;name&quot;: &quot;普通&quot;,
+            &quot;en&quot;: &quot;REGULAR&quot;,
+            &quot;desc&quot;: &quot;AI 正常瞄准与走位，会主动还击。&quot;,
+            &quot;aimToleranceRad&quot;: 0.1,
+            &quot;aimErrorRad&quot;: 0.06,
+            &quot;fireRangeFactor&quot;: 0.9,
+            &quot;reactionTime&quot;: 0.4,
+            &quot;leadTargets&quot;: true
+          },
+          {
+            &quot;id&quot;: &quot;hard&quot;,
+            &quot;name&quot;: &quot;困难&quot;,
+            &quot;en&quot;: &quot;VETERAN&quot;,
+            &quot;desc&quot;: &quot;AI 反应更快，会绕侧与集火基地。&quot;,
+            &quot;aimToleranceRad&quot;: 0.07,
+            &quot;aimErrorRad&quot;: 0.04,
+            &quot;fireRangeFactor&quot;: 0.95,
+            &quot;reactionTime&quot;: 0.25,
+            &quot;leadTargets&quot;: true
+          },
+          {
+            &quot;id&quot;: &quot;nightmare&quot;,
+            &quot;name&quot;: &quot;噩梦&quot;,
+            &quot;en&quot;: &quot;NIGHTMARE&quot;,
+            &quot;desc&quot;: &quot;AI 几乎不失误，持续压制与预判走位。&quot;,
+            &quot;aimToleranceRad&quot;: 0.03,
+            &quot;aimErrorRad&quot;: 0.003,
+            &quot;fireRangeFactor&quot;: 1,
+            &quot;reactionTime&quot;: 0.06,
+            &quot;leadTargets&quot;: true
+          }
+        ]
+      }
+    },
+    {
+      &quot;id&quot;: &quot;garage-battle-lock&quot;,
+      &quot;name&quot;: &quot;战斗车库选择锁定&quot;,
+      &quot;category&quot;: &quot;loadout&quot;,
+      &quot;summary&quot;: &quot;每场战斗开始前从当前出战车库的 6 台坦克中选择 1 台驾驶；确认后生成本场锁定快照，战斗中不可换车，下一场重新选择。&quot;,
+      &quot;sourceFile&quot;: &quot;src/game/garageBattle.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/garageBattle.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;rules&quot;: {
+          &quot;pickPerBattle&quot;: 1,
+          &quot;lockOnConfirm&quot;: true,
+          &quot;unlockAfterBattle&quot;: true,
+          &quot;maxLockedBattleGarages&quot;: 1
+        }
+      }
+    }
+  ]
+}</pre>
+<h2>复现</h2>
+<pre>node mechanics-lab/run.mjs
+node mechanics-lab/run.mjs --render</pre>
+</main>
+</body>
+</html>

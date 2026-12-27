@@ -26,6 +26,7 @@ const EMPTY_INPUT: OnlineInputSnapshot = {
   intent: { drive: 0, turn: 0, leftTrack: 0, rightTrack: 0 },
   mouseAim: null,
   fireHeld: false,
+  chargeHeld: false,
   detectorHeld: false,
 };
 
@@ -39,6 +40,8 @@ type InputMessage = {
   x: number | null;
   y: number | null;
   fw: number;
+  /** 蓄力键（1 = 按住） */
+  ch: number;
   de: number;
 };
 
@@ -170,6 +173,7 @@ export class OnlineBattle {
             mouseAim:
               typeof msg.x === 'number' && typeof msg.y === 'number' ? { x: msg.x, y: msg.y } : null,
             fireHeld: msg.fw === 1,
+            chargeHeld: msg.ch === 1,
             detectorHeld: msg.de === 1,
           });
         }
@@ -214,6 +218,7 @@ export class OnlineBattle {
       x: input.mouseAim ? round2(input.mouseAim.x) : null,
       y: input.mouseAim ? round2(input.mouseAim.y) : null,
       fw: input.fireHeld ? 1 : 0,
+      ch: input.chargeHeld ? 1 : 0,
       de: input.detectorHeld ? 1 : 0,
     };
   }

@@ -9,12 +9,10 @@
  * - 基地受击沿用武器域 evaluateHit（穿深、距离衰减、未击穿门槛与打坦克 / 打墙完全一致）；
  * - 任意一方基地 HP 归零：该方基地被毁、全部炮塔停火、不再允许重生，对局立即结束，另一方获胜；
  *   对局结束后后续伤害与炮塔开火一律忽略。
- * - 【总攻阶段（过载）】对局进行到 assaultPhaseTime（默认 BASE_ASSAULT_PHASE_TIME = 150s）后：
- *   双方基地全部炮塔停机、重型火炮攻城等效防御再折算 0.5；基地核心按累计基地伤害差调速熔毁——
- *   伤害领先方 1.0% maxHp/s、落后方 1.5% maxHp/s、累计伤害完全相同则双方各 1.25% maxHp/s；
- *   同一帧内双方基地同时熔毁时，累计承受基地伤害较少（= 对敌方基地造成伤害更多）的一方获胜；
- *   若累计伤害也完全相同，则调用可选的「剩余战力」第二判定（tieBreakStrength，返回双方战力分数），
- *   分数更高者获胜；未提供回调或双方分数相同则判平局（isOver = true，winner = null）。
+ * - 【总攻阶段（过载）】对局进行到 assaultPhaseTime（默认 BASE_ASSAULT_PHASE_TIME = 600s）后：
+ *   双方基地防御数值下降（重型火炮攻城等效防御再折算 0.5），防御炮塔全部停机；
+ *   双方核心按累计伤害差自动熔毁（领先方更慢、落后方更快），同帧双毁时按累计基地伤害 /
+ *   剩余战力判定胜负。
  * - 若地图出生点贴边 / 贴墙导致基地或城墙体无法完整落地（validateBasePlacements / validateBaseWalls 报错），
  *   基地系统自动停用（active = false）：不追加城墙体、不索敌开火、核心不阻挡坦克与炮弹，原对战流程照常运行。
  *
@@ -148,7 +146,7 @@ export interface BaseBattleOptions {
   secondaryTurretSpec?: BaseTurretSpec;
   /** 显式指定基地系统是否启用；缺省按选址与城墙体校验结果自动判定 */
   active?: boolean;
-  /** 总攻阶段（过载）开始时刻（秒）；缺省 BASE_ASSAULT_PHASE_TIME = 150 */
+  /** 总攻阶段（过载）开始时刻（秒）；缺省 BASE_ASSAULT_PHASE_TIME = 600 */
   assaultPhaseTime?: number;
   /**
    * 同帧双毁且累计基地伤害完全相同时的「剩余战力」第二判定：
@@ -221,7 +219,7 @@ export class BaseBattle {
     return this.over;
   }
 
-  /** 当前是否处于总攻阶段（基地过载：炮塔停机 + 防御折算 + 核心熔毁） */
+  /** 当前是否处于总攻阶段（基地过载：防御数值折算 + 炮塔停机 + 核心熔毁） */
   get inAssaultPhase(): boolean {
     return this.active && baseInAssaultPhase(this.simTime, this.assaultPhaseTime);
   }
@@ -325,36 +323,6 @@ export class BaseBattle {
     }
   }
 
-  /**
-   * 总攻阶段基地核心熔毁（按累计基地伤害差调速）：
-   * - 对敌方基地造成伤害更多（自身承伤更少）的领先方按 maxHp × 1.0%/s 熔毁，落后方按 1.5%/s 熔毁；
-   * - 累计伤害完全相同时双方按 maxHp × 1.25%/s 同步熔毁；
-   * - 单方归零 → 另一方获胜；同帧双方同时归零 → 累计承受伤害较少（对敌方基地造成伤害更多）的一方获胜，
-   *   累计伤害也相同才判平局（over = true，winner 保持 null）。
-   */
-  private stepOverloadMelt(d: number): void {
-    const rates = baseOverloadMeltRatesFor(this.damageTaken);
-    const aliveSides = BASE_SIDES.filter((side) => this.bases[side].alive);
-    if (aliveSides.length === 0) return;
-    const nextHp = aliveSides.map((side) =>
-      Math.max(0, this.bases[side].hp - baseOverloadMeltPerSec(this.spec, rates[side]) * d),
-    );
-    aliveSides.forEach((side, i) => {
-      this.bases[side].hp = nextHp[i]!;
-    });
-    const dead = aliveSides.filter((_, i) => nextHp[i]! <= 0);
-    if (dead.length === 0) return;
-    for (const side of dead) this.markBaseDestroyed(side);
-    this.over = true;
-    if (dead.length === aliveSides.length) {
-      // 同帧双方基地同时熔毁：按累计承受伤害判定（受击更少 = 打对方更狠的一方胜）
-      if (this.damageTaken.enemy > this.damageTaken.player + 1e-9) this.winnerSide = 'player';
-      else if (this.damageTaken.player > this.damageTaken.enemy + 1e-9) this.winnerSide = 'enemy';
-      else this.winnerSide = this.resolveTieBreakWinner();
-    } else {
-      this.winnerSide = otherBaseSide(dead[0]!);
-    }
-  }
 
   /** 累计基地伤害完全相同时的第二判定：比较双方剩余战力分数；分数相同或缺失判平局 */
   private resolveTieBreakWinner(): BaseSide | null {
@@ -365,6 +333,37 @@ export class BaseBattle {
     if (player > enemy + 1e-9) return 'player';
     if (enemy > player + 1e-9) return 'enemy';
     return null;
+  }
+
+  /**
+   * 总攻阶段核心熔毁：按双方累计基地伤害差决定熔毁速率（领先方 1.0% /s、落后方 1.5% /s、
+   * 对等 1.25% /s），同帧双毁时先比累计伤害、再比剩余战力。
+   */
+  private applyOverloadMelt(dt: number): void {
+    const rates = baseOverloadMeltRatesFor(this.damageTaken);
+    const playerBefore = this.bases.player.hp;
+    const enemyBefore = this.bases.enemy.hp;
+    const playerAfter = Math.max(0, playerBefore - baseOverloadMeltPerSec(this.spec, rates.player) * dt);
+    const enemyAfter = Math.max(0, enemyBefore - baseOverloadMeltPerSec(this.spec, rates.enemy) * dt);
+    this.bases.player.hp = playerAfter;
+    this.bases.enemy.hp = enemyAfter;
+
+    const playerDown = playerBefore > 0 && playerAfter <= 0;
+    const enemyDown = enemyBefore > 0 && enemyAfter <= 0;
+    if (!playerDown && !enemyDown) return;
+
+    if (playerDown) this.markBaseDestroyed('player');
+    if (enemyDown) this.markBaseDestroyed('enemy');
+    this.over = true;
+
+    if (playerDown && enemyDown) {
+      // 同帧双毁：对敌方基地累计伤害更高的一方获胜；完全相同时按剩余战力判定
+      if (this.damageTaken.enemy > this.damageTaken.player + 1e-9) this.winnerSide = 'player';
+      else if (this.damageTaken.player > this.damageTaken.enemy + 1e-9) this.winnerSide = 'enemy';
+      else this.winnerSide = this.resolveTieBreakWinner();
+    } else {
+      this.winnerSide = playerDown ? 'enemy' : 'player';
+    }
   }
 
   /** 用一把武器（纯数值规格）在指定直线距离命中指定基地：按基地 DEF 走 evaluateHit 后扣血（总攻阶段享过载折算） */
@@ -556,9 +555,9 @@ export class BaseBattle {
     const shots: BaseTurretShot[] = [];
     if (!this.active || this.isOver) return shots;
 
-    // 总攻阶段：防御炮塔全部停机，改为双方基地核心熔毁
+    // 总攻阶段：防御炮塔全部停机，双方核心开始按累计伤害差熔毁
     if (this.inAssaultPhase) {
-      this.stepOverloadMelt(d);
+      this.applyOverloadMelt(d);
       return shots;
     }
 

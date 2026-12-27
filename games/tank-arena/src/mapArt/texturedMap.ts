@@ -45,6 +45,7 @@ import {
   sampleOpenSpline,
 } from '../mapModel';
 import { MAP_ART_TILE_SIZE, type WallArtModel, getGroundArt, getTerrainArt, getWallArt } from './mapArtModel';
+import { applyEdgeFeather } from './mapBackdrop';
 import {
   hash01,
   mixHex,
@@ -1881,6 +1882,10 @@ function buildLethalMaskCanvas(
 export interface AnimatedTexturedMapOptions extends TexturedMapOptions {
   /** 动画速度倍率，默认 1 */
   speed?: number;
+  /** 地图边缘羽化宽度（世界格）：让底图边缘淡入远景背景；0 = 不羽化（默认） */
+  edgeFeather?: number;
+  /** 地图边缘起保持完全透明的宽度（世界格）：通常取玩家不可到达的边界区，默认 0 */
+  edgeFeatherHold?: number;
 }
 
 export interface AnimatedTexturedMapHandle {
@@ -1917,6 +1922,11 @@ export function startAnimatedTexturedMap(
   const oy = view.y0;
   const vx1 = ox + viewW;
   const vy1 = oy + viewH;
+  // 边缘羽化宽度（世界格 → 画布像素）：只在一开始处理一次静态底图，
+  // 动画层绘制时向内收缩同样的宽度，避免把边缘的渐变透明重新盖住。
+  const edgeFeatherCells = Math.max(0, restOpts.edgeFeather ?? 0);
+  const edgeFeatherPx = edgeFeatherCells * k;
+  const edgeFeatherHoldPx = Math.max(0, restOpts.edgeFeatherHold ?? 0) * k;
 
   // 静态底图（致命地形只保留柔和岸线，水面 / 岩浆由动画层逐帧绘制）
   const baseCanvas = document.createElement('canvas');
@@ -1935,6 +1945,7 @@ export function startAnimatedTexturedMap(
       border: restOpts.border !== false,
       lethalMode: 'bankOnly',
     });
+    if (edgeFeatherPx > 1) applyEdgeFeather(baseCanvas, edgeFeatherPx, edgeFeatherHoldPx);
   }
 
   const lethalInfos: LethalAnimInfo[] = [];
@@ -1967,6 +1978,8 @@ export function startAnimatedTexturedMap(
   overlay.height = height;
   const octx = overlay.getContext('2d');
   const mask = hasLethal ? buildLethalMaskCanvas(map, width, height, k, ox, oy) : null;
+  // 动画层可见区域：与静态底图羽化范围一致地向内收缩
+  const insetCells = Math.min(edgeFeatherCells, viewW * 0.25, viewH * 0.25);
 
   const renderAt = (timeSec: number): void => {
     if (!ctx) return;
@@ -1986,7 +1999,7 @@ export function startAnimatedTexturedMap(
       octx.setTransform(k, 0, 0, k, -ox * k, -oy * k);
       octx.save();
       octx.beginPath();
-      octx.rect(ox, oy, viewW, viewH);
+      octx.rect(ox + insetCells, oy + insetCells, viewW - insetCells * 2, viewH - insetCells * 2);
       octx.clip();
       for (let i = 0; i < map.terrains.length; i += 1) {
         const t = map.terrains[i];
@@ -2040,6 +2053,7 @@ export function startAnimatedTexturedMap(
       drawTexturedSpawns(ctx, map, k);
       ctx.restore();
     }
+
   };
 
   let stopped = false;

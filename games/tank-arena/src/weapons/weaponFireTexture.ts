@@ -369,6 +369,84 @@ function drawChainFeedMechanism(ctx: CanvasRenderingContext2D, state: WeaponFire
   }
 }
 
+/* ───────────────────────── 换弹机构工作指示（美术） ───────────────────────── */
+
+/** 各武器换弹机构的局部坐标（母版坐标）：装填进度小环与闭锁闪光都画在这里 */
+const RELOAD_INDICATOR_ANCHOR: Readonly<Record<WeaponKind, { x: number; y: number; r: number }>> = {
+  'machine-gun': { x: -15.0, y: -3.4, r: 4.0 },
+  'light-cannon': { x: -13.5, y: 0, r: 5.0 },
+  'standard-cannon': { x: -16.2, y: 0, r: 4.6 },
+  'heavy-cannon': { x: -16.5, y: 15.0, r: 5.2 },
+};
+
+/**
+ * 换弹机构工作指示：装填期间在供弹口 / 炮闩旁画一个很小的进度弧与暖光；
+ * 换弹完成瞬间按 reloadFlash 亮一下闭锁白金色闪光与三根短火花。
+ * 纯程序化美术，无音频；尺寸刻意很小，只做到“稍微能感觉出来”。
+ */
+function drawReloadIndicator(
+  ctx: CanvasRenderingContext2D,
+  id: WeaponKind,
+  state: WeaponFireVisualState,
+): void {
+  const anchor = RELOAD_INDICATOR_ANCHOR[id];
+  const flash = clamp01(state.reloadFlash ?? 0);
+  const progress = state.isReloading ? clamp01(state.reloadProgress) : 0;
+  if (progress <= 0.002 && flash <= 0.01) return;
+
+  ctx.save();
+  if (progress > 0.002) {
+    // 阶段起点轻微脉动：每 1/4 装填亮一下，让装填有节奏而不是匀速转圈
+    const stagePhase = (progress * 4) % 1;
+    const blink = 1 - stagePhase;
+    const glowR = anchor.r * 1.9;
+    const g = ctx.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, glowR);
+    g.addColorStop(0, rgba('#FBBF24', 0.16 + 0.2 * blink));
+    g.addColorStop(0.5, rgba('#F59E0B', 0.08 + 0.1 * blink));
+    g.addColorStop(1, rgba('#F59E0B', 0));
+    ctx.fillStyle = g;
+    circle(ctx, anchor.x, anchor.y, glowR);
+    ctx.fill();
+
+    // 小进度弧
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y, anchor.r, -Math.PI / 2, -Math.PI / 2 + TAU * progress);
+    ctx.strokeStyle = rgba('#FDE68A', 0.55 + 0.35 * blink);
+    ctx.lineWidth = 0.9;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    const head = -Math.PI / 2 + TAU * progress;
+    circle(ctx, anchor.x + Math.cos(head) * anchor.r, anchor.y + Math.sin(head) * anchor.r, 0.7);
+    ctx.fillStyle = '#FFF7C2';
+    ctx.fill();
+  }
+
+  if (flash > 0.01) {
+    // 闭锁落座闪光：白金色径向光 + 三根短火花
+    const flashR = anchor.r * (1.3 + 1.1 * flash);
+    const g = ctx.createRadialGradient(anchor.x, anchor.y, 0, anchor.x, anchor.y, flashR);
+    g.addColorStop(0, rgba('#FFFBEB', 0.9 * flash));
+    g.addColorStop(0.45, rgba('#FBBF24', 0.55 * flash));
+    g.addColorStop(1, rgba('#FBBF24', 0));
+    ctx.fillStyle = g;
+    circle(ctx, anchor.x, anchor.y, flashR);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#FEF3C7', 0.85 * flash);
+    ctx.lineWidth = 0.7;
+    for (let i = 0; i < 3; i += 1) {
+      const a = -Math.PI / 2 + (i - 1) * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(anchor.x + Math.cos(a) * anchor.r * 0.35, anchor.y + Math.sin(a) * anchor.r * 0.35);
+      ctx.lineTo(
+        anchor.x + Math.cos(a) * anchor.r * (1.25 + 1.5 * flash),
+        anchor.y + Math.sin(a) * anchor.r * (1.25 + 1.5 * flash),
+      );
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /* ───────────────────────── 各武器活动部件组装 ───────────────────────── */
 
 function drawWeaponMovingParts(
@@ -530,6 +608,9 @@ function drawWeaponMovingParts(
       }
     }
   }
+
+  // 换弹机构工作指示（供弹口小进度弧 + 闭锁闪光）
+  drawReloadIndicator(ctx, id, state);
 
   ctx.restore();
 }

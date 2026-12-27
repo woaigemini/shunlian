@@ -11,9 +11,9 @@
  *   src/baseArt 基地与炮塔贴图 + src/baseAudio 基地防御音效；
  * - 探测器：src/turret/detector 红外（±30° 光速扫掠扇区）/ 雷达（360° 圆波脉冲 + 量化圆点 + IFF）
  *   转盘探测器（独立耐久、可被炮弹打掉）+ src/detectorArt 探测器贴图；
- * - 地图底图：src/mapArt/texturedMap 贴图化地图（可切换回 src/mapRenderer 线框底图）；
+ * - 地图底图：src/mapArt/texturedMap 贴图化地图（河流 / 岩浆逐帧流动 + 岩浆喷发，可切换回 src/mapRenderer 线框底图）；
  * - 音效 / 音乐：底盘 / 武器 / 炮塔 / 基地防御 / 墙体受击与摧毁 / 坦克受击与核心殉爆六套 Web Audio 实时合成播放器 +
- *   src/maps/mapMusicPlayer 地图环境音乐 + public/assets/maps/battle-redesign 战斗音乐。
+ *   src/maps/mapMusicPlayer 地图环境音乐 + public/assets/maps/battle-redesign 战斗音乐（正式版按地图自动选曲）。
  *
  * 本文件只负责渲染、输入、音频与战斗读数，不重复实现任何下层公式。
  */
@@ -37,8 +37,27 @@ import { BaseDefenseAudioPlayer, type BaseWallMaterial } from '../baseAudio';
 import { OUTCOME_GAME_MIX, OUTCOME_VICTORY_DELAY_SEC, OutcomeAudioPlayer } from '../outcomeAudio';
 import { WallAudioPlayer } from '../wallAudio';
 import { TankCombatAudioPlayer } from '../tankCombatAudio';
-import { BATTLE_VARIANTS } from '../battleMusicLab/meta';
-import { paintDetectorOnPlatform } from '../detectorArt';
+import { StarAudioPlayer } from '../starAudio';
+import { BATTLE_VARIANTS, getBattleMusicForBiome } from '../battleMusicLab/meta';
+import {
+  DETECTOR_VISION_PALETTE,
+  detectorContactStyle,
+  detectorPhaseGlow,
+  detectorScopeStatusText,
+  detectorVisionWallBounds,
+  paintDetectorContact,
+  paintDetectorDestroyBurst,
+  paintDetectorOnPlatform,
+  paintDetectorVisionBackdrop,
+  paintDetectorVisionHud,
+  paintDetectorVisionShell,
+  paintDetectorVisionStar,
+  paintDetectorVisionUnit,
+  paintDetectorVisionWall,
+  paintDetectorWheel,
+  paintInfraredSweep,
+  paintRadarSweep,
+} from '../detectorArt';
 import {
   EXPLOSION_ART_DURATION,
   explosionArtScaleForRadius,
@@ -61,16 +80,24 @@ import {
   type HitArtKind,
   type HitMarkerKind,
 } from '../hitArt';
-import { renderTexturedMap } from '../mapArt/texturedMap';
+import {
+  startAnimatedTexturedMap,
+  renderTexturedMap,
+  type AnimatedTexturedMapHandle,
+} from '../mapArt/texturedMap';
+import { applyEdgeFeather, buildMapBackdrop } from '../mapArt/mapBackdrop';
 import { WallFxController } from '../mapArt/wallFx';
 import { paintWallFxGround, paintWallFxOverlay } from '../mapArt/wallFxPaint';
 import { MapMusicPlayer } from '../maps/mapMusicPlayer';
 import {
   isDetectorOperational,
   type DetectorKind,
+  type DetectorPhase,
 } from '../turret/detector';
+import { DetectorAudioPlayer } from '../turret/detectorAudioPlayer';
 import { CHASSIS_MODELS, CHASSIS_ORDER } from '../chassis/chassisModel';
 import { paintChassis, paintTurretPlatform } from '../chassis/chassisTexture';
+import { paintReverseShiftDust, resolveReverseShiftVisual } from '../chassis/reverseShiftArt';
 import { ChassisAudioEngine } from '../chassis/chassisAudioPlayer';
 import type { ChassisMotionState } from '../chassis/chassisAudio';
 import { getChassisSlotCount } from '../chassis/mount';
@@ -82,10 +109,10 @@ import {
   type KeyBindings,
 } from '../controlDebug/bindings';
 import { CONTROL_DEBUG_STORAGE_KEY, parseControlSettings } from '../controlDebug/settings';
-import { buildMapByBiome, isBiomePresetId, MAP_CATALOG } from '../maps';
+import { buildMapByBiome, getMapMeta, isBiomePresetId, MAP_CATALOG } from '../maps';
 import { renderMapBase } from '../mapRenderer';
 import type { MapState, MapWall } from '../mapModel';
-import { WALL_BRICK, WALL_ICE, WALL_STEEL, type BiomeId } from '../mapTerrain';
+import { WALL_BRICK, WALL_ICE, WALL_STEEL, getBiomePalette, type BiomeId } from '../mapTerrain';
 import {
   assembleUnit,
   createDefaultUnitBlueprint,
@@ -96,12 +123,22 @@ import {
 import { CODE_DEBUG_MEMORY } from '../unit/savedDebugDefaults';
 import { TurretAudioPlayer } from '../turret/turretAudioPlayer';
 import { DEFAULT_TURRET_AIM_ASSIST } from '../turret/aimAssist';
+import { chargeRateScale, chargeShotCountByRatio, getTurretChargeSpec } from '../turret/charge';
 import { WEAPON_CATALOG, WEAPON_ORDER, weaponAccentColor } from '../weapons/catalog';
 import { recommendedFlightScale } from '../weapons/projectileModel';
 import { paintProjectileFlight } from '../weapons/projectileTexture';
+import { WEAPON_MODELS } from '../weapons/weaponModel';
+import {
+  CHARGE_ART_MODEL,
+  paintChargeMuzzleAura,
+  paintChargeReleaseBurst,
+  paintChargeShellAura,
+  paintChargeWheel,
+} from '../chargeArt';
 import type { WeaponKind } from '../weapons/types';
 import { WeaponAudioPlayer } from '../weapons/weaponAudioPlayer';
 import { paintWeaponFire } from '../weapons/weaponFireTexture';
+import { paintReloadSmoke, paintReloadWheel } from '../weapons/reloadArt';
 import {
   FINALE_ART_PALETTE,
   renderVictoryBannerCanvas,
@@ -128,31 +165,76 @@ import {
   HULL_RADIUS,
   RESPAWN_DELAY,
   turretPivotWorld,
+  type BattleSide,
+  type BattleUnit,
   type SimEvent,
+  type TeamBattleOptions,
   type TankKey,
   type TankRuntime,
 } from './sim';
+import { STAR_MAX_LEVEL, type StarPickup } from './starSystem';
+import {
+  paintStarAscensionFx,
+  paintStarPickup as paintStarPickupArt,
+  paintStarPickupBurst,
+  paintStarTankGroundAura,
+  paintStarTankOverlay,
+  starTankHullMetrics,
+  STAR_TANK_ART,
+} from '../starArt';
 import { MinimapRadar } from './minimap';
-import { OnlineBattle } from '../net/onlineBattle';
+import type { OnlineBattle } from '../net/onlineBattle';
 import type { OnlineInputSnapshot, OnlineStatus } from '../net/onlineTypes';
 
 /** 渲染尺度：每格像素（CSS px） */
 const CELL = 32;
 
 /**
+ * 换弹反馈（纯程序化绘制，无美术资源）：
+ * - 鼠标位置换弹转圈：进度弧顺时针增长，外圈刻度按装填阶段棘轮式跳动；
+ * - 换弹开始 / 完成各一次很小的镜头顿挫，让“空仓 → 装填 → 上膛”有落点。
+ */
+const RELOAD_FEEDBACK = {
+  /** 转圈环半径 / 线宽（屏幕 CSS px，不随镜头缩放变化） */
+  wheelRadius: 16,
+  wheelLineWidth: 3,
+  /** 换弹开始 / 完成时的镜头顿挫幅度（px）与时长（s） */
+  startShake: 1.6,
+  startShakeLife: 0.14,
+  endShake: 1.0,
+  endShakeLife: 0.12,
+  /** 换弹开始 / 完成圆环动画时长（s） */
+  startPopLife: 0.18,
+  donePopLife: 0.22,
+} as const;
+
+/**
  * 地图视角缩放：
  * - 默认视野 1.0×，最大放大 2.4×（局部跟随）；
  * - 最小倍率固定为 0.41×（可见更大范围战场，不随地图尺寸变化）；
- * - 滚轮每档 1.18×；坦克静止、停火且无操作 2.8 秒后，放大状态自动回到 1.0× 默认视野
+ * - 滚轮每档 1.03×；坦克静止、停火且无操作 2.8 秒后，放大状态自动回到 1.0× 默认视野
  *   （主动缩小到 1.0× 以下看更远视野时不会被自动拉回）。
  */
 const CAMERA_MIN_ZOOM = 0.41;
 const CAMERA_DEFAULT_ZOOM = 1;
 const CAMERA_MAX_ZOOM = 2.4;
-const CAMERA_WHEEL_STEP = 1.18;
+const CAMERA_WHEEL_STEP = 1.03;
 const CAMERA_WHEEL_THRESHOLD = 100;
 const CAMERA_AUTO_RETURN_DELAY = 2.8;
 const CAMERA_WHEEL_HOLD = 1.2;
+/** 地图缩放动画：基础时长 + 每档追加时长（秒）与封顶 */
+const ZOOM_ANIM_BASE_TIME = 0.55;
+const ZOOM_ANIM_PER_STEP_TIME = 0.55;
+const ZOOM_ANIM_MAX_TIME = 1.8;
+/** 车头朝上视角的旋转步长（rad）与步间停顿（秒）：逐档跟随，形成轻微机械顿挫 */
+const VIEW_ANGLE_STEP = Math.PI / 36;
+const VIEW_ANGLE_HOLD = 0.045;
+
+/** 平滑缩放缓动：正弦缓入缓出，起步与收尾都柔和，整体更丝滑 */
+function smoothZoomEase(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return 0.5 - 0.5 * Math.cos(Math.PI * x);
+}
 
 /**
  * 阵亡「直升机视角」运镜（镜头焦点从阵亡位置飞回己方基地停机坪）：
@@ -204,6 +286,13 @@ function baseWallExplodeClipKind(
  * 每帧再裁剪缩放绘制到屏幕，画质与底图内存占用保持平衡。
  */
 const MAP_BASE_MAX_PX = 4096;
+/**
+ * 战斗底图边缘羽化宽度（世界格）：
+ * 地图边缘不再画明显边界线，而是向内渐隐、淡入战场外围的模糊远景（物理阻挡仍由空气墙承担）。
+ */
+const MAP_EDGE_FEATHER_CELLS = 6.5;
+/** 边缘起保持完全透明的宽度（世界格）：覆盖不可驶入的边界墙区域，避免雾化波及基地平台 */
+const MAP_EDGE_FEATHER_HOLD_CELLS = 2.4;
 
 interface Spark {
   x: number;
@@ -212,6 +301,39 @@ interface Spark {
   life: number;
   color: string;
   size: number;
+}
+
+/** 换弹枪烟（美术：src/weapons/reloadArt · 纯程序化绘制，无音频） */
+interface ReloadSmokeFx {
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  seed: number;
+}
+
+/** 蓄力齐射释放爆闪（美术：src/chargeArt · 纯程序化绘制，无音频） */
+interface ChargeBurstFx {
+  x: number;
+  y: number;
+  angle: number;
+  scale: number;
+  shots: number;
+  visual: 'pellet' | 'salvo' | 'ap';
+  accent: string;
+  seed: number;
+  age: number;
+  life: number;
+}
+
+/** 探测器被击毁爆闪（美术：src/detectorArt/detectorFxArt* · 纯程序化绘制，无音频） */
+interface DetectorDestroyFx {
+  x: number;
+  y: number;
+  kind: DetectorKind;
+  seed: number;
+  age: number;
+  life: number;
 }
 
 interface FloatText {
@@ -224,6 +346,29 @@ interface FloatText {
   big: boolean;
 }
 
+/** 星被拾取瞬间的金色扩散爆闪（世界空间，伪 3D 星体拾取反馈） */
+interface StarPickupBurstFx {
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  seed: number;
+}
+
+/** 拾取星后的升星 / 超载演出（世界空间，跟随拾取位置） */
+interface StarAscensionFx {
+  key: TankKey;
+  x: number;
+  y: number;
+  level: number;
+  overdrive: boolean;
+  age: number;
+  life: number;
+  seed: number;
+  hullHalfLength: number;
+  hullHalfWidth: number;
+}
+
 /** 坦克核心殉爆序列帧特效（美术：src/explosionArt · 8 帧 / 0.95 s） */
 interface TankExplosionFx {
   x: number;
@@ -232,7 +377,7 @@ interface TankExplosionFx {
   radius: number;
   age: number;
   life: number;
-  side: TankKey;
+  side: BattleSide;
 }
 
 /** 爆炸后留在地面的焦痕贴花（淡出后移除） */
@@ -296,7 +441,7 @@ interface ConvergeFx {
 /** 加入战斗（部署入场）/ 复活 序列帧特效（美术：src/spawnArt · 8 帧翻转书 + 末帧淡出） */
 interface SpawnSequenceFx {
   kind: SpawnFlowKind;
-  side: TankKey;
+  side: BattleSide;
   x: number;
   y: number;
   age: number;
@@ -417,9 +562,42 @@ export interface GameAppOptions {
   blueprint?: UnitBlueprint;
   enemyBlueprint?: UnitBlueprint;
   map?: BiomeId;
+  /** 人机团队配置（1v1 / 2v2 / 3v3 + AI 难度与作战程序）；联机模式忽略 */
+  team?: TeamBattleOptions;
+  /** 换图 / 重置等重操作开始与结束：页面据此显示轻量加载遮罩 */
+  onBusy?: (busy: boolean, label?: string) => void;
+}
+
+/** 分阶段初始化回调：进度 0–1，供加载界面显示真实阶段 */
+export interface GameInitHooks {
+  onStage?: (progress: number, label: string, detail?: string) => void;
+}
+
+/** 五角星路径（世界 / HUD 共用）：不含美术资源，仅作星道具与星阶读数的占位符号 */
+function traceStarPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, outer: number): void {
+  const inner = outer * 0.45;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
 }
 
 export class GameApp {
+  /** 按单位键取运行时（不存在时抛错） */
+  private unitOf(key: TankKey): BattleUnit {
+    return this.sim.unitByKey(key);
+  }
+
+  /** 单位所属阵营（渲染 / 音效配色用） */
+  private sideOf(key: TankKey): BattleSide {
+    return this.sim.findUnit(key)?.side ?? 'enemy';
+  }
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   /** 左上角战术小地图（网格 + 雷达扫描） */
@@ -441,9 +619,14 @@ export class GameApp {
 
   private blueprint: UnitBlueprint;
   private enemyBlueprint: UnitBlueprint;
+  private teamOptions: TeamBattleOptions | undefined;
   private biome: BiomeId = 'desert';
   private map!: MapState;
   private mapBase!: HTMLCanvasElement;
+  /** 地图外围的模糊远景贴图（3×3 镜像拼贴，中心与地图坐标对齐；切图时重建） */
+  private mapBackdrop: HTMLCanvasElement | null = null;
+  /** 贴图化底图的河流 / 岩浆流动动画句柄（重绘底图时先停旧动画，避免 RAF 泄漏） */
+  private mapAnimation: AnimatedTexturedMapHandle | null = null;
   /** 离屏底图每格像素数（大地图自动降密，≤ CELL） */
   private mapBasePxPerCell = CELL;
   /** 是否使用贴图化地图底图（src/mapArt/texturedMap）；关闭则回退到线框底图 renderMapBase */
@@ -453,12 +636,25 @@ export class GameApp {
   private readonly bindings: KeyBindings = loadGameKeyBindings();
   private readonly pressed = new Set<string>();
   private mouseDown = false;
+  /** 蓄力键：长按右键 / C 蓄力，松开释放齐射（普通左键 / 空格射击不受影响） */
+  private chargeHeld = false;
+  /** 探测视野是否打开（默认 V 切换；只在玩家装有探测器且存活时有效） */
+  private detectorVisionOpen = false;
+  /** 上一帧探测视野键是否按住（用于检测按下沿） */
+  private detectorVisionKeyHeld = false;
   private pointerInside = false;
   private mouseCss = { x: 0, y: 0 };
   private mouseWorld = { x: 0, y: 0 };
+  /** 按住 Alt 时恢复显示系统鼠标指针 */
+  private altCursorVisible = false;
+
   private lastIntent: ChassisIntent = { drive: 0, turn: 0, leftTrack: 0, rightTrack: 0 };
 
   private cam = { x: 0, y: 0 };
+  /** 世界层旋转角（rad）：让玩家车头始终指向屏幕上方（固定前方） */
+  private viewAngle = 0;
+  /** 逐档追赶视角时每个档位的停顿计时（秒） */
+  private viewAngleHold = 0;
   private viewW = 960;
   private viewH = 600;
   private dpr = 1;
@@ -471,6 +667,12 @@ export class GameApp {
   private targetZoom = 1;
   private zoomIdle = 0;
   private zoomHold = 0;
+  /** 平滑缩放动画：起点 / 终点 / 已进行时间 / 时长 */
+  private zoomAnimFrom = 1;
+  private zoomAnimTo = 1;
+  private zoomAnimElapsed = 0;
+  private zoomAnimDuration = 0;
+  private zoomAnimating = false;
   private zoomAutoReturn = false;
   private wheelAccum = 0;
   /** 上一帧玩家是否存活（用于检测阵亡瞬间：启动直升机视角运镜回基地） */
@@ -496,6 +698,10 @@ export class GameApp {
 
   private sparks: Spark[] = [];
   private floats: FloatText[] = [];
+  /** 星拾取爆闪序列（美术：src/starArt · paintStarPickupBurst） */
+  private starBursts: StarPickupBurstFx[] = [];
+  /** 升星 / 超载演出序列（美术：src/starArt · paintStarAscensionFx） */
+  private starAscensions: StarAscensionFx[] = [];
   /** 坦克核心殉爆序列帧（美术：src/explosionArt） */
   private explosions: TankExplosionFx[] = [];
   /** 爆炸后残留的地面焦痕贴花 */
@@ -510,8 +716,22 @@ export class GameApp {
   private tankHitFlash: Record<TankKey, number> = { player: 0, enemy: 0 };
   /** 屏幕受击红晕计时（剩余秒数） */
   private damageVignette = 0;
+  /** 上一帧反向换挡阶段（null = 不在换挡中），用于每次换挡只触发一次音效 */
+  private lastReverseShiftPhase: 'brake' | 'pause' | null = null;
   /** 镜头震动（已进行时间 / 总时长 / 幅度 px） */
   private camShake = { age: 0, life: 0, amp: 0 };
+  /** 换弹开始顿挫（鼠标处换弹转圈环的入场动画；slotIndex 为触发炮位） */
+  private reloadStartFx = { slotIndex: -1, age: 0, life: 0 };
+  /** 换弹完成顿挫（鼠标处扩散环计时） */
+  private reloadDoneFx = { age: 0, life: 0 };
+  /** 换弹时炮塔位置的小股枪烟（纯程序化美术，无音频） */
+  private reloadSmokes: ReloadSmokeFx[] = [];
+  /** 蓄力齐射释放爆闪序列（美术：src/chargeArt · 无音频） */
+  private chargeBursts: ChargeBurstFx[] = [];
+  /** 探测器被击毁爆闪序列（美术：src/detectorArt/detectorFxArt* · 无音频） */
+  private detectorBursts: DetectorDestroyFx[] = [];
+  /** 换弹进度节拍：记录每个炮位已经播放过的 1/4 阶段（避免重复咔哒） */
+  private reloadCueStages = new Map<number, number>();
   /** 墙体受击 / 摧毁美术控制器（材质专属碎屑、弹痕、残骸贴花） */
   private readonly wallFx = new WallFxController();
   /** 基地受击 / 阶段跃迁 / 摧毁爆炸美术控制器（基地专属爆点、护盾涟漪、环境战损、8 帧殉爆与永久焦痕） */
@@ -546,25 +766,61 @@ export class GameApp {
     outcome: OutcomeAudioPlayer;
     wall: WallAudioPlayer;
     tankCombat: TankCombatAudioPlayer;
+    star: StarAudioPlayer;
+    detector: DetectorAudioPlayer;
     mapMusic: MapMusicPlayer;
   } | null = null;
   private audioUnlocked = false;
   private soundEnabled = true;
-  /** 战斗音乐（battle-redesign 烘焙 WAV，按曲目 id 切换循环播放） */
+  /** 探测器音效状态跟踪：phase 变化 / 接触数 / 扫描节拍 / 蓄力锁定沿 */
+  private readonly detectorAudioState: Record<
+    string,
+    { phase: DetectorPhase; contactCount: number; lastScanAt: number; locked: boolean }
+  > = {
+    player: { phase: 'ready', contactCount: 0, lastScanAt: -10, locked: false },
+    enemy: { phase: 'ready', contactCount: 0, lastScanAt: -10, locked: false },
+  };
+  /** 星刷新提示音节流：同一对星只播一次，避免两个 starSpawn 事件叠音 */
+  private lastStarSpawnCueAt = -10;
+  /** 战斗音乐（battle-redesign 烘焙音频，按曲目 id 切换循环播放） */
   private battleMusic: HTMLAudioElement | null = null;
   private battleTrackId = '';
+  /** 已写入 Audio 元素 src 的曲目 id（延迟加载：未与页面交互前不预下载数 MB 音频） */
+  private battleTrackSrcId = '';
 
   private rafId = 0;
   private lastTime = 0;
   private fps = 60;
   private uiAccum = 0;
+  /** 画布尺寸观察器：尺寸变化时才重设 backing store，避免每帧读取布局 */
+  private resizeObserver: ResizeObserver | null = null;
+  /** 动态渲染倍率：帧率不足时降低内部分辨率，优先保证流畅 */
+  private renderQuality = 1;
+  private qualityCooldown = 0;
+  private readonly onWindowResize = (): void => this.resizeCanvas();
   /** P2P 联机锁步控制器（单机模式为 null） */
   private online: OnlineBattle | null = null;
   /** 是否为联机模式：GameSim 以此开启确定性零散布 */
   private onlineMode = false;
+  /** 联机配置（构造时保存，init 阶段按需异步载入联机模块） */
+  private readonly onlineOptions: GameAppOnlineOptions | null;
+  /** 页面注入的战场重建忙碌提示 */
+  private readonly onBusy: ((busy: boolean, label?: string) => void) | null;
+  /** 初始配装校验提示，延后到 init 阶段展示 */
+  private initialBuildNotice = '';
+  /** 初始化 Promise：防止重复进入 */
+  private initPromise: Promise<void> | null = null;
+  private initialized = false;
+  /** 第一帧渲染完成标记与等待队列（加载界面据此确认战场真正可见） */
+  private firstFrameReady = false;
+  private firstFrameWaiters: Array<() => void> = [];
+  /** 换图互斥：避免连续切换导致重复重建 */
+  private mapReloading = false;
 
   constructor(options: GameAppOptions = {}) {
     this.onlineMode = Boolean(options.online);
+    this.onlineOptions = options.online ?? null;
+    this.onBusy = options.onBusy ?? null;
     const need = <T extends HTMLElement>(id: string): T => {
       const el = document.getElementById(id);
       if (!el) throw new Error(`缺少整合版页面元素 #${id}`);
@@ -588,11 +844,13 @@ export class GameApp {
     this.battleMusicSelect = need<HTMLSelectElement>('g-battle-music');
     this.readoutEl = need<HTMLElement>('g-readout');
     this.buildNoticeEl = document.getElementById('g-build-notice');
-    // 操作提示里的探测器键跟随操控方案（默认 F，改键后同步显示）
+    // 操作提示里的探测器键跟随操控方案（默认 F / V，改键后同步显示）
     const hintEl = document.querySelector<HTMLElement>('.game-hint');
     if (hintEl) {
       const detLabel = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '—';
-      hintEl.textContent = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 按住 ${detLabel} 探测 · R 重置 · P 暂停`;
+      const visionLabel = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '—';
+      const baseHint = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 长按右键 / C 蓄力齐射 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
+      hintEl.textContent = `${baseHint} · 四角抢星升阶 · 车头恒朝屏幕上方 · 按住 Alt 显示鼠标 · R 重置 · P 暂停`;
     }
     this.debug = this.debugCheck.checked;
     this.texturedMapEnabled = this.texMapCheck.checked;
@@ -603,39 +861,143 @@ export class GameApp {
     this.blueprint = initialBuild.blueprint;
     this.enemyBlueprint =
       options.enemyBlueprint ?? createDefaultUnitBlueprint('light-tank', '敌方轻坦（轻炮）');
+    this.teamOptions = options.team;
+    this.initialBuildNotice = initialBuild.notice;
     if (options.map && isBiomePresetId(options.map)) this.biome = options.map;
+  }
+
+  /**
+   * 分阶段初始化（加载流程核心）。
+   * - 构造只做轻量字段准备；地图生成、模拟构建、底图绘制等重活全部放到这里；
+   * - 每个重活之前先回调阶段文案，再让出一帧让加载界面完成绘制；
+   * - 首帧渲染完成后才返回，保证加载界面淡出时战场已经可见。
+   */
+  async init(hooks: GameInitHooks = {}): Promise<void> {
+    if (this.initialized) return;
+    if (!this.initPromise) this.initPromise = this.runInit(hooks);
+    return this.initPromise;
+  }
+
+  private async runInit(hooks: GameInitHooks): Promise<void> {
+    const report = (progress: number, label: string, detail?: string): void => {
+      hooks.onStage?.(progress, label, detail);
+    };
+    const yieldFrame = (): Promise<void> => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    report(0.04, '正在校准战术终端…', '初始化画布与界面外壳');
+    await yieldFrame();
 
     this.populateSelects();
     this.populateBattleMusicSelect();
     this.resizeCanvas();
-    this.loadMap(this.biome);
+    this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
+    this.resizeObserver.observe(this.canvas);
+    window.addEventListener('resize', this.onWindowResize);
+
+    report(0.16, '正在生成战场地形…', `战场：${getMapMeta(this.biome).name}`);
+    await yieldFrame();
+    this.prepareMap(this.biome);
+
+    report(0.46, '正在绘制战场纹理…', '生成地形底图与小地图');
+    await yieldFrame();
+    this.applyMapVisuals();
+
+    report(0.76, '正在初始化战斗界面…', '绑定操控、HUD 与音频');
+    await yieldFrame();
     this.bindEvents();
-    this.showBuildNotice(initialBuild.notice);
+    this.showBuildNotice(this.initialBuildNotice);
+    this.applyOnlineModeUi();
 
-    if (options.online) {
-      // 联机模式：等待连接期间暂停；地图与配装双方固定，禁止改动
-      this.paused = true;
-      this.mapSelect.disabled = true;
-      this.profileSelect.disabled = true;
-      this.enemyFireCheck.disabled = true;
-      this.resetBtn.style.display = 'none';
-      this.pauseBtn.style.display = 'none';
-      if (hintEl) {
-        const detLabel = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '—';
-        hintEl.textContent = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 按住 ${detLabel} 探测 · P2P 联机对战`;
-      }
-      this.online = new OnlineBattle({
-        code: options.online.code,
-        role: options.online.role,
-        game: this,
-        onStatus: options.online.onStatus,
-      });
-      void this.online.start();
-    }
-
+    report(0.9, '正在展开战术视野…', '等待第一帧画面');
+    const firstFrame = this.waitForFirstFrame();
     this.lastTime = performance.now();
     this.rafId = requestAnimationFrame(this.tick);
+    await firstFrame;
+
+    if (this.onlineOptions) {
+      report(0.95, '正在载入联机模块…', '建立 P2P 战术链路');
+      try {
+        const { OnlineBattle: OnlineBattleCtor } = await import('../net/onlineBattle');
+        if (this.active && this.onlineMode) {
+          this.online = new OnlineBattleCtor({
+            code: this.onlineOptions.code,
+            role: this.onlineOptions.role,
+            game: this,
+            onStatus: this.onlineOptions.onStatus,
+          });
+          void this.online.start();
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.onlineOptions?.onStatus?.('error', `联机模块加载失败：${message}`);
+      }
+    }
+
+    // 默认隐藏系统鼠标指针：按住 Alt 呼出（便于点击顶栏 / 暂停 / 缩放按钮）
+    document.body.classList.add('ta-cursor-hidden');
+    this.initialized = true;
     (window as unknown as { __gameApp?: GameApp }).__gameApp = this;
+    report(1, '战场就绪', '正在进入战场');
+  }
+
+  /** 联机模式：等待连接期间暂停；地图与配装双方固定，禁止改动 */
+  private applyOnlineModeUi(): void {
+    if (!this.onlineOptions) return;
+    this.paused = true;
+    this.mapSelect.disabled = true;
+    this.profileSelect.disabled = true;
+    this.enemyFireCheck.disabled = true;
+    this.resetBtn.style.display = 'none';
+    this.pauseBtn.style.display = 'none';
+    const hintEl = document.querySelector<HTMLElement>('.game-hint');
+    if (hintEl) {
+      const detLabel = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '—';
+      const visionLabel = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '—';
+      const baseHint = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
+      hintEl.textContent = `${baseHint} · 四角抢星升阶 · 车头恒朝屏幕上方 · 按住 Alt 显示鼠标 · P2P 联机对战`;
+    }
+  }
+
+  /** 等待第一帧渲染完成：加载界面在它 resolve 后才退场 */
+  private waitForFirstFrame(): Promise<void> {
+    if (this.firstFrameReady) return Promise.resolve();
+    return new Promise<void>((resolve) => this.firstFrameWaiters.push(resolve));
+  }
+
+  private markFirstFrame(): void {
+    if (this.firstFrameReady) return;
+    this.firstFrameReady = true;
+    for (const resolve of this.firstFrameWaiters) resolve();
+    this.firstFrameWaiters.length = 0;
+  }
+
+  /**
+   * 换图：先亮出忙碌提示，让出一帧后再执行同步重建。
+   * 加载界面由页面通过 onBusy 控制（beta 页顶部战术忙碌条）。
+   */
+  private async reloadMapAsync(biome: BiomeId): Promise<void> {
+    if (this.mapReloading) return;
+    this.mapReloading = true;
+    this.onBusy?.(true, '正在生成战场…');
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      this.loadMap(biome);
+    } finally {
+      this.mapReloading = false;
+      this.onBusy?.(false);
+    }
+  }
+
+  /** 重置战场：同样先展示忙碌提示，避免点击后画面长时间无反馈 */
+  private async resetBattleWithFeedback(): Promise<void> {
+    if (this.online) return;
+    this.onBusy?.(true, '正在重建战场…');
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      this.resetBattle();
+    } finally {
+      this.onBusy?.(false);
+    }
   }
 
   /* ───────────────────────── P2P 联机接口 ───────────────────────── */
@@ -647,11 +1009,13 @@ export class GameApp {
       chassisIntent: local.intent,
       mouseAim: local.mouseAim,
       fireHeld: local.fireHeld,
+      chargeHeld: local.chargeHeld,
       detectorHeld: local.detectorHeld,
       enemyControlled: true,
       enemyChassisIntent: remote.intent,
       enemyMouseAim: remote.mouseAim,
       enemyFireHeld: remote.fireHeld,
+      enemyChargeHeld: remote.chargeHeld,
       enemyDetectorHeld: remote.detectorHeld,
     });
     this.handleEvents(this.sim.drainEvents());
@@ -668,11 +1032,18 @@ export class GameApp {
 
   destroy(): void {
     this.active = false;
+    document.body.classList.remove('ta-cursor-hidden');
     cancelAnimationFrame(this.rafId);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    window.removeEventListener('resize', this.onWindowResize);
+    this.mapAnimation?.stop();
+    this.mapAnimation = null;
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur);
     window.removeEventListener('pointerup', this.onWindowPointerUp);
+    window.removeEventListener('pointercancel', this.onWindowPointerCancel);
     window.removeEventListener('pointerdown', this.onWindowPointerDown, true);
     this.audio?.chassis.dispose();
     this.audio?.weapon.dispose();
@@ -681,6 +1052,8 @@ export class GameApp {
     this.audio?.outcome.dispose();
     this.audio?.wall.dispose();
     this.audio?.tankCombat.dispose();
+    this.audio?.star.dispose();
+    this.audio?.detector.dispose();
     this.audio?.mapMusic.dispose();
     void this.online?.destroy();
     this.online = null;
@@ -698,6 +1071,7 @@ export class GameApp {
     this.pressed.clear();
     this.mouseDown = false;
     if (active) {
+      document.body.classList.add('ta-cursor-hidden');
       this.lastTime = performance.now();
       // 切换回前台时按当前存活状态复位运镜（阵亡则直接停在基地读秒构图，不补播直升机运镜）
       this.respawnCam = null;
@@ -712,6 +1086,7 @@ export class GameApp {
         this.syncBattleMusic();
       }
     } else {
+      document.body.classList.remove('ta-cursor-hidden');
       cancelAnimationFrame(this.rafId);
       if (this.audio) {
         this.audio.chassis.stopAll(true);
@@ -721,6 +1096,8 @@ export class GameApp {
         this.audio.outcome.stopAll();
         this.audio.wall.stopAll();
         this.audio.tankCombat.stopAll();
+        this.audio.star.stopAll();
+        this.audio.detector.stopAll();
         this.audio.mapMusic.stop();
       }
       this.battleMusic?.pause();
@@ -737,7 +1114,7 @@ export class GameApp {
     return CAMERA_MIN_ZOOM;
   }
 
-  /** 调整目标视角倍率（按钮 / 滚轮）：steps > 0 放大、< 0 缩小，每步 1.18 倍；返回目标倍率 */
+  /** 调整目标视角倍率（按钮 / 滚轮）：steps > 0 放大、< 0 缩小，每步 1.09 倍；返回目标倍率 */
   adjustZoom(steps: number): number {
     if (!Number.isFinite(steps) || steps === 0) return this.targetZoom;
     if (this.zoomAutoReturn) {
@@ -794,9 +1171,13 @@ export class GameApp {
     }
   }
 
-  /** 战斗音乐下拉：关 + 六首已烘焙曲目（public/assets/maps/battle-redesign/<id>.wav） */
+  /** 战斗音乐下拉：自动（按地图）+ 关 + 六首已烘焙曲目（public/assets/maps/battle-redesign/<id>.wav） */
   private populateBattleMusicSelect(): void {
     this.battleMusicSelect.innerHTML = '';
+    const auto = document.createElement('option');
+    auto.value = '__auto__';
+    auto.textContent = '自动（按地图匹配）';
+    this.battleMusicSelect.append(auto);
     const off = document.createElement('option');
     off.value = '';
     off.textContent = '关（仅地图环境音乐）';
@@ -807,18 +1188,40 @@ export class GameApp {
       opt.textContent = `${meta.code} ${meta.name}`;
       this.battleMusicSelect.append(opt);
     }
-    this.battleMusicSelect.value = '';
+    this.battleMusicSelect.value = '__auto__';
+  }
+
+  /** 当前地图应播放的战斗音乐 ID（自动模式读取 BIOME_BATTLE_MUSIC） */
+  private battleMusicIdForMap(): string {
+    const selected = this.battleMusicSelect.value;
+    return selected === '__auto__' ? getBattleMusicForBiome(this.biome) : selected;
+  }
+
+  /** 进入战场 / 切图：按地图自动切换战斗音乐，环境音乐与战斗音乐互斥 */
+  private syncBattleMusicForMap(): void {
+    this.setBattleMusic(this.battleMusicIdForMap());
+    this.syncBattleMusic();
   }
 
   private rebuildWeaponSelects(): void {
     const nativeCount = getChassisSlotCount(this.blueprint.profile);
     const slotCount = Math.max(nativeCount, this.blueprint.slots.length);
+    const assembled = assembleUnit(this.blueprint);
+    const hasSecondary = assembled.slots.some((slot) => slot.role === 'secondary');
     this.weaponsEl.innerHTML = '';
     for (let i = 0; i < slotCount; i += 1) {
       const row = document.createElement('label');
       row.className = 'gp-weapon-row';
       const label = document.createElement('span');
-      label.textContent = i === 0 ? '主炮位' : i === 1 ? '副炮位' : `扩展位 ${i + 1}`;
+      const roleLabel = i === 0 ? '主炮位' : i === 1 ? '副炮位' : `扩展位 ${i + 1}`;
+      const slotInfo = assembled.slots.find((slot) => slot.index === i);
+      label.textContent = slotInfo?.role === 'secondary' ? `${roleLabel} · 副武器` : roleLabel;
+      label.title =
+        slotInfo?.role === 'secondary'
+          ? '副武器：射速 ×50% · 散布 ×140%（重炮副武器射速 ×35%；单发伤害 / 穿深保持武器目录值）'
+          : hasSecondary && slotInfo?.role === 'primary'
+            ? '存在副武器：主武器射速 ×80% · 散布 ×130%'
+            : '';
       const select = document.createElement('select');
       const current = this.blueprint.slots[i]?.weaponId ?? null;
       const options: Array<{ value: string; text: string }> = [
@@ -908,6 +1311,12 @@ export class GameApp {
   }
 
   private loadMap(biome: BiomeId): void {
+    this.prepareMap(biome);
+    this.applyMapVisuals();
+  }
+
+  /** 阶段 A：生成地图数据 + 构建战斗模拟（CPU 密集，加载界面在此前更新阶段文案） */
+  private prepareMap(biome: BiomeId): void {
     this.biome = biome;
     const rawMap = buildMapByBiome(biome);
     this.sim = new GameSim({
@@ -915,13 +1324,19 @@ export class GameApp {
       playerBlueprint: this.blueprint,
       enemyBlueprint: this.enemyBlueprint,
       deterministic: this.onlineMode,
+      ...(this.onlineMode || !this.teamOptions ? {} : { team: this.teamOptions }),
     });
     // 有效地图 = 原地图 + 双方基地城墙体（底图渲染 / 碰撞 / 弹道统一口径）
     this.map = this.sim.map;
+    this.mapBackdrop = null;
     this.wallFx.reset();
     this.wallDamageLevels.clear();
     this.pendingWallDestroyWeapons.clear();
     this.wallGeometries = new Map(this.map.walls.map((w) => [w.id, w]));
+  }
+
+  /** 阶段 B：绘制离屏底图、接小地图、刷新 HUD 与入场演出 */
+  private applyMapVisuals(): void {
     this.mapBase = this.renderMapBaseCanvas();
     this.minimap.setMap(this.map);
     this.rebuildWeaponSelects();
@@ -929,10 +1344,12 @@ export class GameApp {
     this.afterUnitRebuilt();
     // 进入战场：双方停机坪播放「加入战斗」部署序列 + 顶部 ENGAGE 横幅
     this.triggerDeployFx();
-    this.syncMapMusic();
+    this.syncBattleMusicForMap();
   }
 
   private renderMapBaseCanvas(): HTMLCanvasElement {
+    this.mapAnimation?.stop();
+    this.mapAnimation = null;
     const pxPerCell = Math.min(CELL, MAP_BASE_MAX_PX / Math.max(this.map.width, this.map.height));
     this.mapBasePxPerCell = pxPerCell;
     const off = document.createElement('canvas');
@@ -941,16 +1358,51 @@ export class GameApp {
     const ctx = off.getContext('2d');
     if (!ctx) throw new Error('无法创建地图离屏画布');
     if (this.texturedMapEnabled) {
-      // 贴图化底图：地面 / 地形 / 墙体全部用 src/mapArt 的程序化贴图铺贴；
-      // 已受损墙体按逐墙档位切换到「受损 / 濒毁」贴图（裂缝、破口随掉血逐步出现）
-      renderTexturedMap(ctx, this.map, {
+      // 贴图化底图 + 河流 / 岩浆动态层：静态地面只渲染一次，水流与熔岩由 startAnimatedTexturedMap 逐帧驱动。
+      // 已受损墙体按逐墙档位切换到「受损 / 濒毁」贴图（裂缝、破口随掉血逐步出现）。
+      // 战斗内不画外边界线：边缘羽化后淡入战场外围的模糊远景，物理阻挡由空气墙承担。
+      this.mapAnimation = startAnimatedTexturedMap(off, this.map, {
         view: { x0: 0, y0: 0, w: this.map.width, h: this.map.height },
+        border: false,
+        edgeFeather: MAP_EDGE_FEATHER_CELLS,
+        edgeFeatherHold: MAP_EDGE_FEATHER_HOLD_CELLS,
         ...(this.wallDamageLevels.size > 0 ? { wallDamage: this.wallDamageLevels } : {}),
       });
     } else {
-      renderMapBase(ctx, this.map, false, CELL);
+      renderMapBase(ctx, this.map, false, CELL, false);
+      applyEdgeFeather(
+        off,
+        MAP_EDGE_FEATHER_CELLS * pxPerCell,
+        MAP_EDGE_FEATHER_HOLD_CELLS * pxPerCell,
+      );
     }
+    // 远景模糊拼贴由独立低分辨率底图生成一次（墙体受损重建底图时远景不变，无需重复合成）
+    if (!this.mapBackdrop) this.mapBackdrop = this.renderMapBackdropCanvas();
     return off;
+  }
+
+  /** 生成战场外围远景的源图：低分辨率底图（模糊后细节全部丢失，用小图控制内存与生成耗时） */
+  private renderMapBackdropCanvas(): HTMLCanvasElement {
+    const width = 512;
+    const height = Math.max(1, Math.round((width * this.map.height) / this.map.width));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+    if (this.texturedMapEnabled) {
+      renderTexturedMap(ctx, this.map, {
+        view: { x0: 0, y0: 0, w: this.map.width, h: this.map.height },
+        border: false,
+        spawns: false,
+        landmarks: false,
+        frame: false,
+      });
+    } else {
+      // 线框底图模式：远景沿用同一套线框风格，避免关闭贴图后外围突然变成另一套美术
+      renderMapBase(ctx, this.map, false, width / this.map.width, false);
+    }
+    return buildMapBackdrop(canvas);
   }
 
   /** 单位重建 / 切图 / 重置后：清空特效、镜头回位、音频声部重新绑定 */
@@ -962,12 +1414,15 @@ export class GameApp {
     this.targetZoom = 1;
     this.zoomIdle = 0;
     this.zoomHold = 0;
+    this.stopZoomAnimation();
     this.zoomAutoReturn = false;
     this.wheelAccum = 0;
     this.playerWasAlive = true;
     this.respawnCam = null;
     this.sparks = [];
     this.floats = [];
+    this.starBursts = [];
+    this.starAscensions = [];
     this.spawnSequences = [];
     this.spawnBanner = null;
     this.baseFx.reset();
@@ -979,10 +1434,16 @@ export class GameApp {
     this.tankHitFlash = { player: 0, enemy: 0 };
     this.damageVignette = 0;
     this.camShake = { age: 0, life: 0, amp: 0 };
+    this.reloadStartFx = { slotIndex: -1, age: 0, life: 0 };
+    this.reloadDoneFx = { age: 0, life: 0 };
+    this.reloadSmokes = [];
+    this.chargeBursts = [];
+    this.reloadCueStages.clear();
     this.assistRipples = [];
     this.convergeFx = [];
     this.secondaryAimOffset.clear();
     this.snapWasActive = false;
+    this.lastStarSpawnCueAt = -10;
     this.baseTurretRecoil = {
       player: this.sim.baseBattle.bases.player.turrets.map(() => 0),
       enemy: this.sim.baseBattle.bases.enemy.turrets.map(() => 0),
@@ -997,8 +1458,11 @@ export class GameApp {
       this.audio.outcome.stopAll();
       this.audio.wall.stopAll();
       this.audio.tankCombat.stopAll();
+      this.audio.star.stopAll();
+      this.audio.detector.stopAll();
       if (this.audioUnlocked) this.setupTurretVoices();
     }
+    this.resetDetectorAudioTracking();
   }
 
   /* ───────────────────────── 事件绑定 ───────────────────────── */
@@ -1008,6 +1472,7 @@ export class GameApp {
     window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur);
     window.addEventListener('pointerup', this.onWindowPointerUp);
+    window.addEventListener('pointercancel', this.onWindowPointerCancel);
     window.addEventListener('pointerdown', this.onWindowPointerDown, true);
 
     this.canvas.addEventListener('pointermove', (ev) => {
@@ -1017,9 +1482,10 @@ export class GameApp {
       this.pointerInside = true;
     });
     this.canvas.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 && ev.button !== 2) return;
       this.blurActiveControl();
-      this.mouseDown = true;
+      if (ev.button === 0) this.mouseDown = true;
+      else this.chargeHeld = true;
       this.pointerInside = true;
       const rect = this.canvas.getBoundingClientRect();
       this.mouseCss.x = ev.clientX - rect.left;
@@ -1031,7 +1497,7 @@ export class GameApp {
       this.pointerInside = false;
     });
     this.canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
-    // 鼠标滚轮缩放地图视角（1.0× ～ 2.4×，每档 1.18 倍）：只响应指针在战场内滚动
+    // 鼠标滚轮缩放地图视角（1.0× ～ 2.4×，每档 1.09 倍）：只响应指针在战场内滚动
     this.canvas.addEventListener(
       'wheel',
       (ev) => {
@@ -1056,7 +1522,7 @@ export class GameApp {
 
     this.mapSelect.addEventListener('change', () => {
       const value = this.mapSelect.value;
-      if (isBiomePresetId(value)) this.loadMap(value);
+      if (isBiomePresetId(value)) void this.reloadMapAsync(value);
       this.blurActiveControl();
     });
     this.profileSelect.addEventListener('change', () => {
@@ -1065,7 +1531,7 @@ export class GameApp {
       this.blurActiveControl();
     });
     this.resetBtn.addEventListener('click', () => {
-      this.resetBattle();
+      void this.resetBattleWithFeedback();
       this.blurActiveControl();
     });
     this.pauseBtn.addEventListener('click', () => {
@@ -1087,6 +1553,8 @@ export class GameApp {
         this.audio.outcome.stopAll();
         this.audio.wall.stopAll();
         this.audio.tankCombat.stopAll();
+        this.audio.star.stopAll();
+        this.audio.detector.stopAll();
         this.audio.mapMusic.stop();
         this.battleMusic?.pause();
       }
@@ -1105,11 +1573,13 @@ export class GameApp {
     });
     this.texMapCheck.addEventListener('change', () => {
       this.texturedMapEnabled = this.texMapCheck.checked;
+      // 底图风格切换后远景也要换成对应风格
+      this.mapBackdrop = null;
       this.mapBase = this.renderMapBaseCanvas();
       this.blurActiveControl();
     });
     this.battleMusicSelect.addEventListener('change', () => {
-      this.setBattleMusic(this.battleMusicSelect.value);
+      this.syncBattleMusicForMap();
       this.blurActiveControl();
     });
   }
@@ -1125,34 +1595,66 @@ export class GameApp {
     this.ensureAudio();
   };
 
-  private readonly onWindowPointerUp = (): void => {
+  private readonly onWindowPointerUp = (ev: PointerEvent): void => {
+    if (!this.active) return;
+    if (ev.button === 0) this.mouseDown = false;
+    if (ev.button === 2) this.chargeHeld = false;
+  };
+
+  private readonly onWindowPointerCancel = (): void => {
     if (!this.active) return;
     this.mouseDown = false;
+    this.chargeHeld = false;
   };
+
+  /** 按住 Alt 呼出系统鼠标指针，松开恢复隐藏 */
+  private setAltCursor(visible: boolean): void {
+    if (this.altCursorVisible === visible) return;
+    this.altCursorVisible = visible;
+    document.body.classList.toggle('ta-cursor-hidden', !visible);
+  }
 
   private readonly onBlur = (): void => {
     this.pressed.clear();
     this.mouseDown = false;
+    this.chargeHeld = false;
+    this.setAltCursor(false);
   };
 
   private readonly onKeyDown = (ev: KeyboardEvent): void => {
-    if (!this.active || isEditableTarget(ev.target)) return;
+    if (!this.active) return;
+    if (ev.key === 'Alt') {
+      this.setAltCursor(true);
+      ev.preventDefault();
+      return;
+    }
+    if (isEditableTarget(ev.target)) return;
     if (ev.code === 'Space' || ev.code.startsWith('Arrow')) ev.preventDefault();
     this.pressed.add(ev.code);
     this.ensureAudio();
     if (ev.repeat) return;
-    if (ev.code === 'KeyR') this.resetBattle();
+    if (ev.code === 'KeyR') void this.resetBattleWithFeedback();
     else if (ev.code === 'KeyP') this.togglePause();
   };
 
   private readonly onKeyUp = (ev: KeyboardEvent): void => {
     if (!this.active) return;
+    if (ev.key === 'Alt') {
+      this.setAltCursor(false);
+      ev.preventDefault();
+      return;
+    }
     this.pressed.delete(ev.code);
   };
 
   private resetBattle(): void {
     if (this.online) return;
     this.sim.reset();
+    // 探测视野是战斗中的临时查看状态，重开时自动关闭
+    this.detectorVisionOpen = false;
+    this.detectorVisionKeyHeld = false;
+    this.audio?.detector.stopAll();
+    this.resetDetectorAudioTracking();
     // 重置后恢复被炸毁的墙体 / 清除弹痕与残骸贴花：重新渲染地图底图
     this.wallFx.reset();
     this.wallDamageLevels.clear();
@@ -1165,14 +1667,16 @@ export class GameApp {
     this.triggerDeployFx();
   }
 
-  /** 战斗开始 / 重置：双方停机坪播放「加入战斗」部署入场序列 + 顶部 ENGAGE 横幅 */
+  /** 战斗开始 / 重置：全部单位停机坪播放「加入战斗」部署入场序列 + 顶部 ENGAGE 横幅 */
   private triggerDeployFx(): void {
-    const p = this.sim.playerSim;
-    const e = this.sim.enemySim;
-    this.spawnSequences = [
-      { kind: 'deploy', side: 'player', x: p.x, y: p.y, age: 0, life: SPAWN_FEEDBACK.deploySequenceLife },
-      { kind: 'deploy', side: 'enemy', x: e.x, y: e.y, age: 0, life: SPAWN_FEEDBACK.deploySequenceLife },
-    ];
+    this.spawnSequences = this.sim.units.map((unit) => ({
+      kind: 'deploy' as const,
+      side: unit.side,
+      x: unit.spawn.x,
+      y: unit.spawn.y,
+      age: 0,
+      life: SPAWN_FEEDBACK.deploySequenceLife,
+    }));
     this.spawnBanner = { kind: 'deploy', age: 0, life: SPAWN_FEEDBACK.deployBannerLife };
   }
 
@@ -1196,6 +1700,8 @@ export class GameApp {
       audio.outcome.unlock(),
       audio.wall.unlock(),
       audio.tankCombat.unlock(),
+      audio.star.unlock(),
+      audio.detector.unlock(),
       audio.mapMusic.unlock(),
     ])
       .then(() => {
@@ -1219,6 +1725,8 @@ export class GameApp {
         outcome: new OutcomeAudioPlayer(),
         wall: new WallAudioPlayer(),
         tankCombat: new TankCombatAudioPlayer(),
+        star: new StarAudioPlayer(),
+        detector: new DetectorAudioPlayer(),
         mapMusic: new MapMusicPlayer({ volume: 0.42 }),
       };
     }
@@ -1235,15 +1743,17 @@ export class GameApp {
     this.audio.outcome.setMasterVolume(OUTCOME_GAME_MIX.masterVolume * volume);
     this.audio.wall.setMasterVolume(0.85 * volume);
     this.audio.tankCombat.setMasterVolume(0.85 * volume);
+    this.audio.star.setMasterVolume(0.82 * volume);
+    this.audio.detector.setMasterVolume(0.78 * volume);
     this.audio.mapMusic.setVolume(0.42 * volume);
     if (this.battleMusic) this.battleMusic.volume = clamp(0.5 * volume, 0, 1);
   }
 
-  /** 同步地图环境音乐：音效开启且已解锁时播放当前地图曲目（切图自动淡入淡出） */
+  /** 同步地图环境音乐：音效开启且已解锁且未选战斗音乐时播放当前地图曲目（切图自动淡入淡出） */
   private syncMapMusic(): void {
     const audio = this.audio;
     if (!audio || !this.audioUnlocked) return;
-    if (!this.soundEnabled) {
+    if (!this.soundEnabled || this.battleTrackId) {
       audio.mapMusic.stop();
       return;
     }
@@ -1253,16 +1763,9 @@ export class GameApp {
     });
   }
 
-  /** 切换战斗音乐（空字符串 = 关闭）；使用 public/assets/maps/battle-redesign 下的烘焙 WAV 循环播放 */
-  private setBattleMusic(id: string): void {
-    if (!id) {
-      this.battleTrackId = '';
-      if (this.battleMusic) {
-        this.battleMusic.pause();
-        this.battleMusic.removeAttribute('src');
-      }
-      return;
-    }
+  /** 确保战斗音乐 Audio 元素与当前曲目已就绪（仅在音频解锁后调用，避免首屏预下载） */
+  private ensureBattleMusicSource(): void {
+    if (!this.battleTrackId) return;
     if (!this.battleMusic) {
       const el = new Audio();
       el.loop = true;
@@ -1270,17 +1773,38 @@ export class GameApp {
       el.volume = this.soundEnabled ? 0.5 : 0;
       this.battleMusic = el;
     }
-    if (this.battleTrackId !== id) {
-      this.battleTrackId = id;
-      this.battleMusic.src = `./assets/maps/battle-redesign/${id}.wav`;
+    if (this.battleTrackSrcId !== this.battleTrackId) {
+      this.battleTrackSrcId = this.battleTrackId;
+      this.battleMusic.src = `./assets/maps/battle-redesign/${this.battleTrackId}.wav`;
       this.battleMusic.currentTime = 0;
     }
-    this.applyMasterVolumes();
-    if (this.soundEnabled) {
-      void this.battleMusic.play().catch(() => {
-        // 浏览器未允许自动播放时等待下一次用户点击（ensureAudio 会再次尝试）
-      });
+  }
+
+  /** 切换战斗音乐（空字符串 = 关闭）；使用 public/assets/maps/battle-redesign 下的烘焙音频循环播放 */
+  private setBattleMusic(id: string): void {
+    if (!id) {
+      this.battleTrackId = '';
+      this.battleTrackSrcId = '';
+      if (this.battleMusic) {
+        this.battleMusic.pause();
+        this.battleMusic.removeAttribute('src');
+      }
+      this.syncMapMusic();
+      return;
     }
+    this.battleTrackId = id;
+    // 首次进入战场时用户尚未交互：只记录曲目，等音频解锁后再加载资源并播放
+    if (!this.audioUnlocked || !this.soundEnabled) {
+      this.syncMapMusic();
+      return;
+    }
+    this.ensureBattleMusicSource();
+    this.applyMasterVolumes();
+    void this.battleMusic?.play().catch(() => {
+      // 浏览器未允许自动播放时等待下一次用户点击（ensureAudio 会再次尝试）
+    });
+    // 战斗音乐接管后停掉地图环境音乐，避免两层音乐叠放
+    this.syncMapMusic();
   }
 
   /** 同步战斗音乐：音效开启且已解锁时，若已选曲目则播放 */
@@ -1290,10 +1814,10 @@ export class GameApp {
       this.battleMusic?.pause();
       return;
     }
-    if (this.battleMusic && this.battleTrackId) {
-      this.applyMasterVolumes();
-      void this.battleMusic.play().catch(() => {});
-    }
+    if (!this.battleTrackId) return;
+    this.ensureBattleMusicSource();
+    this.applyMasterVolumes();
+    void this.battleMusic?.play().catch(() => {});
   }
 
   private voiceKey(slotIndex: number): string {
@@ -1315,6 +1839,12 @@ export class GameApp {
   }
 
   private updateAudio(fireHeld: boolean): void {
+    // 反向换挡音效：在顿挫物理进入新一次换挡的当帧触发一次，与视觉表现同帧
+    const reverseShift = this.sim.playerSim.reverseShift;
+    const reverseShiftPhase = reverseShift?.phase ?? null;
+    const shiftStarted = reverseShift !== undefined && this.lastReverseShiftPhase === null;
+    this.lastReverseShiftPhase = reverseShiftPhase;
+
     if (!this.audioUnlocked || !this.soundEnabled || !this.audio) return;
     const audio = this.audio;
     const sim = this.sim;
@@ -1341,6 +1871,10 @@ export class GameApp {
       armorLevel: player.armorLevel,
     };
     audio.chassis.setDrive(chassisId, true, motion);
+    if (shiftStarted) {
+      // 反向换挡：动力源卸扭下沉 → 传动接合回弹（与顿挫物理/视觉同一拍）
+      audio.chassis.trigger(chassisId, 'shift', reverseShift?.command ?? 1, motion);
+    }
 
     for (const turret of player.turrets) {
       const ts = sim.playerSim.turrets.find((t) => t.slotIndex === turret.slotIndex);
@@ -1353,6 +1887,79 @@ export class GameApp {
     }
   }
 
+  private detectorAudioStateOf(key: TankKey): { phase: DetectorPhase; contactCount: number; lastScanAt: number; locked: boolean } {
+    let state = this.detectorAudioState[key];
+    if (!state) {
+      state = { phase: 'ready', contactCount: 0, lastScanAt: -10, locked: false };
+      this.detectorAudioState[key] = state;
+    }
+    return state;
+  }
+
+  /** 重置探测器音效跟踪（重开 / 换装 / 读档后） */
+  private resetDetectorAudioTracking(): void {
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const state = this.detectorAudioStateOf(key);
+      state.phase = 'ready';
+      state.contactCount = 0;
+      state.lastScanAt = -10;
+      state.locked = false;
+    }
+  }
+
+  /** 敌方探测器音效按距离衰减；玩家自身固定清晰 */
+  private detectorAudioGain(key: TankKey): number {
+    const unit = this.sim.findUnit(key);
+    if (!unit) return 0.2;
+    if (unit.isPlayer) return 0.9;
+    const dist = Math.hypot(this.sim.playerSim.x - unit.sim.x, this.sim.playerSim.y - unit.sim.y);
+    return clamp(0.48 - dist * 0.0038, 0.08, 0.42);
+  }
+
+  /** 探测器音效：phase 沿 / 接触数 / 扫描节拍 / 蓄力锁定沿 */
+  private updateDetectorAudio(): void {
+    if (!this.audio || !this.audioUnlocked || !this.soundEnabled || this.paused || !this.sim.player.alive) return;
+    const audio = this.audio.detector;
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const tank = this.unitOf(key).tank;
+      const det = tank.detector;
+      const state = this.detectorAudioStateOf(key);
+      if (!tank.alive || !det || !isDetectorOperational(det.state) || !det.frame) {
+        state.phase = 'ready';
+        state.contactCount = 0;
+        state.locked = false;
+        continue;
+      }
+      const frame = det.frame;
+      const gain = this.detectorAudioGain(key);
+      if (frame.phase !== state.phase) {
+        if (state.phase === 'ready' && frame.phase === 'active') {
+          audio.playStart(det.kind, gain);
+          state.lastScanAt = this.sim.simTime;
+        } else if (state.phase === 'active' && frame.phase !== 'active') {
+          audio.playStop(det.kind, gain);
+        } else if (state.phase === 'cooldown' && frame.phase === 'ready') {
+          audio.playReady(gain * 0.7);
+        }
+        state.phase = frame.phase;
+      }
+      if (frame.phase === 'active') {
+        const interval = det.kind === 'infrared' ? 0.55 : 0.8;
+        if (this.sim.simTime - state.lastScanAt >= interval) {
+          audio.playScan(det.kind, gain * 0.42);
+          state.lastScanAt = this.sim.simTime;
+        }
+        if (frame.contacts.length > state.contactCount) {
+          audio.playContact(det.kind, gain * 0.82);
+        }
+      }
+      state.contactCount = frame.contacts.length;
+      const locked = tank.chargeLock !== null;
+      if (locked && !state.locked) audio.playLock(gain * 0.75);
+      state.locked = locked;
+    }
+  }
+
   /* ───────────────────────── 主循环 ───────────────────────── */
 
   private readonly tick = (now: number): void => {
@@ -1361,28 +1968,50 @@ export class GameApp {
     this.lastTime = now;
     const dt = clamp(rawDt, 0, 0.05);
     if (rawDt > 1e-4) this.fps = this.fps * 0.92 + (1 / rawDt) * 0.08;
-
-    this.resizeCanvas();
+    // 帧率不足时自动降低渲染分辨率（画布尺寸由 ResizeObserver 维护，不再每帧读取布局）
+    this.adaptRenderQuality(dt);
 
     const intent = resolveChassisIntent(this.pressed, this.bindings, 'wasd');
     this.lastIntent = intent;
     const fireHeld = this.mouseDown || this.pressed.has(this.bindings.fire);
+    // 蓄力键：右键（鼠标）或 C（键盘），与普通开火键相互独立
+    const chargeHeld = this.chargeHeld || this.pressed.has('KeyC');
     // 探测器键统一走操控方案绑定（默认 F，可在操控展示台改键）；留空表示未绑定
     const detectorKey = this.bindings.detector;
     const detectorHeld = detectorKey !== '' && this.pressed.has(detectorKey);
+    // 探测视野键（默认 V）：按一下打开 / 再按一下关闭；无探测器或阵亡时自动关闭
+    const detectorVisionKey = this.bindings.detectorVision;
+    const detectorVisionHeld = detectorVisionKey !== '' && this.pressed.has(detectorVisionKey);
+    const detectorVisionWasOpen = this.detectorVisionOpen;
+    if (detectorVisionHeld && !this.detectorVisionKeyHeld && !this.paused) {
+      if (this.sim.player.alive && this.sim.player.detector) {
+        this.detectorVisionOpen = !this.detectorVisionOpen;
+      }
+    }
+    this.detectorVisionKeyHeld = detectorVisionHeld;
+    if (
+      !this.sim.player.alive ||
+      !this.sim.player.detector ||
+      !isDetectorOperational(this.sim.player.detector.state)
+    ) {
+      this.detectorVisionOpen = false;
+    }
+    if (this.detectorVisionOpen !== detectorVisionWasOpen && this.sim.player.detector) {
+      if (this.audio && this.audioUnlocked && this.soundEnabled) {
+        if (this.detectorVisionOpen) this.audio.detector.playVisionEnter(0.8);
+        else this.audio.detector.playVisionExit(0.6);
+      }
+    }
 
     if (!this.paused) {
-      const cellPx = CELL * this.zoom;
-      const mouseAim = this.pointerInside
-        ? { x: this.cam.x + this.mouseCss.x / cellPx, y: this.cam.y + this.mouseCss.y / cellPx }
-        : null;
-      this.mouseWorld.x = this.cam.x + this.mouseCss.x / cellPx;
-      this.mouseWorld.y = this.cam.y + this.mouseCss.y / cellPx;
+      this.refreshMouseWorld();
+      const mouseAim = this.pointerInside ? { x: this.mouseWorld.x, y: this.mouseWorld.y } : null;
       if (this.online) {
         this.online.tick(dt, {
           intent,
           mouseAim,
           fireHeld,
+          chargeHeld,
           detectorHeld,
         });
       } else {
@@ -1391,6 +2020,7 @@ export class GameApp {
           chassisIntent: intent,
           mouseAim,
           fireHeld,
+          chargeHeld,
           enemyFire: this.enemyFireCheck.checked,
           detectorHeld,
         });
@@ -1400,26 +2030,48 @@ export class GameApp {
     }
     // 镜头与视角缩放（暂停时也允许平滑缩放 / 回到默认视野）
     this.updateCamera(dt, intent, fireHeld, detectorHeld);
+    // 视角逐档旋转后重新换算鼠标世界坐标，保证准星始终贴住鼠标并随地图一起旋转
+    this.refreshMouseWorld();
 
     this.updateAudio(fireHeld);
+    this.updateDetectorAudio();
     this.render();
+    this.markFirstFrame();
     // 雷达小地图独立于暂停状态持续推进，保证扫描动画持续运行
     this.updateMinimap(dt);
 
     this.uiAccum += dt;
-    if (this.uiAccum >= 0.1) {
+    if (this.uiAccum >= 0.25) {
       this.uiAccum = 0;
-      this.updateReadout();
+      // 调试读数面板默认隐藏：不可见时跳过整段长文本构建，省下每帧 GC 压力
+      if (this.readoutEl.offsetParent !== null) this.updateReadout();
     }
 
     this.rafId = requestAnimationFrame(this.tick);
   };
 
-  private resizeCanvas(): void {
+  /** 帧率过低时逐档降低渲染倍率（最低 0.75×），恢复流畅后逐档回到 1× */
+  private adaptRenderQuality(dt: number): void {
+    this.qualityCooldown -= dt;
+    if (this.qualityCooldown > 0) return;
+    this.qualityCooldown = 2;
+    if (this.fps < 48 && this.renderQuality > 0.75) {
+      this.renderQuality = Math.max(0.75, this.renderQuality - 0.125);
+      this.resizeCanvas(true);
+    } else if (this.fps > 57 && this.renderQuality < 1) {
+      this.renderQuality = Math.min(1, this.renderQuality + 0.125);
+      this.resizeCanvas(true);
+    }
+  }
+
+  private resizeCanvas(force = false): void {
     const rect = this.canvas.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect.width));
     const h = Math.max(240, Math.floor(rect.height));
-    this.dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const baseDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.max(0.75, baseDpr * this.renderQuality);
+    if (!force && w === this.viewW && h === this.viewH && Math.abs(dpr - this.dpr) < 1e-3) return;
+    this.dpr = dpr;
     this.viewW = w;
     this.viewH = h;
     const bw = Math.round(w * this.dpr);
@@ -1428,13 +2080,43 @@ export class GameApp {
       this.canvas.width = bw;
       this.canvas.height = bh;
     }
-    // 小地图保持固定的默认视野比例（不随主地图视角缩放变化）
+    // 小地图与大地图同步（视野尺寸随缩放变化）
     this.syncMinimapViewport();
   }
 
-  /** 小地图固定视野：按 1.0× 默认视野的宽高比与尺寸计算，不随主地图缩放变化 */
+  /** 小地图视野与大地图同步：随滚轮缩放一起变化 */
   private syncMinimapViewport(): void {
-    this.minimap.setViewport(this.viewW / CELL, this.viewH / CELL);
+    this.minimap.setViewport(this.viewW / (CELL * this.zoom), this.viewH / (CELL * this.zoom));
+  }
+
+  /** 开始一段平滑缩放动画：距离越远时长越长，起步 / 收尾由缓动曲线放缓 */
+  private startZoomAnimation(to: number): void {
+    const from = this.zoom;
+    if (Math.abs(to - from) < 1e-6) {
+      this.zoom = to;
+      this.zoomAnimTo = to;
+      this.zoomAnimating = false;
+      return;
+    }
+    const distance = Math.abs(Math.log(to / from));
+    const perStepLog = Math.max(1e-6, Math.log(CAMERA_WHEEL_STEP));
+    this.zoomAnimFrom = from;
+    this.zoomAnimTo = to;
+    this.zoomAnimElapsed = 0;
+    this.zoomAnimDuration = Math.min(
+      ZOOM_ANIM_MAX_TIME,
+      ZOOM_ANIM_BASE_TIME + ZOOM_ANIM_PER_STEP_TIME * (distance / perStepLog),
+    );
+    this.zoomAnimating = true;
+  }
+
+  /** 立即停止缩放动画（切图 / 重置 / 阵亡运镜时调用） */
+  private stopZoomAnimation(): void {
+    this.zoomAnimating = false;
+    this.zoomAnimFrom = this.zoom;
+    this.zoomAnimTo = this.targetZoom;
+    this.zoomAnimElapsed = 0;
+    this.zoomAnimDuration = 0;
   }
 
   /**
@@ -1463,6 +2145,7 @@ export class GameApp {
       intent.drive !== 0 ||
       intent.turn !== 0 ||
       fireHeld ||
+      this.chargeHeld ||
       detectorHeld ||
       Math.abs(ps.hullV) > 0.08 ||
       Math.abs(ps.hullOmega) > 0.03 ||
@@ -1487,25 +2170,71 @@ export class GameApp {
     }
 
     this.targetZoom = clamp(this.targetZoom, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM);
-    const zoomRate = this.zoomAutoReturn ? 6 : 14;
-    const diff = this.targetZoom - this.zoom;
-    if (Math.abs(diff) < 0.0015) {
-      this.zoom = this.targetZoom;
-    } else {
-      this.zoom += diff * (1 - Math.exp(-zoomRate * dt));
+    // 目标变了就重新起一段平滑动画；整体速度放慢，起步 / 收尾由缓动曲线压慢
+    if (
+      Math.abs(this.targetZoom - this.zoomAnimTo) > 1e-6 ||
+      (!this.zoomAnimating && Math.abs(this.targetZoom - this.zoom) > 1e-6)
+    ) {
+      this.startZoomAnimation(this.targetZoom);
+    }
+    if (this.zoomAnimating) {
+      this.zoomAnimElapsed += dt;
+      const t = clamp(this.zoomAnimElapsed / Math.max(1e-6, this.zoomAnimDuration), 0, 1);
+      const eased = smoothZoomEase(t);
+      this.zoom = this.zoomAnimFrom * Math.pow(this.zoomAnimTo / this.zoomAnimFrom, eased);
+      if (t >= 1) {
+        this.zoom = this.zoomAnimTo;
+        this.zoomAnimating = false;
+      }
     }
     if (this.zoomAutoReturn && this.zoom <= CAMERA_DEFAULT_ZOOM + 0.0015) {
       this.zoom = CAMERA_DEFAULT_ZOOM;
       this.zoomAutoReturn = false;
     }
+    // 小地图与大地图共用同一缩放倍率
+    this.syncMinimapViewport();
 
     const viewCellsW = this.viewW / (CELL * this.zoom);
     const viewCellsH = this.viewH / (CELL * this.zoom);
-    const tx = this.clampCamAxis(focus.x - viewCellsW / 2, this.map.width, viewCellsW);
-    const ty = this.clampCamAxis(focus.y - viewCellsH / 2, this.map.height, viewCellsH);
-    const k = 1 - Math.exp(-8 * dt);
-    this.cam.x += (tx - this.cam.x) * k;
-    this.cam.y += (ty - this.cam.y) * k;
+    // 视野中心始终锁定玩家：缩放 / 平移都以坦克为原点，不因地图边界产生偏移
+    this.cam.x = focus.x - viewCellsW / 2;
+    this.cam.y = focus.y - viewCellsH / 2;
+
+    // 视角方向：世界层旋转，让玩家车头始终指向屏幕上方；按 5° 档位逐档追赶，制造机械顿挫
+    if (!playerDead) {
+      const targetViewAngle = this.viewAngleTarget();
+      const angleDelta = Math.atan2(
+        Math.sin(targetViewAngle - this.viewAngle),
+        Math.cos(targetViewAngle - this.viewAngle),
+      );
+      this.viewAngleHold = Math.max(0, this.viewAngleHold - dt);
+      if (Math.abs(angleDelta) <= 1e-4) {
+        this.viewAngle = targetViewAngle;
+        this.viewAngleHold = 0;
+      } else if (this.viewAngleHold <= 0) {
+        const step = Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), VIEW_ANGLE_STEP);
+        this.viewAngle += step;
+        this.viewAngleHold = VIEW_ANGLE_HOLD;
+      }
+    }
+  }
+
+  /** 车头朝上对应的目标视角角 */
+  private viewAngleTarget(): number {
+    return -Math.PI / 2 - this.sim.playerSim.hullAngle;
+  }
+
+  /** 根据当前镜头旋转 / 缩放刷新鼠标指向的世界格坐标 */
+  private refreshMouseWorld(): void {
+    const cellPx = CELL * this.zoom;
+    const camCenterX = this.cam.x + this.viewW / (2 * cellPx);
+    const camCenterY = this.cam.y + this.viewH / (2 * cellPx);
+    const screenDx = this.mouseCss.x - this.viewW / 2;
+    const screenDy = this.mouseCss.y - this.viewH / 2;
+    const cos = Math.cos(-this.viewAngle);
+    const sin = Math.sin(-this.viewAngle);
+    this.mouseWorld.x = camCenterX + (screenDx * cos - screenDy * sin) / cellPx;
+    this.mouseWorld.y = camCenterY + (screenDx * sin + screenDy * cos) / cellPx;
   }
 
   /** 阵亡瞬间：记录直升机航拍的起点（当前镜头中心）与终点（己方基地停机坪），冻结普通跟随 / 缩放 */
@@ -1527,6 +2256,7 @@ export class GameApp {
     this.targetZoom = this.zoom;
     this.zoomIdle = 0;
     this.zoomHold = 0;
+    this.stopZoomAnimation();
   }
 
   /**
@@ -1588,8 +2318,11 @@ export class GameApp {
     const focus = this.sim.player.alive ? this.sim.playerSim : this.sim.baseBattle.getSpawn('player');
     const viewCellsW = this.viewW / (CELL * this.zoom);
     const viewCellsH = this.viewH / (CELL * this.zoom);
-    this.cam.x = this.clampCamAxis(focus.x - viewCellsW / 2, this.map.width, viewCellsW);
-    this.cam.y = this.clampCamAxis(focus.y - viewCellsH / 2, this.map.height, viewCellsH);
+    this.cam.x = focus.x - viewCellsW / 2;
+    this.cam.y = focus.y - viewCellsH / 2;
+    // 立即对齐玩家朝向：车头朝屏幕上方
+    this.viewAngle = this.viewAngleTarget();
+    this.viewAngleHold = 0;
   }
 
   /* ───────────────────────── 事件 → 视觉/音频反馈 ───────────────────────── */
@@ -1601,13 +2334,88 @@ export class GameApp {
           this.sparks.push({ x: ev.x, y: ev.y, age: 0, life: 0.09, color: '#fef08a', size: 5 });
           this.spawnConvergeFx(ev.owner, ev.slotIndex);
           break;
+        case 'chargeRelease': {
+          const ownerTank = this.unitOf(ev.owner).tank;
+          const ownerTurret = ownerTank.turrets.find((t) => t.slotIndex === ev.slotIndex);
+          const spec = getTurretChargeSpec(ev.weaponId);
+          if (spec) {
+            // 蓄力齐射：每座炮塔的炮口都由 chargeArt 绘制独立弹种爆闪（无音频）
+            this.chargeBursts.push({
+              x: ev.x,
+              y: ev.y,
+              angle: this.sim.weaponFiringAngle(ev.owner, ev.slotIndex),
+              scale: ownerTurret?.sizeScale ?? 1,
+              shots: ev.shots,
+              visual: spec.visual,
+              accent: weaponAccentColor(ev.weaponId),
+              seed: ev.slotIndex * 31 + ev.shots + (this.sideOf(ev.owner) === 'player' ? 0 : 17),
+              age: 0,
+              life: CHARGE_ART_MODEL.releaseLife + Math.min(0.18, ev.shots * 0.005),
+            });
+          }
+          if (this.sideOf(ev.owner) === 'player') {
+            // 齐射释放：保留轻量金色火星与短促镜头冲击（真实炮口火光由 chargeArt 负责）
+            this.sparks.push({ x: ev.x, y: ev.y, age: 0, life: 0.16, color: '#fbbf24', size: 9 });
+            this.addCamShake(0.06 + Math.min(0.1, ev.shots * 0.015), 0.16);
+          }
+          break;
+        }
+        case 'chargeStart':
+        case 'chargeReady':
+          break;
         case 'reloadStart':
-          if (ev.owner === 'player' && this.audio && this.audioUnlocked && this.soundEnabled) {
-            const turret = this.sim.player.turrets.find((t) => t.slotIndex === ev.slotIndex);
-            this.audio.turret.triggerReload(
-              this.voiceKey(ev.slotIndex),
-              turret?.turretSpec ?? ev.reloadTime,
-            );
+          if (ev.owner === 'player') {
+            this.reloadCueStages.delete(ev.slotIndex);
+            // 换弹开始：鼠标处换弹转圈的入场顿挫 + 极轻镜头震动（远小于开炮后坐）
+            this.reloadStartFx = { slotIndex: ev.slotIndex, age: 0, life: RELOAD_FEEDBACK.startPopLife };
+            this.addCamShake(RELOAD_FEEDBACK.startShake, RELOAD_FEEDBACK.startShakeLife);
+            // 炮塔位置冒出一小股枪烟（纯程序化美术，无音频）
+            this.spawnReloadSmoke(ev.slotIndex, 0.7);
+            if (this.audio && this.audioUnlocked && this.soundEnabled) {
+              const turret = this.sim.player.turrets.find((t) => t.slotIndex === ev.slotIndex);
+              // 用实战生效的换弹时长 / 弹匣容量驱动现有炮塔换弹长音：
+              // 副武器协同惩罚、星阶加速会改变实际 reloadTime，音效必须与 reloadLeft 同拍，
+              // 才能让开闩、推弹、闭锁声与画面同步。
+              this.audio.turret.triggerReload(
+                this.voiceKey(ev.slotIndex),
+                turret?.turretSpec
+                  ? {
+                      ...turret.turretSpec,
+                      reloadTime: ev.reloadTime,
+                      ...(turret.weapon
+                        ? { magazineSize: turret.weapon.magazineSize, fireInterval: turret.weapon.fireInterval }
+                        : {}),
+                    }
+                  : ev.reloadTime,
+              );
+            }
+          }
+          break;
+        case 'reloadEnd':
+          if (ev.owner === 'player') {
+            this.reloadCueStages.delete(ev.slotIndex);
+            // 换弹完成：上膛小顿挫（鼠标处扩散环 + 更轻的一次镜头回弹）
+            this.reloadDoneFx = { age: 0, life: RELOAD_FEEDBACK.donePopLife };
+            this.addCamShake(RELOAD_FEEDBACK.endShake, RELOAD_FEEDBACK.endShakeLife);
+            // 炮塔位置少量上膛火花 + 余烟（纯程序化美术，无音频）
+            const reloadPivot = turretPivotWorld(this.sim.player, this.sim.playerSim, ev.slotIndex);
+            for (let i = 0; i < 4; i += 1) {
+              const a = -Math.PI / 2 + (i - 1.5) * 0.8;
+              const d = 0.18 + Math.random() * 0.35;
+              this.sparks.push({
+                x: reloadPivot.x + Math.cos(a) * d,
+                y: reloadPivot.y + Math.sin(a) * d,
+                age: 0,
+                life: 0.16 + Math.random() * 0.12,
+                color: i % 2 === 0 ? '#fef3c7' : '#fbbf24',
+                size: 2 + Math.random() * 2,
+              });
+            }
+            this.spawnReloadSmoke(ev.slotIndex, 0.5);
+            // 与闭锁闪光同步的轻量闭锁落座提示音（复用现有炮塔音频链与金属音色）
+            if (this.audio && this.audioUnlocked && this.soundEnabled) {
+              this.audio.turret.triggerReloadCue(this.voiceKey(ev.slotIndex), 'lock');
+            }
           }
           break;
         case 'hitWall': {
@@ -1745,7 +2553,7 @@ export class GameApp {
             centerX: turretPlacement.center.x,
             centerY: turretPlacement.center.y,
           });
-          if (ev.target === 'enemy') {
+          if (this.sideOf(ev.target) === 'enemy') {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyedNow));
           }
           if (ev.damage > 0) {
@@ -1803,10 +2611,10 @@ export class GameApp {
           const dmg = Math.round(ev.damage);
           const penetrated = ev.damage > 0;
           // 受击美术：爆点贴图（击穿暖色 / 未击穿冷色）+ 坦克闪白；我方受击追加方向指示 / 红晕 / 镜头震动
-          const attackerSim = ev.target === 'enemy' ? this.sim.playerSim : this.sim.enemySim;
+          const attackerSim = this.sideOf(ev.target) === 'enemy' ? this.sim.playerSim : this.sim.enemySim;
           const incomingAngle = Math.atan2(ev.y - attackerSim.y, ev.x - attackerSim.x);
           this.spawnHitFeedback(hitImpactKindFor(ev.penetrated, ev.blocked), ev.x, ev.y, incomingAngle, ev.target, penetrated);
-          if (ev.target === 'enemy') {
+          if (this.sideOf(ev.target) === 'enemy') {
             // 玩家炮弹命中敌方坦克：准星处弹出命中标记（击毁 > 击穿 > 未击穿）
             this.spawnHitMarker(hitMarkerKindFor(penetrated, ev.hpAfter <= 0));
           }
@@ -1834,7 +2642,7 @@ export class GameApp {
           if (this.audio && this.audioUnlocked && this.soundEnabled) {
             this.audio.tankCombat.playHit(
               { penetrating: ev.damage > 0, damage: ev.damage },
-              ev.target === 'player' ? 0.92 : 0.8,
+              this.sideOf(ev.target) === 'player' ? 0.92 : 0.8,
             );
           }
           break;
@@ -1847,11 +2655,11 @@ export class GameApp {
             radius: ev.radius,
             age: 0,
             life: EXPLOSION_ART_DURATION,
-            side: ev.owner,
+            side: this.sideOf(ev.owner),
           });
           this.scorches.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0, life: 9 });
-          this.addCamShake(HIT_FEEDBACK.shakeExplode * (ev.owner === 'player' ? 1 : 0.72));
-          if (ev.owner === 'player') {
+          this.addCamShake(HIT_FEEDBACK.shakeExplode * (this.sideOf(ev.owner) === 'player' ? 1 : 0.72));
+          if (this.sideOf(ev.owner) === 'player') {
             this.damageVignette = Math.max(this.damageVignette, HIT_FEEDBACK.vignetteLife * 1.4);
           }
           for (let i = 0; i < 36; i += 1) {
@@ -1869,8 +2677,8 @@ export class GameApp {
           this.floats.push({
             x: ev.x,
             y: ev.y - 1.5,
-            text: ev.owner === 'player' ? '玩家核心殉爆!' : '敌方核心殉爆!',
-            color: ev.owner === 'player' ? '#fb7185' : '#34d399',
+            text: this.sideOf(ev.owner) === 'player' ? '玩家核心殉爆!' : '敌方核心殉爆!',
+            color: this.sideOf(ev.owner) === 'player' ? '#fb7185' : '#34d399',
             age: 0,
             life: 1.4,
             big: true,
@@ -1878,7 +2686,7 @@ export class GameApp {
           if (this.audio && this.audioUnlocked && this.soundEnabled) {
             this.audio.tankCombat.playExplosion(
               { coreEnergy: ev.coreEnergy, blastRadius: ev.radius },
-              ev.owner === 'player' ? 0.98 : 0.92,
+              this.sideOf(ev.owner) === 'player' ? 0.98 : 0.92,
             );
           }
           break;
@@ -1898,7 +2706,7 @@ export class GameApp {
           if (this.audio && this.audioUnlocked && this.soundEnabled) {
             this.audio.tankCombat.playBlastHit(
               { damage: ev.damage },
-              ev.target === 'player' ? 0.9 : 0.8,
+              this.sideOf(ev.target) === 'player' ? 0.9 : 0.8,
             );
           }
           break;
@@ -1906,7 +2714,7 @@ export class GameApp {
           const dmg = Math.round(ev.damage);
           // 受击爆点贴图；玩家打敌方探测器时准星弹出命中标记
           const detImpactKind = hitImpactKindFor(ev.penetrated, ev.blocked);
-          const detAttackerSim = ev.target === 'enemy' ? this.sim.playerSim : this.sim.enemySim;
+          const detAttackerSim = this.sideOf(ev.target) === 'enemy' ? this.sim.playerSim : this.sim.enemySim;
           this.hitImpacts.push({
             kind: detImpactKind,
             x: ev.x,
@@ -1915,7 +2723,7 @@ export class GameApp {
             age: 0,
             life: hitImpactLife(detImpactKind),
           });
-          if (ev.target === 'enemy') {
+          if (this.sideOf(ev.target) === 'enemy') {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyed));
           }
           if (ev.damage > 0) {
@@ -1942,13 +2750,23 @@ export class GameApp {
           if (this.audio && this.audioUnlocked && this.soundEnabled) {
             this.audio.tankCombat.playHit(
               { penetrating: ev.damage > 0, damage: ev.damage },
-              ev.target === 'player' ? 0.5 : 0.42,
+              this.sideOf(ev.target) === 'player' ? 0.5 : 0.42,
             );
+            this.audio.detector.playHit(this.detectorAudioGain(ev.target) * 0.7);
           }
           break;
         }
         case 'detectorDestroyed': {
           const color = ev.kind === 'infrared' ? '#fbbf24' : '#22d3ee';
+          // 正式击毁爆闪（确定性碎片 / 冲击环 / 烟尘，美术：src/detectorArt）
+          this.detectorBursts.push({
+            x: ev.x,
+            y: ev.y,
+            kind: ev.kind,
+            seed: ev.x * 13.7 + ev.y * 7.3 + this.sim.simTime * 11.1,
+            age: 0,
+            life: 0.72,
+          });
           for (let i = 0; i < 14; i += 1) {
             const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
             const d = 0.3 + Math.random() * 0.8;
@@ -1964,31 +2782,34 @@ export class GameApp {
           this.floats.push({
             x: ev.x,
             y: ev.y - 1.0,
-            text: ev.target === 'player' ? '我方探测器被击毁!' : '敌方探测器被击毁!',
+            text: this.sideOf(ev.target) === 'player' ? '我方探测器被击毁!' : '敌方探测器被击毁!',
             color: '#fbbf24',
             age: 0,
             life: 1.3,
             big: true,
           });
+          if (this.audio && this.audioUnlocked && this.soundEnabled) {
+            this.audio.detector.playDestroyed(ev.kind, this.detectorAudioGain(ev.target));
+          }
           break;
         }
         case 'respawn':
           // 复活美术：停机坪 8 帧复活序列 + （玩家）顶部 REDEPLOY 横幅
           this.spawnSequences.push({
             kind: 'respawn',
-            side: ev.owner,
+            side: this.sideOf(ev.owner),
             x: ev.x,
             y: ev.y,
             age: 0,
             life: SPAWN_FEEDBACK.respawnSequenceLife,
           });
-          if (ev.owner === 'player') {
+          if (this.sideOf(ev.owner) === 'player') {
             this.spawnBanner = { kind: 'respawn', age: 0, life: SPAWN_FEEDBACK.respawnBannerLife };
           }
           this.floats.push({
             x: ev.x,
             y: ev.y - 1.5,
-            text: ev.owner === 'player' ? '玩家已重生' : '敌方已重生',
+            text: this.sideOf(ev.owner) === 'player' ? '玩家已重生' : '敌方已重生',
             color: '#34d399',
             age: 0,
             life: 1.1,
@@ -2004,6 +2825,105 @@ export class GameApp {
             age: 0,
             life: 1.2,
             big: false,
+          });
+          break;
+        case 'starSpawn':
+          // 远端星位刷星不弹屏；星本体在世界层绘制。音效按与玩家的距离衰减，并做 0.2s 节流。
+          if (this.audio && this.audioUnlocked && this.soundEnabled) {
+            if (this.sim.simTime - this.lastStarSpawnCueAt > 0.2) {
+              const distance = Math.hypot(ev.x - this.sim.playerSim.x, ev.y - this.sim.playerSim.y);
+              const gain = clamp(0.4 - distance * 0.0022, 0.1, 0.36);
+              this.audio.star.playSpawn(gain);
+              this.lastStarSpawnCueAt = this.sim.simTime;
+            }
+          }
+          break;
+        case 'starExpire':
+          break;
+        case 'starPickup': {
+          const mine = this.sideOf(ev.owner) === 'player';
+          this.starBursts.push({ x: ev.x, y: ev.y, age: 0, life: 0.55, seed: ev.level + (mine ? 0 : 2) });
+          if (!ev.overflow) this.pushStarAscension(ev.owner, ev.level, false);
+          if (this.audio && this.audioUnlocked && this.soundEnabled) {
+            const gain = mine ? 0.82 : 0.56;
+            if (ev.overflow) this.audio.star.playOverflow(mine ? 0.74 : 0.5);
+            else this.audio.star.playPickup(ev.level, gain);
+          }
+          this.floats.push({
+            x: ev.x,
+            y: ev.y - 1.1,
+            text: ev.overflow ? '★ 星辉溢出' : `★ 升星 ${ev.level}`,
+            color: mine ? '#fde047' : '#fda4af',
+            age: 0,
+            life: 1.5,
+            big: true,
+          });
+          for (let i = 0; i < 10; i += 1) {
+            const a = (i / 10) * Math.PI * 2;
+            this.sparks.push({
+              x: ev.x + Math.cos(a) * 0.4,
+              y: ev.y + Math.sin(a) * 0.4,
+              age: 0,
+              life: 0.35 + (i % 3) * 0.08,
+              color: i % 2 === 0 ? '#fde047' : '#fbbf24',
+              size: 4 + (i % 2) * 2,
+            });
+          }
+          break;
+        }
+        case 'starDrop': {
+          if (this.audio && this.audioUnlocked && this.soundEnabled) {
+            this.audio.star.playDrop(ev.stars, this.sideOf(ev.owner) === 'player' ? 0.54 : 0.42);
+          }
+          this.floats.push({
+            x: ev.x,
+            y: ev.y - 1.4,
+            text: `★ 掉落 ${ev.stars} 星（已消散）`,
+            color: '#94a3b8',
+            age: 0,
+            life: 1.4,
+            big: true,
+          });
+          for (let i = 0; i < 12; i += 1) {
+            const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+            const d = 0.5 + Math.random() * 1.2;
+            this.sparks.push({
+              x: ev.x + Math.cos(a) * d,
+              y: ev.y + Math.sin(a) * d,
+              age: 0,
+              life: 0.45 + Math.random() * 0.35,
+              color: i % 3 === 0 ? '#fde047' : '#64748b',
+              size: 4 + Math.random() * 3,
+            });
+          }
+          break;
+        }
+        case 'starOverdrive':
+          this.pushStarAscension(ev.owner, 3, true);
+          if (this.audio && this.audioUnlocked && this.soundEnabled) {
+            this.audio.star.playOverdrive(this.sideOf(ev.owner) === 'player' ? 0.84 : 0.6);
+          }
+          this.floats.push({
+            x: ev.x,
+            y: ev.y - 1.2,
+            text: `★ 星辉超载 ${Math.round(ev.duration)}s`,
+            color: this.sideOf(ev.owner) === 'player' ? '#fde047' : '#fda4af',
+            age: 0,
+            life: 1.6,
+            big: true,
+          });
+          break;
+        case 'starTransfer':
+          this.pushStarAscension(ev.to, ev.level, false);
+          if (this.audio && this.audioUnlocked && this.soundEnabled) this.audio.star.playPickup(ev.level, 0.58);
+          this.floats.push({
+            x: ev.x,
+            y: ev.y - 1.2,
+            text: `★ 队友转移 +${ev.level}`,
+            color: '#a7f3d0',
+            age: 0,
+            life: 1.6,
+            big: true,
           });
           break;
         case 'baseShot': {
@@ -2050,13 +2970,13 @@ export class GameApp {
               x: basePlacement.center.x,
               y: basePlacement.center.y - 3.0,
               text: breachText,
-              color: ev.target === 'player' ? '#fb7185' : '#fbbf24',
+              color: this.sideOf(ev.target) === 'player' ? '#fb7185' : '#fbbf24',
               age: 0,
               life: 1.35,
               big: true,
             });
           }
-          if (ev.target === 'enemy') {
+          if (this.sideOf(ev.target) === 'enemy') {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyedNow));
           }
           if (ev.damage > 0) {
@@ -2185,13 +3105,13 @@ export class GameApp {
     this.hitMarkers.push({ kind, x, y, age: 0, life: hitMarkerLife(kind) });
   }
 
-  /** 镜头震动：取剩余幅度与新增幅度的较大值，重新开始衰减 */
-  private addCamShake(amp: number): void {
+  /** 镜头震动：取剩余幅度与新增幅度的较大值，重新开始衰减（life 可选，换弹顿挫使用更短时长） */
+  private addCamShake(amp: number, life = HIT_FEEDBACK.shakeLife): void {
     const remaining =
       this.camShake.age < this.camShake.life
         ? this.camShake.amp * (1 - this.camShake.age / this.camShake.life)
         : 0;
-    this.camShake = { age: 0, life: HIT_FEEDBACK.shakeLife, amp: Math.max(remaining, amp) };
+    this.camShake = { age: 0, life, amp: Math.max(remaining, amp) };
   }
 
   private stepEffects(dt: number): void {
@@ -2218,6 +3138,34 @@ export class GameApp {
     }
     for (const sp of this.sparks) sp.age += dt;
     this.sparks = this.sparks.filter((sp) => sp.age < sp.life);
+    for (const smoke of this.reloadSmokes) smoke.age += dt;
+    this.reloadSmokes = this.reloadSmokes.filter((smoke) => smoke.age < smoke.life);
+    for (const burst of this.chargeBursts) burst.age += dt;
+    this.chargeBursts = this.chargeBursts.filter((burst) => burst.age < burst.life);
+    for (const burst of this.detectorBursts) burst.age += dt;
+    this.detectorBursts = this.detectorBursts.filter((burst) => burst.age < burst.life);
+    // 换弹进度每 1/4 的极轻棘轮咔哒（与鼠标换弹环 / 武器进度弧同步）
+    if (this.audio && this.audioUnlocked && this.soundEnabled && this.sim.player.alive) {
+      const audio = this.audio;
+      for (const turret of this.sim.player.turrets) {
+        if (!turret.weapon) continue;
+        const fireState = turret.fireState;
+        if (!fireState?.isReloading || turret.reloadLeft <= 0) {
+          this.reloadCueStages.delete(turret.slotIndex);
+          continue;
+        }
+        const stage = Math.min(3, Math.floor(fireState.reloadProgress * 4));
+        const prev = this.reloadCueStages.get(turret.slotIndex) ?? 0;
+        if (stage > prev) {
+          this.reloadCueStages.set(turret.slotIndex, stage);
+          audio.turret.triggerReloadCue(this.voiceKey(turret.slotIndex), 'tick');
+        }
+      }
+    }
+    for (const burst of this.starBursts) burst.age += dt;
+    this.starBursts = this.starBursts.filter((burst) => burst.age < burst.life);
+    for (const asc of this.starAscensions) asc.age += dt;
+    this.starAscensions = this.starAscensions.filter((asc) => asc.age < asc.life);
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < f.life);
     // 核心殉爆序列帧 / 焦痕贴花 / 受击反馈计时
@@ -2238,10 +3186,14 @@ export class GameApp {
       this.spawnBanner.age += dt;
       if (this.spawnBanner.age >= this.spawnBanner.life) this.spawnBanner = null;
     }
-    if (this.tankHitFlash.player > 0) this.tankHitFlash.player = Math.max(0, this.tankHitFlash.player - dt);
-    if (this.tankHitFlash.enemy > 0) this.tankHitFlash.enemy = Math.max(0, this.tankHitFlash.enemy - dt);
+    for (const unit of this.sim.units) {
+      const remain = this.tankHitFlash[unit.key] ?? 0;
+      if (remain > 0) this.tankHitFlash[unit.key] = Math.max(0, remain - dt);
+    }
     if (this.damageVignette > 0) this.damageVignette = Math.max(0, this.damageVignette - dt);
     if (this.camShake.age < this.camShake.life) this.camShake.age += dt;
+    if (this.reloadStartFx.age < this.reloadStartFx.life) this.reloadStartFx.age += dt;
+    if (this.reloadDoneFx.age < this.reloadDoneFx.life) this.reloadDoneFx.age += dt;
     for (const side of BASE_SIDES) {
       const arr = this.baseTurretRecoil[side];
       if (!arr) continue;
@@ -2268,9 +3220,9 @@ export class GameApp {
     this.convergeFx = this.convergeFx.filter((fx) => fx.age < fx.life);
 
     // 副炮台平滑转向主炮台瞄准方向：靠拢偏角按指数缓动逼近当前开火方向修正角
-    for (const key of ['player', 'enemy'] as const) {
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
-      const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const tank = this.unitOf(key).tank;
+      const sim = this.unitOf(key).sim;
       const primary = tank.turrets.find((t) => t.weapon);
       if (!primary) continue;
       for (const turret of tank.turrets) {
@@ -2296,8 +3248,8 @@ export class GameApp {
    * 记录靠拢修正角，由 drawTank 叠加在副炮台的靠拢偏角上（主武器开火不触发）。
    */
   private spawnConvergeFx(key: TankKey, slotIndex: number): void {
-    const tank = key === 'player' ? this.sim.player : this.sim.enemy;
-    const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
+    const tank = this.unitOf(key).tank;
+    const sim = this.unitOf(key).sim;
     const primary = tank.turrets.find((t) => t.weapon);
     if (!primary || primary.slotIndex === slotIndex) return;
     const turret = tank.turrets.find((t) => t.slotIndex === slotIndex);
@@ -2321,30 +3273,26 @@ export class GameApp {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
 
-    // 只裁剪绘制当前镜头可见的地图区域（离屏底图按 mapBasePxPerCell 降密，再按 CELL × 视角倍率缩放回屏幕）
+    // 镜头中心与旋转：世界层围绕屏幕中心旋转，使玩家车头始终指向屏幕上方（固定前方）
     const camX = this.cam.x;
     const camY = this.cam.y;
     const cellPx = CELL * this.zoom;
-    const x0 = Math.max(0, camX);
-    const y0 = Math.max(0, camY);
-    const x1 = Math.min(this.map.width, camX + viewW / cellPx);
-    const y1 = Math.min(this.map.height, camY + viewH / cellPx);
-    ctx.fillStyle = '#08101d';
+    const camCenterX = camX + viewW / (2 * cellPx);
+    const camCenterY = camY + viewH / (2 * cellPx);
+    // 旋转视野在世界空间的轴对齐包围盒：只绘制这部分底图，避免整图重绘
+    const halfViewW = viewW / (2 * cellPx);
+    const halfViewH = viewH / (2 * cellPx);
+    const cosAngle = Math.cos(this.viewAngle);
+    const sinAngle = Math.sin(this.viewAngle);
+    const extentX = Math.abs(cosAngle) * halfViewW + Math.abs(sinAngle) * halfViewH;
+    const extentY = Math.abs(sinAngle) * halfViewW + Math.abs(cosAngle) * halfViewH;
+    const cropX0 = clamp(camCenterX - extentX, 0, this.map.width);
+    const cropY0 = clamp(camCenterY - extentY, 0, this.map.height);
+    const cropX1 = clamp(camCenterX + extentX, 0, this.map.width);
+    const cropY1 = clamp(camCenterY + extentY, 0, this.map.height);
+    // 兜底底色：取主题边界深色，确保即使远景贴图未覆盖到屏幕角落也不会出现纯黑
+    ctx.fillStyle = getBiomePalette(this.map.biome).borderColor;
     ctx.fillRect(0, 0, viewW, viewH);
-    if (x1 > x0 && y1 > y0) {
-      const basePx = this.mapBasePxPerCell;
-      ctx.drawImage(
-        this.mapBase,
-        x0 * basePx,
-        y0 * basePx,
-        (x1 - x0) * basePx,
-        (y1 - y0) * basePx,
-        (x0 - camX) * cellPx,
-        (y0 - camY) * cellPx,
-        (x1 - x0) * cellPx,
-        (y1 - y0) * cellPx,
-      );
-    }
 
     // 受击 / 殉爆镜头震动：只抖世界层，屏幕 HUD 与受击红晕不抖
     let shakeX = 0;
@@ -2361,9 +3309,37 @@ export class GameApp {
     shakeY += baseShake.y;
 
     ctx.save();
-    ctx.translate(-camX * cellPx + shakeX, -camY * cellPx + shakeY);
+    ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
+    ctx.rotate(this.viewAngle);
     // 视角缩放：世界层（墙体 / 基地 / 坦克 / 探测器 / 弹道）统一按 CELL × zoom 绘制，屏幕 HUD 不受影响
     ctx.scale(this.zoom, this.zoom);
+    ctx.translate(-camCenterX * CELL, -camCenterY * CELL);
+    // 战场外围远景：3×3 镜像模糊拼贴按世界坐标 1:1 铺开，中心与地图本体对齐；
+    // 底图边缘羽化后自然过渡到失焦远景，走到地图边缘不再看到纯黑屏幕。
+    if (this.mapBackdrop) {
+      ctx.drawImage(
+        this.mapBackdrop,
+        -this.map.width * CELL,
+        -this.map.height * CELL,
+        this.map.width * 3 * CELL,
+        this.map.height * 3 * CELL,
+      );
+    }
+    // 地图底图：按旋转视野的包围盒裁剪，随后由世界变换旋转到屏幕
+    if (cropX1 > cropX0 && cropY1 > cropY0) {
+      const basePx = this.mapBasePxPerCell;
+      ctx.drawImage(
+        this.mapBase,
+        cropX0 * basePx,
+        cropY0 * basePx,
+        (cropX1 - cropX0) * basePx,
+        (cropY1 - cropY0) * basePx,
+        cropX0 * CELL,
+        cropY0 * CELL,
+        (cropX1 - cropX0) * CELL,
+        (cropY1 - cropY0) * CELL,
+      );
+    }
 
     // 墙体美术快照（本帧只取一次）：地面层 = 破口残骸贴花 + 墙面弹痕；顶层 = 闪光 / 冲击环 / 碎屑 / 烟尘 / 火星
     const wallFxSnapshot = this.wallFx.snapshot();
@@ -2388,26 +3364,62 @@ export class GameApp {
     // 双方基地（平台 + 核心 + 三座防御炮塔）与基地血条
     this.drawBases(ctx);
 
+    // 地图四角星位刷出的星（世界层，压在坦克与特效之下；美术：src/starArt）
+    this.drawStarPickups(ctx);
+
     // 加入战斗 / 复活地面信标环与阵亡倒计时环（美术：src/spawnArt；压在坦克之下、基地平台之上，保证停机坪读秒环完整可见）
     this.drawSpawnGroundFx(ctx);
 
     // 基地受击与爆炸顶层美术：环境烟尘 → 阶段跃迁 → 8 帧殉爆 → 炮塔殉爆 → 受击爆点 → 余烬 → 电弧
     paintBaseFxOverlay(ctx, baseFxSnapshot, CELL);
 
-    this.drawTank(ctx, 'player');
-    this.drawTank(ctx, 'enemy');
+    for (const unit of this.sim.units) this.drawTank(ctx, unit.key);
+
+    // 炮台蓄力：炮口光球 / 压力环 / 汇聚黄铜粒子（世界空间，画在坦克之上）
+    this.drawChargeMuzzleAuras(ctx);
+    // 蓄力齐射释放：扇形火光 / 冲击环 / 火花 / 枪烟（无音频）
+    this.drawChargeBursts(ctx);
+
+    // 换弹时炮塔位置的小股枪烟（程序化美术，无音频）
+    this.drawReloadSmokes(ctx);
+
+    // 拾取星后的坦克升星 / 超载演出（世界空间，无音效）
+    for (const asc of this.starAscensions) {
+      paintStarAscensionFx(ctx, {
+        centerX: asc.x * CELL,
+        centerY: asc.y * CELL,
+        hullHalfLength: asc.hullHalfLength,
+        hullHalfWidth: asc.hullHalfWidth,
+        progress: asc.age / asc.life,
+        level: asc.level,
+        time: this.sim.simTime,
+        seed: asc.seed,
+        overdrive: asc.overdrive,
+      });
+    }
+
+    // 星被拾取瞬间的金色星芒爆闪（无音效，仅视觉反馈）
+    for (const burst of this.starBursts) {
+      paintStarPickupBurst(ctx, {
+        centerX: burst.x * CELL,
+        centerY: burst.y * CELL,
+        radiusPx: CELL * 0.9,
+        progress: burst.age / burst.life,
+        seed: burst.seed,
+      });
+    }
 
     // 坦克受击闪白（加色径向闪，画在坦克之上、殉爆序列之下）
-    for (const key of ['player', 'enemy'] as const) {
-      const remain = this.tankHitFlash[key];
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const remain = this.tankHitFlash[key] ?? 0;
       if (remain <= 0) continue;
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
-      const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
+      const tank = this.unitOf(key).tank;
+      const sim = this.unitOf(key).sim;
       paintTankHitFlash(ctx, {
         centerX: sim.x * CELL,
         centerY: sim.y * CELL,
         radiusPx: tank.model.size.length * tank.cellsPerMaster * CELL * 0.82,
-        side: key,
+        side: this.sideOf(key),
         progress: 1 - remain / HIT_FEEDBACK.tankFlashLife,
       });
     }
@@ -2440,16 +3452,34 @@ export class GameApp {
       });
     }
 
-    // 转盘探测器扫描形态（红外扇区 + 光束 / 雷达脉冲圆波）与接触标记
-    this.drawDetectorFx(ctx);
 
-    // 飞行弹体（真实弹道贴图 + 曳光尾迹）
+    // 探测器被击毁：爆闪 / 冲击环 / 碎片 / 火花 / 烟尘
+    this.drawDetectorBursts(ctx);
+    // 蓄力锁定（探测器接触 → 蓄力自瞄）的基准连线与锁定括弧
+    this.drawChargeLockFx(ctx);
+
+    // 飞行弹体（真实弹道贴图 + 曳光尾迹）；蓄力弹按弹种缩放并叠加识别光晕
     const flightScale = recommendedFlightScale(CELL) * 1.35;
     for (const sh of this.sim.shells) {
+      const chargeVisual = sh.chargeVisual;
+      const scale =
+        flightScale * (chargeVisual === 'pellet' ? 0.68 : chargeVisual === 'ap' ? 1.35 : 1);
+      if (chargeVisual) {
+        paintChargeShellAura(ctx, {
+          x: sh.x * CELL,
+          y: sh.y * CELL,
+          angle: Math.atan2(sh.vy, sh.vx),
+          scale,
+          time: this.sim.simTime,
+          seed: sh.slotIndex * 13.7 + sh.weaponId.length * 7.1,
+          accent: weaponAccentColor(sh.weaponId),
+          visual: chargeVisual,
+        });
+      }
       paintProjectileFlight(ctx, sh.weaponId, {
         centerX: sh.x * CELL,
         centerY: sh.y * CELL,
-        scale: flightScale,
+        scale,
         rotation: Math.atan2(sh.vy, sh.vx),
         trailScale: 1,
         trail: true,
@@ -2523,13 +3553,17 @@ export class GameApp {
     }
     ctx.restore();
 
+    // 探测视野：建模视图覆盖层（世界底片 / 墙体线框 / 单位轮廓 / 扫描 / 接触）
+    this.drawDetectorVisionWorld(ctx);
+
     // 阵亡重生倒计时（始终显示）
     this.drawRespawnHints(ctx);
 
     // 炮台机制动画：微自动吸附（磁吸准星 / 目标锁定环 / 涟漪）+ 副炮向主炮靠拢（扇面 / 引导线 / 开火摆动）
-    this.drawTurretMechanismFx(ctx);
+    // 探测视野内不画普通准星，避免干扰建模视图
+    if (!this.detectorVisionOpen) this.drawTurretMechanismFx(ctx);
 
-    if (this.debug) this.drawDebugOverlay(ctx);
+    if (this.debug && !this.detectorVisionOpen) this.drawDebugOverlay(ctx);
 
     ctx.restore();
 
@@ -2543,7 +3577,18 @@ export class GameApp {
         alpha: clamp(this.damageVignette / HIT_FEEDBACK.vignetteLife, 0, 1),
       });
     }
+    // 鼠标位置换弹转圈（纯程序化绘制，无美术资源）
+    if (!this.detectorVisionOpen) this.drawReloadWheel(ctx);
+    // 探测视野建模视图 HUD（无中央面板：四角视口 + 顶部状态条）
+    this.drawDetectorVisionHud(ctx);
+    if (!this.detectorVisionOpen) {
+      // 鼠标位置蓄力 / 蓄力冷却环（纯程序化绘制，无美术资源）
+      this.drawChargeWheel(ctx);
+      // 屏幕空间探测器状态环（探测进度 / 冷却 / 接触数）
+      this.drawDetectorWheel(ctx);
+    }
     this.drawBaseHud(ctx);
+    this.drawStarHud(ctx);
     // 顶部横幅：加入战斗（ENGAGE）/ 复活（REDEPLOY）
     this.drawSpawnBanner(ctx, viewW);
     const battle = this.sim.baseBattle;
@@ -2748,6 +3793,22 @@ export class GameApp {
     const battle = sim.baseBattle;
     const p = sim.playerSim;
     const e = sim.enemySim;
+    const allies = sim.units
+      .filter((unit) => unit.side === 'player' && !unit.isPlayer)
+      .map((unit) => ({
+        x: unit.sim.x,
+        y: unit.sim.y,
+        hullAngle: unit.sim.hullAngle,
+        alive: unit.tank.alive,
+      }));
+    const enemies = sim.units
+      .filter((unit) => unit.side === 'enemy')
+      .map((unit) => ({
+        x: unit.sim.x,
+        y: unit.sim.y,
+        hullAngle: unit.sim.hullAngle,
+        alive: unit.tank.alive,
+      }));
     const baseMarker = (side: BaseSide) => {
       if (!battle.active) return null;
       const state = battle.bases[side];
@@ -2768,10 +3829,18 @@ export class GameApp {
         alive: sim.player.alive,
       },
       enemy: { x: e.x, y: e.y, hullAngle: e.hullAngle, alive: sim.enemy.alive },
+      allies,
+      enemies,
       playerBase: baseMarker('player'),
       enemyBase: baseMarker('enemy'),
-      // 小地图视野框保持固定尺寸（1.0× 默认视野），不随主地图缩放变化
-      camera: { x: this.cam.x, y: this.cam.y, width: this.viewW / CELL, height: this.viewH / CELL },
+      // 小地图视野与大地图完全同步：同一缩放倍率、同一跟随位置、同一朝向
+      camera: {
+        x: this.cam.x,
+        y: this.cam.y,
+        width: this.viewW / (CELL * this.zoom),
+        height: this.viewH / (CELL * this.zoom),
+      },
+      rotation: this.viewAngle,
     });
   }
 
@@ -2883,8 +3952,7 @@ export class GameApp {
   }
 
   /** 屏幕空间：顶部双方基地耐久 HUD */
-  private drawBaseHud(ctx: CanvasRenderingContext2D): void {
-    const battle = this.sim.baseBattle;
+  private drawBaseHud(ctx: CanvasRenderingContext2D): void {    const battle = this.sim.baseBattle;
     if (!battle.active) return;
     const { viewW } = this;
     const margin = 14;
@@ -2928,15 +3996,175 @@ export class GameApp {
     ctx.restore();
   }
 
+  /** 世界空间：地图四角星位的星道具（伪 3D 自转星体 + 高亮光晕，美术：src/starArt） */
+  private drawStarPickups(ctx: CanvasRenderingContext2D): void {
+    for (const star of this.sim.stars.activePickups) {
+      paintStarPickupArt(ctx, {
+        centerX: star.x * CELL,
+        centerY: star.y * CELL,
+        radiusPx: CELL * 0.52,
+        time: this.sim.simTime,
+        seed: star.siteIndex + star.pair * 2,
+        remaining: star.expiresAt - this.sim.simTime,
+      });
+    }
+  }
+
+  /** 屏幕空间：双方星阶（★×3）与超载 / 待转移溢出星读数 */
+  private drawStarHud(ctx: CanvasRenderingContext2D): void {
+    const { viewW, viewH } = this;
+    const pad = 14;
+    const y = viewH - 46;
+    const rows: Array<{ key: TankKey; align: 'left' | 'right' }> = [
+      { key: 'player', align: 'left' },
+      { key: 'enemy', align: 'right' },
+    ];
+    ctx.save();
+    ctx.font = 'bold 11px Consolas, "Cascadia Code", "Microsoft YaHei", monospace';
+    ctx.textBaseline = 'middle';
+    for (const { key, align } of rows) {
+      const tank = this.unitOf(key).tank;
+      const x = align === 'left' ? pad : viewW - pad;
+      const color = this.sideOf(key) === 'player' ? '#7dd3fc' : '#fda4af';
+      ctx.textAlign = align;
+      ctx.fillStyle = color;
+      ctx.fillText(this.sideOf(key) === 'player' ? '我方星阶' : '敌方星阶', x, y);
+
+      const dir = align === 'left' ? 1 : -1;
+      const firstX = align === 'left' ? x + 68 : x - 68;
+      for (let i = 0; i < STAR_MAX_LEVEL; i += 1) {
+        const cx = firstX + dir * i * 20;
+        const filled = i < tank.starLevel;
+        ctx.beginPath();
+        traceStarPath(ctx, cx, y, 7.2);
+        if (filled) {
+          ctx.fillStyle = this.sideOf(key) === 'player' ? '#fde047' : '#fb923c';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.9)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+
+      const extra: string[] = [];
+      if (tank.overdriveActive) {
+        extra.push(`超载 ${Math.max(0, tank.overdriveUntil - this.sim.simTime).toFixed(1)}s`);
+      }
+      if (tank.pendingOverflowStars > 0) {
+        const left = Math.max(0, tank.pendingOverflowUntil - this.sim.simTime).toFixed(0);
+        extra.push(`可转移星 ×${tank.pendingOverflowStars} ${left}s`);
+      }
+      if (this.sideOf(key) === 'player' && this.sim.stars.activePickups.length > 0) {
+        let nearest: StarPickup | null = null;
+        let bestDist = Number.POSITIVE_INFINITY;
+        for (const star of this.sim.stars.activePickups) {
+          const dist = Math.hypot(star.x - this.sim.playerSim.x, star.y - this.sim.playerSim.y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            nearest = star;
+          }
+        }
+        if (nearest) {
+          const angle = Math.atan2(nearest.y - this.sim.playerSim.y, nearest.x - this.sim.playerSim.x);
+          const dirs = ['东', '东南', '南', '西南', '西', '西北', '北', '东北'];
+          const dir = dirs[Math.round((angle / (Math.PI / 4) + 8) % 8) % 8];
+          extra.push(`最近星 ${dir} ${bestDist.toFixed(0)}格`);
+        }
+      }
+      if (this.sideOf(key) === 'player' && this.sim.stars.activePickups.length === 0) {
+        const wait = Math.max(0, this.sim.stars.nextSpawnAt - this.sim.simTime);
+        if (wait > 0) extra.push(`下一颗星 ${wait.toFixed(0)}s`);
+      }
+      if (extra.length > 0) {
+        ctx.font = 'bold 10px Consolas, "Cascadia Code", "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(extra.join(' · '), x, y + 16);
+      }
+      ctx.font = 'bold 11px Consolas, "Cascadia Code", "Microsoft YaHei", monospace';
+    }
+    ctx.restore();
+  }
+
+  /** 车体半长 / 半宽（屏幕 px）：星阶光环与升星演出共用 */
+  private tankHullMetrics(key: TankKey): { hullHalfLength: number; hullHalfWidth: number } {
+    const tank = this.unitOf(key).tank;
+    return starTankHullMetrics(
+      tank.model.size.length * tank.cellsPerMaster * CELL,
+      tank.model.size.width * tank.cellsPerMaster * CELL,
+    );
+  }
+
+  /** 记录一次升星 / 超载演出（拾取星、队友转移星、满星超载共用） */
+  private pushStarAscension(key: TankKey, level: number, overdrive: boolean): void {
+    const sim = this.unitOf(key).sim;
+    const metrics = this.tankHullMetrics(key);
+    this.starAscensions.push({
+      key,
+      x: sim.x,
+      y: sim.y,
+      level,
+      overdrive,
+      age: 0,
+      life: overdrive ? STAR_TANK_ART.overdriveLife : STAR_TANK_ART.ascensionLife,
+      seed: this.sideOf(key) === 'player' ? 0.8 : 2.6,
+      ...metrics,
+    });
+  }
+
   private drawTank(ctx: CanvasRenderingContext2D, key: TankKey): void {
-    const tank: TankRuntime = key === 'player' ? this.sim.player : this.sim.enemy;
+    const tank: TankRuntime = this.unitOf(key).tank;
     if (!tank.alive) return;
-    const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
+    const sim = this.unitOf(key).sim;
     const pxPerMaster = CELL * tank.cellsPerMaster;
     const wheelRotation =
       tank.motionRadiusMaster > 0
         ? tank.motionPhase / tank.cellsPerMaster / tank.motionRadiusMaster
         : 0;
+    const hullMetrics = this.tankHullMetrics(key);
+    const auraOptions = {
+      centerX: sim.x * CELL,
+      centerY: sim.y * CELL,
+      hullAngle: sim.hullAngle,
+      level: tank.starLevel,
+      time: this.sim.simTime,
+      seed: this.sideOf(key) === 'player' ? 0.4 : 1.9,
+      overdrive: tank.overdriveActive,
+      ...hullMetrics,
+    };
+
+    // 星阶地面光环：画在车体之下，星阶越高层数越多
+    paintStarTankGroundAura(ctx, auraOptions);
+
+    // 反向换挡顿挫：履带扬尘画在地面，整车变换只作用于车体 / 炮塔 / 星阶车体外观
+    const shiftVisual = resolveReverseShiftVisual(sim.reverseShift, sim.hullAngle, CELL);
+    if (shiftVisual) {
+      if (shiftVisual.dust > 0.01) {
+        paintReverseShiftDust(ctx, {
+          centerX: sim.x * CELL,
+          centerY: sim.y * CELL,
+          hullAngle: sim.hullAngle,
+          travelDir: shiftVisual.travelDir,
+          strength: shiftVisual.dust,
+          cellPx: CELL,
+        });
+      }
+      ctx.save();
+      ctx.translate(shiftVisual.offsetX, shiftVisual.offsetY);
+      if (shiftVisual.roll !== 0 || shiftVisual.squash !== 1) {
+        const cx = sim.x * CELL;
+        const cy = sim.y * CELL;
+        ctx.translate(cx, cy);
+        ctx.rotate(shiftVisual.roll);
+        ctx.rotate(sim.hullAngle);
+        ctx.scale(shiftVisual.squash, 1);
+        ctx.rotate(-sim.hullAngle);
+        ctx.translate(-cx, -cy);
+      }
+    }
 
     paintChassis(ctx, tank.model.id, {
       centerX: sim.x * CELL,
@@ -2964,7 +4192,16 @@ export class GameApp {
     // 转盘探测器：固定在转盘正前方盘缘卡座，随平台回转；被打掉后从转盘脱落不再绘制
     const det = tank.detector;
     if (det && isDetectorOperational(det.state)) {
-      const glow = 0.65 + 0.35 * Math.sin(this.sim.simTime * 4.2 + (key === 'player' ? 0 : 1.9));
+      // 本体状态灯随探测阶段变化：探测中高频强光、冷却低亮、待机柔和呼吸
+      const detPhase = det.frame?.phase ?? det.state.phase;
+      const glowBase = detPhase === 'active' ? 0.95 : detPhase === 'cooldown' ? 0.24 : 0.52;
+      const glowAmp = detPhase === 'active' ? 0.16 : 0.08;
+      const glowFreq = detPhase === 'active' ? 6.6 : 3.4;
+      const glow = clamp(
+        glowBase + glowAmp * Math.sin(this.sim.simTime * glowFreq + (this.sideOf(key) === 'player' ? 0 : 1.9)),
+        0.12,
+        1,
+      );
       paintDetectorOnPlatform(ctx, tank.model.id, det.kind, {
         centerX: sim.x * CELL,
         centerY: sim.y * CELL,
@@ -3017,181 +4254,332 @@ export class GameApp {
         ctx.restore();
       }
     }
+
+    // 星阶车体外观：金色轮廓 + 环绕车体的伪 3D 星徽（超载时追加速度流光）
+    paintStarTankOverlay(ctx, auraOptions);
+    if (shiftVisual) ctx.restore();
+  }
+
+
+  /** 世界空间：探测器被击毁爆闪列表（美术：src/detectorArt/detectorFxArt*） */
+  private drawDetectorBursts(ctx: CanvasRenderingContext2D): void {
+    for (const burst of this.detectorBursts) {
+      paintDetectorDestroyBurst(ctx, {
+        x: burst.x * CELL,
+        y: burst.y * CELL,
+        kind: burst.kind,
+        progress: clamp(burst.age / Math.max(1e-6, burst.life), 0, 1),
+        scale: 1.35,
+        seed: burst.seed,
+      });
+    }
+  }
+
+  /** 世界空间：探测视野建模视图（世界底片 / 墙体线框 / 单位轮廓 / 扫描 / 接触） */
+  private drawDetectorVisionWorld(ctx: CanvasRenderingContext2D): void {
+    if (!this.detectorVisionOpen) return;
+    const tank = this.sim.player;
+    const det = tank.detector;
+    if (!tank.alive || !det || !isDetectorOperational(det.state)) return;
+    const sim = this.sim.playerSim;
+    const frame = det.frame;
+    const spec = det.spec;
+    const time = this.sim.simTime;
+    const viewCellsW = this.viewW / (CELL * this.zoom);
+    const viewCellsH = this.viewH / (CELL * this.zoom);
+    const pad = Math.max(viewCellsW, viewCellsH) * 0.75;
+    const bounds = {
+      minX: this.cam.x - pad,
+      minY: this.cam.y - pad,
+      maxX: this.cam.x + viewCellsW + pad,
+      maxY: this.cam.y + viewCellsH + pad,
+    };
+    const cellPx = CELL * this.zoom;
+    const gridStep = cellPx >= 64 ? 2 : cellPx >= 32 ? 5 : 10;
+    // 世界层坐标单位是「格 × CELL」；建模底片参数是格，这里统一换算成像素
+    paintDetectorVisionBackdrop(ctx, {
+      minX: bounds.minX * CELL,
+      minY: bounds.minY * CELL,
+      maxX: bounds.maxX * CELL,
+      maxY: bounds.maxY * CELL,
+      gridStep: gridStep * CELL,
+      time,
+    });
+
+    // 墙体建模线框（视口裁剪）
+    for (const wall of this.sim.map.walls) {
+      const b = detectorVisionWallBounds(wall);
+      if (b.maxX < bounds.minX || b.minX > bounds.maxX || b.maxY < bounds.minY || b.minY > bounds.maxY) continue;
+      const color =
+        wall.ownerSide === 'player'
+          ? DETECTOR_VISION_PALETTE.wallPlayer
+          : wall.ownerSide === 'enemy'
+            ? DETECTOR_VISION_PALETTE.wallEnemy
+            : DETECTOR_VISION_PALETTE.wallNeutral;
+      // 墙体绘制函数使用世界格坐标，缩放到世界层像素坐标
+      ctx.save();
+      ctx.scale(CELL, CELL);
+      paintDetectorVisionWall(ctx, { wall, color });
+      ctx.restore();
+    }
+
+    // 基地结构轮廓
+    if (this.sim.baseBattle.active) {
+      for (const side of ['player', 'enemy'] as const) {
+        const placement = this.sim.baseBattle.placements[side];
+        if (!placement) continue;
+        paintDetectorVisionUnit(ctx, {
+          x: placement.center.x * CELL,
+          y: placement.center.y * CELL,
+          radiusPx: 5.4 * CELL,
+          angle: 0,
+          color: DETECTOR_VISION_PALETTE.base,
+          label: side === 'player' ? 'BASE' : 'HOSTILE BASE',
+          time,
+          seed: side === 'player' ? 4.1 : 6.3,
+        });
+      }
+    }
+
+    // 星道具四角星
+    for (const star of this.sim.stars.activePickups) {
+      paintDetectorVisionStar(ctx, { x: star.x * CELL, y: star.y * CELL, radiusPx: 4.2 * CELL, time });
+    }
+
+    // 坦克建模符号
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const unit = this.unitOf(key).tank;
+      if (!unit.alive) continue;
+      const us = this.unitOf(key).sim;
+      const radiusPx = Math.max(9, unit.model.size.length * unit.cellsPerMaster * CELL * 0.7);
+      paintDetectorVisionUnit(ctx, {
+        x: us.x * CELL,
+        y: us.y * CELL,
+        radiusPx,
+        angle: us.hullAngle,
+        turretAngle: us.turrets[0]?.angle ?? null,
+        color: this.sideOf(key) === 'player' ? DETECTOR_VISION_PALETTE.unitPlayer : DETECTOR_VISION_PALETTE.unitEnemy,
+        label: this.sideOf(key) === 'player' ? 'YOU' : 'HOSTILE',
+        time,
+        seed: this.sideOf(key) === 'player' ? 0.7 : 1.9,
+      });
+    }
+
+    // 炮弹光点 / 短尾迹
+    for (const shell of this.sim.shells) {
+      paintDetectorVisionShell(ctx, {
+        x: shell.x * CELL,
+        y: shell.y * CELL,
+        vx: shell.vx,
+        vy: shell.vy,
+        time,
+      });
+    }
+
+    // 探测器扫描幕与接触标记（只在建模视图内出现）
+    const cx = sim.x * CELL;
+    const cy = sim.y * CELL;
+    const glow = detectorPhaseGlow(frame?.phase ?? det.state.phase);
+    const platformAngle = sim.turrets[0]?.angle ?? sim.hullAngle;
+    if (spec.kind === 'infrared') {
+      const beam = frame?.kind === 'infrared' ? frame.beam : null;
+      paintInfraredSweep(ctx, {
+        centerX: cx,
+        centerY: cy,
+        rangePx: spec.range * CELL,
+        centerAngle: platformAngle,
+        beamAngle: beam?.angle ?? platformAngle,
+        halfAngleDeg: spec.halfAngleDeg,
+        active: frame?.phase === 'active' && beam !== null,
+        glow,
+        time,
+        seed: 1.7,
+      });
+    } else {
+      const wave = frame?.kind === 'radar' ? frame.wave : null;
+      paintRadarSweep(ctx, {
+        centerX: cx,
+        centerY: cy,
+        maxRangePx: spec.range * CELL,
+        waveRadiusPx: wave ? wave.radius * CELL : 0,
+        rangeStepPx: spec.rangeStep * CELL,
+        active: frame?.phase === 'active' && wave !== null,
+        glow,
+        time,
+        seed: 2.9,
+      });
+    }
+    if (frame) {
+      for (const c of frame.contacts) {
+        paintDetectorContact(ctx, {
+          x: c.x * CELL,
+          y: c.y * CELL,
+          kind: c.kind,
+          targetClass: c.targetClass,
+          iff: c.iff,
+          errorRadiusPx: c.errorRadius * CELL,
+          targetHeading: c.kind === 'infrared' && c.targetClass === 'vehicle' ? c.targetHeading : null,
+          originX: cx,
+          originY: cy,
+          time,
+          seed: 3.1,
+        });
+        const style = detectorContactStyle(c.targetClass, c.iff, c.kind);
+        const tag =
+          c.iff === 'enemy'
+            ? '·敌'
+            : c.iff === 'friendly'
+              ? '·友'
+              : c.targetClass === 'star'
+                ? '·星'
+                : '';
+        const label = `${c.trackId}${tag} ${c.distance.toFixed(1)}格`;
+        ctx.save();
+        ctx.font = 'bold 11px Consolas, "Cascadia Code", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(3, 12, 24, 0.8)';
+        ctx.fillRect(c.x * CELL + 14, c.y * CELL - 22, tw + 8, 16);
+        ctx.fillStyle = style.color;
+        ctx.fillText(label, c.x * CELL + 18, c.y * CELL - 14);
+        ctx.restore();
+      }
+    }
+  }
+
+  /** 屏幕空间：探测视野 HUD（无中央面板，仅四角视口 + 状态条） */
+  private drawDetectorVisionHud(ctx: CanvasRenderingContext2D): void {
+    if (!this.detectorVisionOpen) return;
+    const tank = this.sim.player;
+    const det = tank.detector;
+    if (!tank.alive || !det || !isDetectorOperational(det.state)) return;
+    const frame = det.frame;
+    const phase = frame?.phase ?? det.state.phase;
+    const contacts = frame?.contacts.length ?? 0;
+    const visionKey = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '未绑定';
+    const detectorKey = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '未绑定';
+    paintDetectorVisionHud(ctx, {
+      viewW: this.viewW,
+      viewH: this.viewH,
+      kind: det.kind,
+      phase,
+      statusText: detectorScopeStatusText(
+        phase,
+        frame?.activeLeft ?? det.state.activeLeft,
+        frame?.cooldownLeft ?? det.state.cooldownLeft,
+        contacts,
+      ),
+      contacts,
+      time: this.sim.simTime,
+      visionKey,
+      detectorKey,
+    });
+  }
+
+  /** 屏幕空间：探测器状态环（探测进度 / 冷却 / 接触数；无音效） */
+  private drawDetectorWheel(ctx: CanvasRenderingContext2D): void {
+    const tank = this.sim.player;
+    const det = tank.detector;
+    if (!det || !tank.alive) return;
+    const frame = det.frame;
+    const phase = frame?.phase ?? det.state.phase;
+    const destroyed = !isDetectorOperational(det.state);
+    const x = this.viewW / 2 + 86;
+    const y = this.viewH - 62;
+    paintDetectorWheel(ctx, {
+      x,
+      y,
+      kind: det.kind,
+      phase,
+      activeLeft: frame?.activeLeft ?? det.state.activeLeft,
+      maxActiveTime: det.spec.maxActiveTime,
+      cooldownLeft: frame?.cooldownLeft ?? det.state.cooldownLeft,
+      cooldown: det.spec.cooldown,
+      contacts: frame?.contacts.length ?? 0,
+      time: this.sim.simTime,
+      seed: 11.3,
+      destroyed,
+    });
+    const keyName = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '未绑定';
+    const visionKey = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '未绑定';
+    const label = destroyed ? '探测器已击毁' : det.kind === 'infrared' ? '红外探测' : '雷达探测';
+    ctx.save();
+    ctx.font = 'bold 10px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = destroyed ? '#fb7185' : det.kind === 'infrared' ? '#fdba74' : '#67e8f9';
+    ctx.fillText(`${label} · ${keyName} 探测 · ${visionKey} 视野`, x, y + 42);
+    ctx.restore();
   }
 
   /**
-   * 世界空间：转盘探测器扫描形态与接触标记（强化可见度）。
-   * - 探测中的坦克外圈先画一圈呼吸虚线提示环，一眼可见谁在探测；
-   * - 红外：±halfAngle 高亮扇区（径向渐变）+ 外缘距离弧 + 亮扫掠光束（辉光 + 亮芯 + 末端光斑）；
-   *   接触为四角锁定括号 + 脉冲锁定环（不区分敌我，统一琥珀色）；
-   * - 雷达：最大探测圈 + 扩散脉冲圆波（外辉光 + 亮环 + 内部淡拖尾）；接触为量化圆点 + 误差圈（IFF：友方青色 / 敌方玫红）；
-   * - 接触旁带深色底衬标注航迹号与距离（红外精确距离 / 雷达量化距离）。
+   * 世界空间：蓄力锁定提示（探测器接触 → 蓄力自瞄）。
+   * - 只在坦克蓄力中且有锁定时绘制；红外 = 青蓝、雷达 = 琥珀；
+   * - 从首个炮塔枢轴到锁定点画流动细虚线，锁定点画旋转四段括弧 + 中心点；
+   * - 雷达锁定叠加量化误差圈（errorRadius），提醒玩家“这只是概略位置”；
+   * - 纯 Canvas 程序化绘制，不引入随机源（时间驱动的确定性动画）。
    */
-  private drawDetectorFx(ctx: CanvasRenderingContext2D): void {
-    const keys: readonly TankKey[] = ['player', 'enemy'];
-    const pulse = 0.5 + 0.5 * Math.sin(this.sim.simTime * 6.2);
+  private drawChargeLockFx(ctx: CanvasRenderingContext2D): void {
+    const time = this.sim.simTime;
+    const keys: readonly TankKey[] = this.sim.units.map((unit) => unit.key);
     for (const key of keys) {
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
-      const det = tank.detector;
-      if (!det || !tank.alive || !det.frame || !isDetectorOperational(det.state)) continue;
-      const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
-      const frame = det.frame;
-      const cx = sim.x * CELL;
-      const cy = sim.y * CELL;
-      const accent = key === 'player' ? '56, 189, 248' : '251, 113, 133';
+      const tank = this.unitOf(key).tank;
+      const lock = tank.chargeLock;
+      if (!tank.alive || !tank.chargeActive || !lock) continue;
+      const sim = this.unitOf(key).sim;
+      const pivot = turretPivotWorld(tank, sim, tank.turrets[0]?.slotIndex ?? 0);
+      const px = pivot.x * CELL;
+      const py = pivot.y * CELL;
+      const x = lock.x * CELL;
+      const y = lock.y * CELL;
+      const accent = lock.source === 'infrared' ? '56, 189, 248' : '251, 191, 36';
 
-      // 探测中提示环：随探测脉动，放大后也能立刻辨认当前正在探测的车辆
       ctx.save();
-      ctx.strokeStyle = `rgba(${accent}, ${(0.55 + 0.25 * pulse).toFixed(3)})`;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 6]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, (1.55 + pulse * 0.12) * CELL, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      if (frame.kind === 'infrared' && frame.beam) {
-        const beam = frame.beam;
-        const half = (beam.halfAngleDeg * Math.PI) / 180;
-        const rangePx = beam.range * CELL;
-        ctx.save();
-        // 扇区（径向渐变：靠近转盘更亮，远端渐隐）
-        const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, rangePx);
-        grad.addColorStop(0, `rgba(${accent}, 0.32)`);
-        grad.addColorStop(0.55, `rgba(${accent}, 0.16)`);
-        grad.addColorStop(1, `rgba(${accent}, 0.05)`);
+      // 炮塔枢轴 → 锁定点的流动虚线
+      const dx = x - px;
+      const dy = y - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 10) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        ctx.strokeStyle = `rgba(${accent}, 0.45)`;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 6]);
+        ctx.lineDashOffset = -((time * 52) % 11);
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, rangePx, beam.centerAngle - half, beam.centerAngle + half);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(${accent}, 0.75)`;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-        // 外缘探测距离弧（高亮）
-        ctx.beginPath();
-        ctx.arc(cx, cy, rangePx, beam.centerAngle - half, beam.centerAngle + half);
-        ctx.strokeStyle = `rgba(${accent}, 0.92)`;
-        ctx.lineWidth = 3.4;
-        ctx.stroke();
-        // 当前扫掠光束：外辉光 + 亮芯 + 末端光斑
-        const tipX = cx + Math.cos(beam.angle) * rangePx;
-        const tipY = cy + Math.sin(beam.angle) * rangePx;
-        ctx.strokeStyle = `rgba(${accent}, 0.35)`;
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(tipX, tipY);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(tipX, tipY);
-        ctx.stroke();
-        ctx.fillStyle = `rgba(${accent}, 0.95)`;
-        ctx.beginPath();
-        ctx.arc(tipX, tipY, 4.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else if (frame.kind === 'radar' && frame.wave) {
-        const wave = frame.wave;
-        const maxPx = wave.maxRange * CELL;
-        const wavePx = wave.radius * CELL;
-        const fade = 1 - clamp(wave.radius / Math.max(1, wave.maxRange), 0, 1);
-        ctx.save();
-        // 最大探测圈（虚线）
-        ctx.strokeStyle = `rgba(${accent}, 0.52)`;
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([7, 8]);
-        ctx.beginPath();
-        ctx.arc(cx, cy, maxPx, 0, Math.PI * 2);
+        ctx.moveTo(px + ux * 16, py + uy * 16);
+        ctx.lineTo(x - ux * 11, y - uy * 11);
         ctx.stroke();
         ctx.setLineDash([]);
-        // 扩散圆波：内部淡拖尾 + 外辉光 + 亮环
-        ctx.beginPath();
-        ctx.arc(cx, cy, wavePx, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${accent}, ${(0.06 + 0.12 * fade).toFixed(3)})`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(${accent}, ${(0.3 + 0.55 * fade).toFixed(3)})`;
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.arc(cx, cy, wavePx, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(cx, cy, wavePx, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
       }
 
-      // 接触标记
-      ctx.save();
-      ctx.textBaseline = 'middle';
-      for (const c of frame.contacts) {
-        const px = c.x * CELL;
-        const py = c.y * CELL;
-        const color = c.iff === 'enemy' ? '#fb7185' : c.iff === 'friendly' ? '#38bdf8' : '#fbbf24';
-        if (c.kind === 'radar') {
-          ctx.strokeStyle = color;
-          ctx.globalAlpha = 0.82;
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath();
-          ctx.arc(px, py, Math.max(8, c.errorRadius * CELL), 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(px, py, 5.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(7, 12, 23, 0.9)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-        } else {
-          const s = 11;
-          ctx.strokeStyle = color;
-          // 脉冲锁定环
-          ctx.globalAlpha = 0.45 + 0.35 * pulse;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(px, py, s + 4 + pulse * 2, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-          ctx.lineWidth = 2.3;
-          ctx.beginPath();
-          ctx.moveTo(px - s, py - s + 5);
-          ctx.lineTo(px - s, py - s);
-          ctx.lineTo(px - s + 5, py - s);
-          ctx.moveTo(px + s - 5, py - s);
-          ctx.lineTo(px + s, py - s);
-          ctx.lineTo(px + s, py - s + 5);
-          ctx.moveTo(px + s, py + s - 5);
-          ctx.lineTo(px + s, py + s);
-          ctx.lineTo(px + s - 5, py + s);
-          ctx.moveTo(px - s + 5, py + s);
-          ctx.lineTo(px - s, py + s);
-          ctx.lineTo(px - s, py + s - 5);
-          ctx.stroke();
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        ctx.font = 'bold 12px Consolas, "Cascadia Code", monospace';
-        ctx.textAlign = 'left';
-        const iffTag = c.iff === 'enemy' ? '·敌' : c.iff === 'friendly' ? '·友' : '';
-        const label = `${c.trackId}${iffTag} ${c.distance.toFixed(1)}格`;
-        const tw = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(7, 12, 23, 0.78)';
-        ctx.fillRect(px + 13, py - 22, tw + 9, 17);
-        ctx.fillStyle = color;
-        ctx.fillText(label, px + 17.5, py - 13);
+      // 雷达量化误差圈：锁定点只是“大概在这片”
+      if (lock.errorRadius > 0) {
+        ctx.strokeStyle = `rgba(${accent}, 0.5)`;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.arc(x, y, lock.errorRadius * CELL, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
+
+      // 旋转四段锁定括弧 + 中心点
+      const lockR = (HIT_RADIUS + 0.32) * CELL;
+      ctx.strokeStyle = `rgba(${accent}, 0.9)`;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = time * 1.1 + (i * Math.PI) / 2 + 0.2;
+        ctx.beginPath();
+        ctx.arc(x, y, lockR, a0, a0 + 0.82);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(${accent}, 0.95)`;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -3201,14 +4589,14 @@ export class GameApp {
    * 阵亡位置不再保留倒计时——镜头已移回基地，读秒只发生在基地停机坪（复活点）。
    */
   private drawRespawnHints(ctx: CanvasRenderingContext2D): void {
-    const keys: readonly TankKey[] = ['player', 'enemy'];
+    const keys: readonly TankKey[] = this.sim.units.map((unit) => unit.key);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const key of keys) {
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
+      const tank = this.unitOf(key).tank;
       if (tank.alive || this.sim.baseBattle.isOver) continue;
-      const spawn = this.sim.baseBattle.getSpawn(key);
+      const spawn = this.unitOf(key).spawn;
       const cx = spawn.x * CELL;
       const cy = spawn.y * CELL;
       const remain = Math.max(0, tank.respawnAt - this.sim.simTime);
@@ -3218,8 +4606,9 @@ export class GameApp {
       // 整秒切换瞬间数字弹一下（remain 刚跨过整数时 frac 最大 → pop 最大，随后回落到 1）
       const frac = remain - Math.floor(remain);
       const pop = 1 + 0.16 * Math.pow(clamp(frac, 0, 1), 3);
-      const color = key === 'player' ? '#7dd3fc' : '#fda4af';
-      const glow = key === 'player' ? 'rgba(125, 211, 252, 0.7)' : 'rgba(253, 164, 175, 0.65)';
+      const color = this.sideOf(key) === 'player' ? '#7dd3fc' : '#fda4af';
+      const glow =
+        this.sideOf(key) === 'player' ? 'rgba(125, 211, 252, 0.7)' : 'rgba(253, 164, 175, 0.65)';
 
       ctx.save();
       ctx.globalAlpha = fadeIn;
@@ -3246,7 +4635,11 @@ export class GameApp {
 
       ctx.fillStyle = 'rgba(226, 232, 240, 0.96)';
       ctx.font = 'bold 12px "Segoe UI", "Microsoft YaHei", sans-serif';
-      ctx.fillText(key === 'player' ? '秒后重生 · 基地停机坪' : '秒后重生 · 敌方基地停机坪', cx, cy + 31);
+      ctx.fillText(
+        this.sideOf(key) === 'player' ? '秒后重生 · 基地停机坪' : '秒后重生 · 敌方基地停机坪',
+        cx,
+        cy + 31,
+      );
       ctx.restore();
     }
     ctx.restore();
@@ -3260,13 +4653,13 @@ export class GameApp {
    */
   private drawSpawnGroundFx(ctx: CanvasRenderingContext2D): void {
     const ringScale = respawnRingScaleForRadius(SPAWN_FEEDBACK.respawnRingRadiusCells, CELL);
-    const keys: readonly TankKey[] = ['player', 'enemy'];
+    const keys: readonly TankKey[] = this.sim.units.map((unit) => unit.key);
     for (const key of keys) {
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
+      const tank = this.unitOf(key).tank;
       if (tank.alive || this.sim.baseBattle.isOver) continue;
-      const spawn = this.sim.baseBattle.getSpawn(key);
+      const spawn = this.unitOf(key).spawn;
       const remain = Math.max(0, tank.respawnAt - this.sim.simTime);
-      paintSpawnRing(ctx, key, {
+      paintSpawnRing(ctx, this.sideOf(key), {
         centerX: spawn.x * CELL,
         centerY: spawn.y * CELL,
         scale: ringScale,
@@ -3326,6 +4719,16 @@ export class GameApp {
    * 2) 进入 / 离开吸附区瞬间在准星处扩散的涟漪。
    * （副炮向主炮靠拢只表现为副炮台炮管缓缓转向主炮瞄准方向，不画辅助线、不出文字。）
    */
+  /**
+   * 在世界层中绘制准星时抵消镜头旋转：
+   * 准星大小继续随地图缩放变化，但其十字方向始终保持屏幕水平 / 垂直，不跟着地图转动。
+   */
+  private alignCrosshairToScreen(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    ctx.translate(x, y);
+    ctx.rotate(-this.viewAngle);
+    ctx.translate(-x, -y);
+  }
+
   private drawTurretMechanismFx(ctx: CanvasRenderingContext2D): void {
     const time = this.sim.simTime;
     const player = this.sim.player;
@@ -3366,20 +4769,25 @@ export class GameApp {
     const snapped = !!(assist && assist.active && assist.pull > 1e-4);
 
     if (!snapped) {
-      // 普通青色准星
+      // 普通准星：换弹时缩小并转为琥珀色，提示“装填中暂时不能开火”
+      const reloading = player.turrets.some((t) => t.weapon && t.reloadLeft > 0);
+      const ringR = reloading ? 5.5 : 7;
+      const tickOut = reloading ? 10.5 : 12;
       ctx.save();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+      // 抵消地图旋转：准星只随缩放改变大小，方向始终保持屏幕坐标轴方向
+      this.alignCrosshairToScreen(ctx, rawX, rawY);
+      ctx.strokeStyle = reloading ? 'rgba(251, 191, 36, 0.9)' : 'rgba(125, 211, 252, 0.9)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(rawX, rawY, 7, 0, Math.PI * 2);
-      ctx.moveTo(rawX - 12, rawY);
+      ctx.arc(rawX, rawY, ringR, 0, Math.PI * 2);
+      ctx.moveTo(rawX - tickOut, rawY);
       ctx.lineTo(rawX - 4, rawY);
       ctx.moveTo(rawX + 4, rawY);
-      ctx.lineTo(rawX + 12, rawY);
-      ctx.moveTo(rawX, rawY - 12);
+      ctx.lineTo(rawX + tickOut, rawY);
+      ctx.moveTo(rawX, rawY - tickOut);
       ctx.lineTo(rawX, rawY - 4);
       ctx.moveTo(rawX, rawY + 4);
-      ctx.lineTo(rawX, rawY + 12);
+      ctx.lineTo(rawX, rawY + tickOut);
       ctx.stroke();
       ctx.restore();
       return;
@@ -3392,6 +4800,8 @@ export class GameApp {
 
     // 3a) 原始鼠标位置：变暗的虚线准星（被吸附拉走前的位置）
     ctx.save();
+    // 同样抵消地图旋转，保证准星方向固定
+    this.alignCrosshairToScreen(ctx, rawX, rawY);
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)';
     ctx.lineWidth = 1.2;
     ctx.setLineDash([2, 3]);
@@ -3489,7 +4899,8 @@ export class GameApp {
     const half = 15.5 - 4.5 * k;
     const arm = 5.2;
     ctx.translate(ax, ay);
-    ctx.rotate(time * 0.7);
+    // 抵消地图旋转后再做自身的缓慢转动：方向不随地图变化
+    ctx.rotate(-this.viewAngle + time * 0.7);
     ctx.globalAlpha = 0.95;
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
@@ -3507,6 +4918,166 @@ export class GameApp {
     ctx.arc(ax, ay, 1.8 + 0.5 * pulse, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  /* ───────────────────────── 换弹 / 蓄力反馈（纯程序化绘制，无美术资源） ───────────────────────── */
+
+  /** 世界空间：炮塔换弹时的小股枪烟（由 stepEffects 推进的计时列表绘制） */
+  private drawReloadSmokes(ctx: CanvasRenderingContext2D): void {
+    for (const smoke of this.reloadSmokes) {
+      paintReloadSmoke(ctx, {
+        x: smoke.x * CELL,
+        y: smoke.y * CELL,
+        progress: clamp(smoke.age / Math.max(1e-6, smoke.life), 0, 1),
+        seed: smoke.seed,
+      });
+    }
+  }
+
+  /** 当前 HUD 需要提示的蓄力炮塔：平台正在蓄力或冷却中时取首个带蓄力机制的武器作代表 */
+  private chargeHudTurret(): TankRuntime['turrets'][number] | null {
+    const player = this.sim.player;
+    if (!player.alive) return null;
+    if (!player.chargeActive && player.chargeCooldown <= 0) return null;
+    return player.turrets.find((t) => getTurretChargeSpec(t.weaponId)) ?? null;
+  }
+
+  /** 世界空间：炮台平台蓄力时，所有已装武器的炮口绘制蓄力光球 / 压力环 / 黄铜粒子 */
+  private drawChargeMuzzleAuras(ctx: CanvasRenderingContext2D): void {
+    for (const key of this.sim.units.map((unit) => unit.key)) {
+      const tank = this.unitOf(key).tank;
+      if (!tank.alive || !tank.chargeActive) continue;
+      const sim = this.unitOf(key).sim;
+      const progress = tank.chargeDuration > 0 ? clamp(tank.charge / tank.chargeDuration, 0, 1) : 0;
+      for (const turret of tank.turrets) {
+        if (!turret.weapon) continue;
+        const spec = getTurretChargeSpec(turret.weaponId);
+        if (!spec) continue;
+        const pivot = turretPivotWorld(tank, sim, turret.slotIndex);
+        const angle = this.sim.weaponFiringAngle(key, turret.slotIndex);
+        const muzzleLocal = WEAPON_MODELS[turret.weapon.id].muzzle;
+        const muzzleDist = Math.max(0.25, muzzleLocal[0] * turret.sizeScale * tank.cellsPerMaster) * CELL;
+        paintChargeMuzzleAura(ctx, {
+          x: pivot.x * CELL + Math.cos(angle) * muzzleDist,
+          y: pivot.y * CELL + Math.sin(angle) * muzzleDist,
+          angle,
+          scale: turret.sizeScale,
+          progress,
+          time: this.sim.simTime,
+          seed: turret.slotIndex * 11.3 + (this.sideOf(key) === 'player' ? 0.7 : 3.9),
+          accent: weaponAccentColor(turret.weapon.id),
+          visual: spec.visual,
+          ready: progress >= 1 - 1e-6,
+        });
+      }
+    }
+  }
+
+  /** 世界空间：蓄力齐射释放爆闪列表（美术：src/chargeArt · 无音频） */
+  private drawChargeBursts(ctx: CanvasRenderingContext2D): void {
+    for (const burst of this.chargeBursts) {
+      paintChargeReleaseBurst(ctx, {
+        x: burst.x * CELL,
+        y: burst.y * CELL,
+        angle: burst.angle,
+        scale: burst.scale,
+        progress: clamp(burst.age / Math.max(1e-6, burst.life), 0, 1),
+        shots: burst.shots,
+        visual: burst.visual,
+        accent: burst.accent,
+        seed: burst.seed,
+      });
+    }
+  }
+
+  /** 屏幕空间：鼠标位置蓄力 / 共享冷却环（美术：src/chargeArt · 无音频） */
+  private drawChargeWheel(ctx: CanvasRenderingContext2D): void {
+    if (!this.pointerInside || !this.sim.player.alive) return;
+    const turret = this.chargeHudTurret();
+    if (!turret) return;
+    const spec = getTurretChargeSpec(turret.weaponId);
+    if (!spec) return;
+    const player = this.sim.player;
+    const progress = player.chargeDuration > 0 ? clamp(player.charge / player.chargeDuration, 0, 1) : 0;
+    const shots = player.turrets.reduce((sum, t) => {
+      const s = getTurretChargeSpec(t.weaponId);
+      if (!s || !t.weapon) return sum;
+      const base = WEAPON_CATALOG[t.weapon.id];
+      const rate = chargeRateScale(base.fireInterval, t.weapon.fireInterval);
+      const ratio = Math.min(1, player.charge / Math.max(1e-9, s.chargeTime / rate));
+      return sum + Math.max(s.minShots, chargeShotCountByRatio(s, ratio));
+    }, 0);
+    const cooldownProgress =
+      player.chargeCooldownDuration > 0 ? 1 - player.chargeCooldown / player.chargeCooldownDuration : 1;
+    const reloading = this.activeReloadTurret() !== null;
+    paintChargeWheel(ctx, {
+      x: this.mouseCss.x + (reloading ? 34 : 0),
+      y: this.mouseCss.y - (reloading ? 32 : 0),
+      time: this.sim.simTime,
+      active: player.chargeActive,
+      ready: player.chargeActive && progress >= 1 - 1e-6,
+      progress,
+      cooldownRemain: player.chargeCooldown,
+      cooldownProgress,
+      ammo: player.chargeAmmo,
+      ammoMax: player.chargeAmmoMax,
+      shots,
+      accent: weaponAccentColor(turret.weaponId),
+      visual: spec.visual,
+    });
+  }
+
+  /** 玩家当前最需要提示的换弹炮塔：主武器优先，其余按炮位顺序 */
+  private activeReloadTurret(): TankRuntime['turrets'][number] | null {
+    const player = this.sim.player;
+    if (!player.alive) return null;
+    const reloading = player.turrets.filter((t) => t.weapon && t.reloadLeft > 0);
+    if (reloading.length === 0) return null;
+    const leadSlot = player.turrets[0]?.slotIndex ?? 0;
+    return reloading.find((t) => t.slotIndex === leadSlot) ?? reloading[0] ?? null;
+  }
+
+  /**
+   * 屏幕空间：鼠标位置换弹转圈（无美术资源，纯 Canvas 程序绘制）。
+   * - 进度弧从顶部开始顺时针增长，中心显示剩余秒数；
+   * - 外圈三枚刻度每 1/4 装填跳一齿，转圈带棘轮式顿挫；
+   * - 换弹开始弹入 / 完成扩散均只做 0.2s 级小动画，不抢瞄准视线。
+   */
+  private drawReloadWheel(ctx: CanvasRenderingContext2D): void {
+    if (!this.pointerInside || !this.sim.player.alive) return;
+    const doneFx = this.reloadDoneFx;
+    const done = doneFx.age < doneFx.life ? clamp(doneFx.age / Math.max(1e-6, doneFx.life), 0, 1) : -1;
+    const turret = this.activeReloadTurret();
+    if (!turret && done < 0) return;
+    const progress = turret ? clamp(turret.fireState?.reloadProgress ?? 0, 0, 1) : 0;
+    const remain = turret ? Math.max(0, turret.reloadLeft) : 0;
+    const pop =
+      turret && this.reloadStartFx.slotIndex === turret.slotIndex
+        ? 1 - clamp(this.reloadStartFx.age / Math.max(1e-6, this.reloadStartFx.life), 0, 1)
+        : 0;
+    paintReloadWheel(ctx, {
+      x: this.mouseCss.x,
+      y: this.mouseCss.y,
+      progress,
+      remain,
+      time: this.sim.simTime,
+      pop,
+      done,
+      wheel: turret !== null,
+      accent: turret?.weapon ? weaponAccentColor(turret.weapon.id) : '#fbbf24',
+    });
+  }
+
+  /** 在玩家炮塔位置生成一小股换弹枪烟（纯程序化美术，无音频） */
+  private spawnReloadSmoke(slotIndex: number, life: number): void {
+    const pivot = turretPivotWorld(this.sim.player, this.sim.playerSim, slotIndex);
+    this.reloadSmokes.push({
+      x: pivot.x + 0.08,
+      y: pivot.y - 0.12,
+      age: 0,
+      life,
+      seed: slotIndex * 31 + this.reloadSmokes.length * 7 + 3,
+    });
   }
 
   private drawDebugOverlay(ctx: CanvasRenderingContext2D): void {
@@ -3532,19 +5103,20 @@ export class GameApp {
       }
     }
 
-    const keys: readonly TankKey[] = ['player', 'enemy'];
+    const keys: readonly TankKey[] = this.sim.units.map((unit) => unit.key);
     for (const key of keys) {
-      const tank = key === 'player' ? this.sim.player : this.sim.enemy;
+      const tank = this.unitOf(key).tank;
       if (!tank.alive) continue;
-      const sim = key === 'player' ? this.sim.playerSim : this.sim.enemySim;
+      const sim = this.unitOf(key).sim;
       const sx = sim.x * CELL;
       const sy = sim.y * CELL;
-      const color = key === 'player' ? '#38bdf8' : '#fb7185';
+      const color = this.sideOf(key) === 'player' ? '#38bdf8' : '#fb7185';
 
       // 车体碰撞圈
       ctx.save();
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = key === 'player' ? 'rgba(56, 189, 248, 0.8)' : 'rgba(251, 113, 133, 0.8)';
+      ctx.strokeStyle =
+        this.sideOf(key) === 'player' ? 'rgba(56, 189, 248, 0.8)' : 'rgba(251, 113, 133, 0.8)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(sx, sy, HULL_RADIUS * CELL, 0, Math.PI * 2);
@@ -3685,14 +5257,38 @@ export class GameApp {
         continue;
       }
       const w = turret.weapon;
+      const slotInfo = p.assembled.slots.find((slot) => slot.index === turret.slotIndex);
+      const roleText = slotInfo?.role === 'secondary' ? '· 副武器' : slotInfo?.role === 'primary' ? '· 主武器' : '';
+      const chargeSpec = getTurretChargeSpec(turret.weaponId);
+      const chargeText = chargeSpec ? ` · ${chargeSpec.label}` : '';
       const status =
         turret.reloadLeft > 0
-          ? `换弹中 ${turret.reloadLeft.toFixed(2)}s`
+          ? `换弹中 ${turret.reloadLeft.toFixed(2)}s${chargeText}`
           : turret.cooldown > 0
-            ? `间隔 ${turret.cooldown.toFixed(2)}s`
-            : '就绪';
+            ? `间隔 ${turret.cooldown.toFixed(2)}s${chargeText}`
+            : `就绪${chargeText}`;
       lines.push(
-        `  炮位${turret.slotIndex + 1} ${w.name} 弹药 ${turret.ammo}/${w.magazineSize} · ${status}`,
+        `  炮位${turret.slotIndex + 1} ${roleText} ${w.name} 伤害 ${w.damage.toFixed(0)} · 射速 ${w.fireInterval.toFixed(2)}s · 弹药 ${turret.ammo}/${w.magazineSize} · ${status}`,
+      );
+    }
+    const chargeTurrets = p.turrets.filter((t) => getTurretChargeSpec(t.weaponId));
+    if (chargeTurrets.length > 0) {
+      const chargeState = p.chargeActive
+        ? `蓄力中 ${Math.round((p.charge / Math.max(1e-6, p.chargeDuration)) * 100)}%`
+        : p.chargeCooldown > 0
+          ? `共享蓄力CD ${p.chargeCooldown.toFixed(2)}s`
+          : `蓄力弹 ${p.chargeAmmo}/${p.chargeAmmoMax}`;
+      const lock = p.chargeLock;
+      const lockSource = lock?.source === 'infrared' ? '红外' : '雷达';
+      const lockState = p.chargeActive
+        ? lock
+          ? ` · 锁定 ${lockSource} ${lock.trackId} ${lock.distance.toFixed(1)}格`
+          : ' · 无锁定'
+        : '';
+      lines.push(
+        `  炮台蓄力 ${chargeState}${lockState} · 机制 ${chargeTurrets
+          .map((t) => getTurretChargeSpec(t.weaponId)!.label)
+          .join(' / ')}`,
       );
     }
     const det = p.detector;
@@ -3703,10 +5299,17 @@ export class GameApp {
     } else {
       const contacts = det.frame?.contacts ?? [];
       const desc = contacts
-        .map(
-          (c) =>
-            `${c.trackId}${c.iff === 'enemy' ? '·敌' : c.iff === 'friendly' ? '·友' : ''} ${c.distance.toFixed(1)}格`,
-        )
+        .map((c) => {
+          const iffTag =
+            c.iff === 'enemy'
+              ? '·敌'
+              : c.iff === 'friendly'
+                ? '·友'
+                : c.targetClass === 'star'
+                  ? '·星'
+                  : '';
+          return `${c.trackId}${iffTag} ${c.distance.toFixed(1)}格`;
+        })
         .join(' / ');
       const phase = det.frame?.phase ?? det.state.phase;
       const activeLeft = det.frame?.activeLeft ?? det.state.activeLeft;

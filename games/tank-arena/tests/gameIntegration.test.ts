@@ -283,10 +283,16 @@ describe('3. 武器与弹道：开火、换弹、命中结算、撞墙销毁', (
     assert(sim.enemy.life.hp < enemyHpBefore, '敌方应被扣除真实伤害');
     assert(sim.stats.hits >= 1 && sim.stats.damageDealt > 0);
 
-    // 换弹完成后弹药补满
-    for (let i = 0; i < Math.ceil((spec.reloadTime + 0.2) / DT); i += 1) sim.step(base);
+    // 换弹完成后弹药补满（有副武器时主武器射速受协同惩罚，实际换弹时间以运行时武器为准）
+    const effectiveReload = cannon.weapon?.reloadTime ?? spec.reloadTime;
+    for (let i = 0; i < Math.ceil((effectiveReload + 0.2) / DT); i += 1) sim.step(base);
     assert.equal(cannon.ammo, 1, '换弹结束应补满弹药');
     assert.equal(cannon.reloadLeft, 0);
+    const reloadEvents = sim.drainEvents();
+    assert(
+      reloadEvents.some((e) => e.type === 'reloadEnd' && e.owner === 'player' && e.slotIndex === 0),
+      '换弹结束应发出 reloadEnd 事件（供上膛顿挫反馈）',
+    );
   });
 
   it('机枪 60 发弹链：按住扳机约 6 秒打空进入 2.5 秒换弹，松开后补满且不再击发', () => {
@@ -322,6 +328,11 @@ describe('3. 武器与弹道：开火、换弹、命中结算、撞墙销毁', (
     assert.equal(mg.ammo, 60, '换弹结束应补满弹链');
     assert.equal(mg.reloadLeft, 0);
     assert.equal(sim.stats.shots, shotsAtEmpty, '松开扳机后不应继续击发');
+    const reloadEvents = sim.drainEvents();
+    assert(
+      reloadEvents.some((e) => e.type === 'reloadEnd' && e.owner === 'player' && e.slotIndex === 0),
+      '弹链换弹结束同样应发出 reloadEnd 事件',
+    );
   });
 
   it('炮弹撞墙立即销毁（不反弹），并计入撞墙统计', () => {
@@ -608,7 +619,7 @@ describe('5. 转盘探测器（红外 / 雷达）整合', () => {
 });
 
 describe('对战入口硬校验：不合规蓝图禁止进入战斗', () => {
-  it('滑条改动 / 副炮位标准炮的蓝图会被 GameSim 构造函数与 setPlayerBlueprint 拒绝，原配装保持不变', () => {
+  it('滑条改动仍被拒绝；副炮位标准炮属于合法自由搭配，可正常入场与换装', () => {
     const map = buildMapByBiome('plains');
 
     const slopeIllegal = createDefaultUnitBlueprint('medium-tank', '违规倾角中坦');
@@ -620,13 +631,13 @@ describe('对战入口硬校验：不合规蓝图禁止进入战斗', () => {
     );
 
     const sim = new GameSim({ map, playerBlueprint: playerMedium(), enemyBlueprint: enemyLight() });
-    const before = sim.player.blueprint.name;
-    const dualStd = createDefaultUnitBlueprint('medium-tank', '违规双标准炮');
+    // 副炮位标准炮：玩家自由搭配，应允许入场
+    const dualStd = createDefaultUnitBlueprint('medium-tank', '双标准炮中坦');
     dualStd.slots = [createSlotAssembly('standard-cannon'), createSlotAssembly('standard-cannon')];
-    assert.throws(() => sim.setPlayerBlueprint(dualStd), /蓝图不合规/, '副炮位标准炮应被拒绝');
-    assert.equal(sim.player.blueprint.name, before, '拒绝入场时不应替换原配装');
+    sim.setPlayerBlueprint(dualStd);
+    assert.equal(sim.player.blueprint.name, '双标准炮中坦', '副炮位标准炮应允许入场');
 
-    // 合规替换（主炮标准炮 + 副炮轻炮）应正常生效
+    // 再替换为主炮标准炮 + 副炮轻炮，同样正常生效
     const legal = createDefaultUnitBlueprint('medium-tank', '合规中坦');
     legal.slots = [createSlotAssembly('standard-cannon'), createSlotAssembly('light-cannon')];
     sim.setPlayerBlueprint(legal);

@@ -119,7 +119,7 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
       { weapon: 'standard-cannon' },
       { weapon: 'light-cannon' },
     ]),
-    notes: '新规则：主 3.2t ≤ 9t、副轻炮 1.9t ≤ 4.5t（副炮位仅限机枪/轻炮），合法',
+    notes: '主 3.2t ≤ 9t、副轻炮 1.9t ≤ 4.5t，合法；副炮位可自由选择武器',
   },
   {
     id: 'meta-heavy-std-lc',
@@ -129,57 +129,57 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
       { weapon: 'standard-cannon' },
       { weapon: 'light-cannon' },
     ]),
-    notes: '新规则：主 3.2t ≤ 16t、副轻炮 1.9t ≤ 8t（副炮位仅限机枪/轻炮），合法',
+    notes: '主 3.2t ≤ 16t、副轻炮 1.9t ≤ 8t，合法；副炮位可自由选择武器',
   },
   {
     id: 'meta-med-std-std',
-    name: '中坦·双标准炮（旧规则，现不合法）',
+    name: '中坦·双标准炮（合法）',
     group: 'meta',
     blueprint: makeBlueprint('meta-med-std-std', '中坦·双标准炮', 'medium-tank', [
       { weapon: 'standard-cannon' },
       { weapon: 'standard-cannon' },
     ]),
-    notes: '新规则：副炮位仅限机枪/轻炮，双标准炮 compatible=false 已禁止入场；仅作对照',
+    notes: '副炮位自由安装标准炮，合法；副武器射速/散布削弱与主武器协同惩罚由 assembleUnit 计入',
   },
   {
     id: 'meta-med-hc-std',
-    name: '中坦·重炮+标准炮（旧规则，现不合法）',
+    name: '中坦·重炮+标准炮（合法）',
     group: 'meta',
     blueprint: makeBlueprint('meta-med-hc-std', '中坦·重炮+标准炮', 'medium-tank', [
       { weapon: 'heavy-cannon' },
       { weapon: 'standard-cannon' },
     ]),
-    notes: '新规则：副炮位仅限机枪/轻炮，已禁止入场；仅作对照',
+    notes: '副炮位自由安装标准炮，合法；副武器效率与主武器协同惩罚由 assembleUnit 计入',
   },
   {
     id: 'meta-heavy-std-std',
-    name: '重坦·双标准炮（旧规则，现不合法）',
+    name: '重坦·双标准炮（合法）',
     group: 'meta',
     blueprint: makeBlueprint('meta-heavy-std-std', '重坦·双标准炮', 'heavy-tank', [
       { weapon: 'standard-cannon' },
       { weapon: 'standard-cannon' },
     ]),
-    notes: '新规则：副炮位仅限机枪/轻炮，已禁止入场；仅作对照',
+    notes: '副炮位自由安装标准炮，合法；副武器效率与主武器协同惩罚由 assembleUnit 计入',
   },
   {
     id: 'meta-heavy-hc-hc',
-    name: '重坦·双重重炮（旧规则，现不合法）',
+    name: '重坦·双重重炮（合法）',
     group: 'meta',
     blueprint: makeBlueprint('meta-heavy-hc-hc', '重坦·双重重炮', 'heavy-tank', [
       { weapon: 'heavy-cannon' },
       { weapon: 'heavy-cannon' },
     ]),
-    notes: '新规则：副炮位仅限机枪/轻炮，双重重炮已禁止入场；仅作对照',
+    notes: '副炮位自由安装重炮（6.5t ≤ 8t），合法；副武器效率与主武器协同惩罚由 assembleUnit 计入',
   },
   {
     id: 'meta-heavy-hc-std',
-    name: '重坦·重炮+标准炮（旧规则，现不合法）',
+    name: '重坦·重炮+标准炮（合法）',
     group: 'meta',
     blueprint: makeBlueprint('meta-heavy-hc-std', '重坦·重炮+标准炮', 'heavy-tank', [
       { weapon: 'heavy-cannon' },
       { weapon: 'standard-cannon' },
     ]),
-    notes: '新规则：副炮位仅限机枪/轻炮，已禁止入场；仅作对照',
+    notes: '副炮位自由安装标准炮，合法；副武器效率与主武器协同惩罚由 assembleUnit 计入',
   },
 
   /* ── 漏洞 / 违规构筑（新对战规则：compatible=false，入口 createTankRuntime 直接拒绝入场；静态数值仅作对照）── */
@@ -210,7 +210,7 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
   },
   {
     id: 'exploit-lightweight-med',
-    name: '中坦·裸重拉满 1t（双标准炮·已禁止入场）',
+    name: '中坦·裸重拉满 1t（已禁止入场）',
     group: 'exploit',
     blueprint: makeBlueprint('exploit-lightweight-med', '中坦·裸重 1t', 'medium-tank', [
       { weapon: 'standard-cannon' },
@@ -218,11 +218,11 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
     ], (bp) => {
       bp.baseWeight = 1;
     }),
-    notes: '裸重偏离底盘预设 + 副炮位双标准炮，已禁止入场；静态对照：整车 26.4t → 16.9t',
+    notes: '裸重偏离底盘预设（BASE_WEIGHT_OFF_PRESET），已禁止入场；双标准炮本身合法，静态对照：整车 26.4t → 16.9t',
   },
   {
     id: 'exploit-fastfire-med',
-    name: '中坦·射速/换弹/弹匣拉满（双标准炮·已禁止入场）',
+    name: '中坦·射速/换弹/弹匣拉满（已禁止入场）',
     group: 'exploit',
     blueprint: makeBlueprint('exploit-fastfire-med', '中坦·极限射速', 'medium-tank', [
       { weapon: 'standard-cannon' },
@@ -235,7 +235,7 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
         magazineSize: 999,
       }));
     }),
-    notes: '火力控制覆盖 + 副炮位双标准炮，已禁止入场；静态对照：理论 4800 DPS',
+    notes: '火力控制覆盖（FIRE_CONTROL_OVERRIDE），已禁止入场；双标准炮本身合法，静态对照：理论 4800 DPS',
   },
   {
     id: 'exploit-overweight-car',
@@ -258,7 +258,7 @@ export const ARCHETYPES: readonly UnitArchetype[] = [
   },
   {
     id: 'exploit-god-heavy',
-    name: '重坦·全能拉满（1t/200mm/60°/极限射速/双重重炮·已禁止入场）',
+    name: '重坦·全能拉满（1t/200mm/60°/极限射速·已禁止入场）',
     group: 'exploit',
     blueprint: makeBlueprint('exploit-god-heavy', '重坦·全能拉满', 'heavy-tank', [
       { weapon: 'heavy-cannon' },

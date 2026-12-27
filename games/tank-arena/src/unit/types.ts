@@ -134,6 +134,8 @@ export interface AssembledUnitSlot {
   installed: boolean;
   /** 是否超出底盘原生炮位数量 */
   overflow: boolean;
+  /** 该炮位在整车火力中的角色：primary = 首个已装武器炮位（主武器基准）/ secondary = 副武器 / empty = 空置 */
+  role: 'primary' | 'secondary' | 'empty';
   /** 该槽位炮塔规格（未安装为 null） */
   turretSpec: ResolvedTurretSpecifics | null;
   /** 该槽位炮塔总质量（吨） */

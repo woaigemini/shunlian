@@ -11,7 +11,10 @@ import './menuUi.css';
 
 import { CHASSIS_MODELS, CHASSIS_ORDER, type ChassisId } from '../chassis/chassisModel';
 import { paintChassis, paintTurretPlatform } from '../chassis/chassisTexture';
+import { getChassisSlotCount, SUB_TURRET_MASS_RATIO } from '../chassis/mount';
+import { MOBILITY_PROFILES } from '../chassis/mobility';
 import { WEAPON_ACCENT_COLORS, WEAPON_CATALOG, WEAPON_ORDER } from '../weapons/catalog';
+import { SECONDARY_WEAPON_RULES } from '../weapons/secondary';
 import { paintWeapon } from '../weapons/weaponTexture';
 import type { WeaponKind } from '../weapons/types';
 import { INFRARED_DETECTOR_SPEC, RADAR_DETECTOR_SPEC, type DetectorKind } from '../turret/detector';
@@ -22,7 +25,10 @@ import { createMinimapArtTextures, rgbaColor } from '../minimapArt/minimapArtTex
 import { MenuAudio, type MenuMusicId, type MenuSfxId } from './menuAudio';
 import { initLoginArt } from './loginArt';
 import { initLoginScreen } from './loginScreen';
+import { LoadingScreen } from '../loading/loadingScreen';
 import { createAccountStore } from '../account/accountStore';
+import { bindEmbedEscape, exitToPlatform, isEmbedded, withEmbedParams } from '../platform/embed';
+import { BOT_TACTICS, type BotTacticId } from '../game/bot/tactics';
 import { TankOnlineLobby, normalizeTankCode, type OnlinePhase } from './onlineLobby';
 import {
   ACTION_LABELS,
@@ -104,10 +110,10 @@ const DIFFICULTIES: ReadonlyArray<{
   desc: string;
   chassis: ChassisId;
 }> = [
-  { id: 'easy', name: '简单', en: 'RECRUIT', desc: 'AI 瞄准慢、还击少，适合熟悉操作。', chassis: 'armored-car' },
-  { id: 'normal', name: '普通', en: 'REGULAR', desc: 'AI 正常瞄准与走位，会主动还击。', chassis: 'medium-tank' },
-  { id: 'hard', name: '困难', en: 'VETERAN', desc: 'AI 反应更快，会绕侧与集火基地。', chassis: 'heavy-tank' },
-  { id: 'nightmare', name: '噩梦', en: 'NIGHTMARE', desc: 'AI 几乎不失误，持续压制与预判走位。', chassis: 'heavy-tank' },
+  { id: 'easy', name: '简单', en: 'RECRUIT', desc: '瞄准抖动大、反应慢，进入较近才开火，适合熟悉操作。', chassis: 'armored-car' },
+  { id: 'normal', name: '普通', en: 'REGULAR', desc: '标准瞄准误差与反应速度，正常交战距离。', chassis: 'medium-tank' },
+  { id: 'hard', name: '困难', en: 'VETERAN', desc: '瞄准更准、反应更快，远距离压迫并会绕侧 / 集火。', chassis: 'heavy-tank' },
+  { id: 'nightmare', name: '噩梦', en: 'NIGHTMARE', desc: '几乎不失误，提前量精准，远距离持续压制。', chassis: 'heavy-tank' },
 ];
 
 const HULL_MODE_OPTIONS: readonly HullModeOption[] = [
@@ -159,6 +165,8 @@ interface MenuState {
   screen: ScreenId;
   chassis: ChassisId;
   weapon: WeaponKind;
+  /** 副武器（仅中 / 重型坦克的第 2 炮位有效；null = 空置） */
+  secondaryWeapon: WeaponKind | null;
   detector: DetectorKind;
   matchPhase: MatchPhase;
   matchElapsed: number;
@@ -171,6 +179,8 @@ interface MenuState {
   botDifficulty: BotDifficulty;
   botMapBiome: string;
   botEnemies: number;
+  /** AI 作战程序；auto = 每场按难度 / 战场自动分配 */
+  botTactic: 'auto' | BotTacticId;
   botDeploying: boolean;
   volumes: { master: number; sfx: number; music: number };
   muted: boolean;
@@ -196,6 +206,7 @@ const state: MenuState = {
   screen: 'login',
   chassis: 'medium-tank',
   weapon: 'standard-cannon',
+  secondaryWeapon: 'machine-gun',
   detector: 'radar',
   matchPhase: 'idle',
   matchElapsed: 0,
@@ -208,6 +219,7 @@ const state: MenuState = {
   botDifficulty: 'normal',
   botMapBiome: 'plains',
   botEnemies: 1,
+  botTactic: 'auto',
   botDeploying: false,
   volumes: { ...DEFAULT_VOLUMES },
   muted: false,
@@ -285,6 +297,10 @@ function unlockAudio(): void {
     .unlock()
     .then(() => {
       syncAudioVolumes();
+      if (!audio.isUnlocked) {
+        updateSoundButton();
+        return;
+      }
       audio.playMusic(SCREEN_MUSIC[state.screen]);
       updateSoundButton();
       toast('已开启声音 · 界面配乐与音效', 'info');
@@ -475,6 +491,7 @@ function drawMiniTank(
   canvas: HTMLCanvasElement,
   chassis: ChassisId,
   weapon: WeaponKind,
+  secondaryWeapon: WeaponKind | null,
   detector: DetectorKind,
   angle: number,
 ): void {
@@ -512,6 +529,17 @@ function drawMiniTank(
     rotation: angle,
     recoil: 0,
   });
+  // 副武器画在第 2 个原生接口（中 / 重型坦克的小座圈）上，尺寸按接口倍率缩小
+  const subIface = secondaryWeapon ? model.interfaces[1] : undefined;
+  if (secondaryWeapon && subIface) {
+    paintWeapon(ctx, secondaryWeapon, {
+      centerX: cx + subIface.x * scale,
+      centerY: cy + subIface.y * scale,
+      scale: scale * subIface.sizeScale,
+      rotation: angle,
+      recoil: 0,
+    });
+  }
 }
 
 /** 匹配搜索中的雷达动画（网格 + 距离环 + 旋转扫描 + 候选目标闪烁点） */
@@ -609,8 +637,9 @@ const garageSummary = $<HTMLParagraphElement>('mn-garage-summary');
 function syncLoadoutTexts(): void {
   const c = CHASSIS_MODELS[state.chassis];
   const w = WEAPON_CATALOG[state.weapon];
+  const secondary = state.secondaryWeapon ? WEAPON_CATALOG[state.secondaryWeapon] : null;
   const d = DETECTOR_ART_MODELS[state.detector];
-  const text = `${c.name} · ${w.name} · ${d.name}`;
+  const text = `${c.name} · ${w.name}${secondary ? ` + ${secondary.name}` : ''} · ${d.name}`;
   homeLoadout.textContent = `当前配置：${text}`;
   matchLoadout.textContent = text;
   botLoadoutText.textContent = text;
@@ -620,6 +649,7 @@ function syncLoadoutTexts(): void {
   const chips: ReadonlyArray<readonly [string, string]> = [
     [`${c.name} · ${c.nameEn}`, c.accent],
     [`${w.name} · ${w.caliberMm} mm`, WEAPON_ACCENT_COLORS[state.weapon]],
+    ...(secondary ? [[`副 · ${secondary.name} · ${secondary.caliberMm} mm`, WEAPON_ACCENT_COLORS[state.secondaryWeapon!]] as const] : []),
     [d.name, d.accent],
   ];
   for (const [label, color] of chips) {
@@ -633,22 +663,31 @@ function syncLoadoutTexts(): void {
 
 /* ───────────────────────── 进入战斗地图 ───────────────────────── */
 
-/** 生成进入战斗地图的链接：携带当前坦克库配装与指定战场 */
-function battleLaunchUrl(biome: string): string {
+/** 生成进入战斗地图的链接：携带当前坦克库配装、指定战场、战斗会话 ID 与人机参数 */
+function battleLaunchUrl(biome: string, extra?: Readonly<Record<string, string>>): string {
   const params = new URLSearchParams({
     chassis: state.chassis,
     weapon: state.weapon,
     detector: state.detector,
     map: biome,
   });
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  }
+  // 每场战斗一个独立会话 ID：战斗页据此弹出车库选择；刷新页面沿用同一场锁定
+  params.set('battle', `battle-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`);
+  // 有副炮位的底盘总是传入 weapon2：空字符串表示玩家明确选择空置，避免 beta 页面回填默认副武器
+  if (hasSecondarySlot(state.chassis)) {
+    params.set('weapon2', state.secondaryWeapon ?? '');
+  }
   const from = new URLSearchParams(location.search).get('from');
   if (from) params.set('from', from);
-  return `./beta.html?${params.toString()}#battle`;
+  return withEmbedParams(`./beta.html?${params.toString()}#battle`);
 }
 
 /** 进入战斗地图 */
-function enterBattle(biome: string): void {
-  window.location.href = battleLaunchUrl(biome);
+function enterBattle(biome: string, extra?: Readonly<Record<string, string>>): void {
+  window.location.href = battleLaunchUrl(biome, extra);
 }
 
 /* ───────────────────────── 匹配对战 ───────────────────────── */
@@ -700,8 +739,8 @@ function syncMatchUI(): void {
     matchEnemyMeta.textContent = `Lv.${state.opponentLevel} · ${oc.name} · 胜率 ${state.opponentWinRate}%`;
     matchMapName.textContent = state.matchMap.name;
     matchMapSub.textContent = `${state.matchMap.subtitle} · 1v1`;
-    drawMiniTank(matchPlayerCanvas, state.chassis, state.weapon, state.detector, -0.14);
-    drawMiniTank(matchEnemyCanvas, state.opponentChassis, 'standard-cannon', 'radar', -0.14);
+    drawMiniTank(matchPlayerCanvas, state.chassis, state.weapon, state.secondaryWeapon, state.detector, -0.14);
+    drawMiniTank(matchEnemyCanvas, state.opponentChassis, 'standard-cannon', null, 'radar', -0.14);
 
     const ready = state.matchPhase === 'ready';
     matchReadyEl.hidden = !ready;
@@ -765,7 +804,7 @@ function launchOnlineBattle(code: string, role: 'host' | 'guest'): void {
   });
   const from = new URLSearchParams(location.search).get('from');
   if (from) params.set('from', from);
-  window.location.href = `./beta.html?${params.toString()}`;
+  window.location.href = withEmbedParams(`./beta.html?${params.toString()}`);
 }
 
 async function copyToClipboard(text: string, message: string): Promise<void> {
@@ -847,6 +886,8 @@ onlineJoinBtn.disabled = true;
 const botConfigEl = $<HTMLDivElement>('mn-bot-config');
 const botDeployEl = $<HTMLDivElement>('mn-bot-deploy');
 const botDifficultyEl = $<HTMLDivElement>('mn-bot-difficulty');
+const botTacticsEl = $<HTMLDivElement>('mn-bot-tactics');
+const botTacticDescEl = $<HTMLParagraphElement>('mn-bot-tactic-desc');
 const botMapsEl = $<HTMLDivElement>('mn-bot-maps');
 const botEnemiesEl = $<HTMLDivElement>('mn-bot-enemies');
 const botStartBtn = $<HTMLButtonElement>('mn-bot-start');
@@ -866,6 +907,37 @@ function currentDifficulty(): (typeof DIFFICULTIES)[number] {
 }
 
 function buildBotConfig(): void {
+  const autoBtn = document.createElement('button');
+  autoBtn.type = 'button';
+  autoBtn.className = 'mn-tactic';
+  autoBtn.dataset.tactic = 'auto';
+  autoBtn.append(document.createTextNode('自动'));
+  autoBtn.title = '按难度与战场自动分配作战程序';
+  autoBtn.addEventListener('click', () => {
+    if (state.botTactic === 'auto') return;
+    state.botTactic = 'auto';
+    syncBotUI();
+    sfx('select');
+    toast('AI 作战程序 · 自动分配', 'info');
+  });
+  botTacticsEl.appendChild(autoBtn);
+  for (const tactic of BOT_TACTICS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mn-tactic';
+    btn.dataset.tactic = tactic.id;
+    btn.textContent = tactic.name;
+    btn.title = tactic.description;
+    btn.addEventListener('click', () => {
+      if (state.botTactic === tactic.id) return;
+      state.botTactic = tactic.id;
+      syncBotUI();
+      sfx('select');
+      toast(`AI 作战程序 · ${tactic.name}`, 'info');
+    });
+    botTacticsEl.appendChild(btn);
+  }
+
   for (const diff of DIFFICULTIES) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -917,7 +989,7 @@ function buildBotConfig(): void {
     state.botEnemies = count;
     syncBotUI();
     sfx('toggle-on');
-    toast(`敌方坦克数量 · ${count} 辆`, 'info');
+    toast(`战斗规模 · ${count}v${count}（我方含你共 ${count} 辆）`, 'info');
   });
 }
 
@@ -935,13 +1007,18 @@ function fillBotDeploy(): void {
   botEnemyMeta.textContent = `${aiChassis.name} × ${state.botEnemies} · ${diff.en}`;
   botMapName.textContent = map.name;
   botMapSub.textContent = map.subtitle;
-  drawMiniTank(botPlayerCanvas, state.chassis, state.weapon, state.detector, -0.14);
-  drawMiniTank(botEnemyCanvas, diff.chassis, 'standard-cannon', 'radar', -0.14);
+  drawMiniTank(botPlayerCanvas, state.chassis, state.weapon, state.secondaryWeapon, state.detector, -0.14);
+  drawMiniTank(botEnemyCanvas, diff.chassis, 'standard-cannon', null, 'radar', -0.14);
 
+  const tacticName =
+    state.botTactic === 'auto'
+      ? '自动分配'
+      : BOT_TACTICS.find((tactic) => tactic.id === state.botTactic)?.name ?? '—';
   const rows: ReadonlyArray<readonly [string, string]> = [
     ['AI 难度', `${diff.name} · ${diff.en}`],
+    ['AI 作战程序', tacticName],
     ['战场地图', `${map.name} · ${map.subtitle}`],
-    ['敌方数量', `${state.botEnemies} 辆`],
+    ['战斗规模', `${state.botEnemies}v${state.botEnemies} · 我方含你 ${state.botEnemies} 辆`],
     ['我方配置', `${c.name} · ${w.name}`],
     ['转盘探测器', d.name],
     ['胜负规则', '击毁敌方基地即获胜'],
@@ -961,6 +1038,16 @@ function fillBotDeploy(): void {
 function syncBotUI(): void {
   botConfigEl.hidden = state.botDeploying;
   botDeployEl.hidden = !state.botDeploying;
+  for (const btn of botTacticsEl.querySelectorAll<HTMLButtonElement>('.mn-tactic')) {
+    const id = btn.dataset.tactic;
+    const on = id === state.botTactic;
+    btn.classList.toggle('selected', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  botTacticDescEl.textContent =
+    state.botTactic === 'auto'
+      ? '自动：由战场与难度分配作战程序（每场按会话种子变化）'
+      : BOT_TACTICS.find((tactic) => tactic.id === state.botTactic)?.description ?? '—';
   for (const btn of botDifficultyEl.querySelectorAll<HTMLButtonElement>('.mn-choice')) {
     const on = btn.dataset.difficulty === state.botDifficulty;
     btn.classList.toggle('selected', on);
@@ -981,7 +1068,25 @@ function syncBotUI(): void {
 
 const pickChassis = $<HTMLDivElement>('mn-pick-chassis');
 const pickWeapons = $<HTMLDivElement>('mn-pick-weapons');
+const pickSecondary = $<HTMLDivElement>('mn-pick-secondary');
 const pickDetectors = $<HTMLDivElement>('mn-pick-detectors');
+
+/** 该底盘是否有副炮位（中 / 重型坦克的第 2 炮位；装甲车 / 轻坦只有 1 个炮位） */
+function hasSecondarySlot(chassis: ChassisId): boolean {
+  return getChassisSlotCount(chassis) >= 2;
+}
+
+/**
+ * 副炮位小座圈能否安装该武器：与桥接层同一质量口径（炮塔座 1t + 武器质量 ≤ 主接口上限 × 0.5）。
+ * 返回 false 只代表物理装不下，不代表规则禁用；同口径武器在能承载的底盘上仍可自由选择。
+ */
+function secondaryWeaponAllowed(chassis: ChassisId, weapon: WeaponKind | null): boolean {
+  if (weapon === null) return true;
+  if (!hasSecondarySlot(chassis)) return false;
+  const mass = 1 + WEAPON_CATALOG[weapon].mass;
+  const maxMass = MOBILITY_PROFILES[chassis].maxTurretMass * SUB_TURRET_MASS_RATIO;
+  return mass <= maxMass + 1e-9;
+}
 
 function createPickCard(accent: string, canvas: HTMLCanvasElement, name: string, en: string, note: string): HTMLButtonElement {
   const btn = document.createElement('button');
@@ -1038,6 +1143,46 @@ function buildGarage(): void {
     pickWeapons.appendChild(btn);
   }
 
+  // 副武器：空置 + 四种武器（实际可选性还会按底盘副炮位承载上限在 syncGarage 中禁用）
+  const emptyCv = document.createElement('canvas');
+  emptyCv.width = 180;
+  emptyCv.height = 100;
+  emptyCv.setAttribute('aria-hidden', 'true');
+  const emptyCtx = ctx2d(emptyCv);
+  emptyCtx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+  emptyCtx.setLineDash([6, 4]);
+  emptyCtx.lineWidth = 2;
+  emptyCtx.beginPath();
+  emptyCtx.arc(90, 50, 25, 0, Math.PI * 2);
+  emptyCtx.stroke();
+  const emptyBtn = createPickCard('#94a3b8', emptyCv, '空置', 'EMPTY', '不安装副武器：主武器保持全部数值，也没有副武器火力');
+  emptyBtn.dataset.secondaryWeapon = '';
+  emptyBtn.addEventListener('click', () => selectSecondaryWeapon(null));
+  pickSecondary.appendChild(emptyBtn);
+
+  for (const id of WEAPON_ORDER) {
+    const spec = WEAPON_CATALOG[id];
+    const accent = WEAPON_ACCENT_COLORS[id];
+    const cv = document.createElement('canvas');
+    cv.width = 180;
+    cv.height = 100;
+    cv.setAttribute('aria-hidden', 'true');
+    paintWeapon(ctx2d(cv), id, { centerX: 58, centerY: 50, scale: 1.12, rotation: 0 });
+    const effRate = Math.round(
+      (SECONDARY_WEAPON_RULES.fireRateScaleByWeapon?.[id] ?? SECONDARY_WEAPON_RULES.fireRateScale) * 100,
+    );
+    const btn = createPickCard(
+      accent,
+      cv,
+      spec.name,
+      `${spec.caliberMm} mm`,
+      `单发 ${spec.damage} · 副武器射速 ${effRate}% · 穿深 ${spec.penetration}`,
+    );
+    btn.dataset.secondaryWeapon = id;
+    btn.addEventListener('click', () => selectSecondaryWeapon(id));
+    pickSecondary.appendChild(btn);
+  }
+
   for (const kind of ['infrared', 'radar'] as const) {
     const model = DETECTOR_ART_MODELS[kind];
     const spec = kind === 'infrared' ? INFRARED_DETECTOR_SPEC : RADAR_DETECTOR_SPEC;
@@ -1083,6 +1228,22 @@ function syncGarage(): void {
     btn.classList.toggle('selected', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  const secondarySlot = hasSecondarySlot(state.chassis);
+  for (const btn of pickSecondary.querySelectorAll<HTMLButtonElement>('.mn-pick-card')) {
+    const raw = btn.dataset.secondaryWeapon ?? '';
+    const weapon = raw === '' ? null : (raw as WeaponKind);
+    const allowed = secondaryWeaponAllowed(state.chassis, weapon);
+    btn.disabled = !secondarySlot || !allowed;
+    btn.classList.toggle('is-locked', btn.disabled);
+    btn.title = !secondarySlot
+      ? '该底盘只有 1 个炮位，无法安装副武器'
+      : !allowed && weapon
+        ? `${WEAPON_CATALOG[weapon].name}超出副炮位小座圈承载上限`
+        : '';
+    const on = !btn.disabled && weapon === state.secondaryWeapon;
+    btn.classList.toggle('selected', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   for (const btn of pickDetectors.querySelectorAll<HTMLButtonElement>('.mn-pick-card')) {
     const on = btn.dataset.detector === state.detector;
     btn.classList.toggle('selected', on);
@@ -1104,6 +1265,10 @@ function selectChassis(id: ChassisId): void {
   }
   if (state.chassis === id) return;
   state.chassis = id;
+  // 换到底盘后重新校验副武器：单炮位底盘自动空置，小座圈装不下的武器也回退为空置
+  if (!hasSecondarySlot(id) || !secondaryWeaponAllowed(id, state.secondaryWeapon)) {
+    state.secondaryWeapon = null;
+  }
   commitCurrentSlot();
   syncGarage();
   sfx('select');
@@ -1117,6 +1282,20 @@ function selectWeapon(id: WeaponKind): void {
   syncGarage();
   sfx('select');
   toast(`已选择武器 · ${WEAPON_CATALOG[id].name}`, 'ok');
+}
+
+function selectSecondaryWeapon(id: WeaponKind | null): void {
+  if (state.secondaryWeapon === id) return;
+  if (id !== null && !secondaryWeaponAllowed(state.chassis, id)) {
+    sfx('back');
+    toast(`${WEAPON_CATALOG[id].name}超出副炮位小座圈承载上限`, 'warn');
+    return;
+  }
+  state.secondaryWeapon = id;
+  commitCurrentSlot();
+  syncGarage();
+  sfx('select');
+  toast(id ? `已选择副武器 · ${WEAPON_CATALOG[id].name}` : '已空置副武器', 'ok');
 }
 
 function selectDetector(kind: DetectorKind): void {
@@ -1159,6 +1338,8 @@ const SLOT_CLASS_ACCENT: Readonly<Record<GarageSlotClass, string>> = {
 interface GarageSlotConfig {
   chassis: ChassisId;
   weapon: WeaponKind;
+  /** 副武器（仅中 / 重型坦克第 2 炮位有效；null = 空置） */
+  secondaryWeapon: WeaponKind | null;
   detector: DetectorKind;
 }
 
@@ -1210,19 +1391,19 @@ function chassisOptionsForClass(klass: GarageSlotClass): ChassisId[] {
 function defaultSlotConfig(slotId: string): GarageSlotConfig {
   switch (slotId) {
     case 'light-1':
-      return { chassis: 'armored-car', weapon: 'machine-gun', detector: 'infrared' };
+      return { chassis: 'armored-car', weapon: 'machine-gun', secondaryWeapon: null, detector: 'infrared' };
     case 'light-2':
-      return { chassis: 'light-tank', weapon: 'light-cannon', detector: 'radar' };
+      return { chassis: 'light-tank', weapon: 'light-cannon', secondaryWeapon: null, detector: 'radar' };
     case 'light-3':
-      return { chassis: 'light-tank', weapon: 'machine-gun', detector: 'infrared' };
+      return { chassis: 'light-tank', weapon: 'machine-gun', secondaryWeapon: null, detector: 'infrared' };
     case 'medium-1':
-      return { chassis: 'medium-tank', weapon: 'standard-cannon', detector: 'radar' };
+      return { chassis: 'medium-tank', weapon: 'standard-cannon', secondaryWeapon: 'machine-gun', detector: 'radar' };
     case 'medium-2':
-      return { chassis: 'medium-tank', weapon: 'light-cannon', detector: 'infrared' };
+      return { chassis: 'medium-tank', weapon: 'light-cannon', secondaryWeapon: 'machine-gun', detector: 'infrared' };
     case 'heavy-1':
-      return { chassis: 'heavy-tank', weapon: 'heavy-cannon', detector: 'radar' };
+      return { chassis: 'heavy-tank', weapon: 'heavy-cannon', secondaryWeapon: 'light-cannon', detector: 'radar' };
     default:
-      return { chassis: 'medium-tank', weapon: 'standard-cannon', detector: 'radar' };
+      return { chassis: 'medium-tank', weapon: 'standard-cannon', secondaryWeapon: 'machine-gun', detector: 'radar' };
   }
 }
 
@@ -1253,10 +1434,18 @@ function sanitizeSlotConfig(raw: unknown, slotId: string): GarageSlotConfig {
   const slot = slotOf(slotId);
   const chassis = typeof rec.chassis === 'string' ? (rec.chassis as ChassisId) : null;
   const weapon = typeof rec.weapon === 'string' ? (rec.weapon as WeaponKind) : null;
+  const secondaryRaw = typeof rec.secondaryWeapon === 'string' ? (rec.secondaryWeapon as WeaponKind) : null;
   const detector = rec.detector === 'infrared' || rec.detector === 'radar' ? rec.detector : null;
+  const safeChassis =
+    chassis && chassis in CHASSIS_MODELS && chassisAllowedInSlot(chassis, slot) ? chassis : fallback.chassis;
+  const safeSecondary =
+    secondaryRaw && WEAPON_ORDER.includes(secondaryRaw) && secondaryWeaponAllowed(safeChassis, secondaryRaw)
+      ? secondaryRaw
+      : fallback.secondaryWeapon;
   return {
-    chassis: chassis && chassis in CHASSIS_MODELS && chassisAllowedInSlot(chassis, slot) ? chassis : fallback.chassis,
+    chassis: safeChassis,
     weapon: weapon && WEAPON_ORDER.includes(weapon) ? weapon : fallback.weapon,
+    secondaryWeapon: secondaryWeaponAllowed(safeChassis, safeSecondary) ? safeSecondary : null,
     detector: detector ?? fallback.detector,
   };
 }
@@ -1338,6 +1527,7 @@ function applySelectedSlotToState(): void {
   const cfg = activeGarage().slots[selectedSlotId] ?? defaultSlotConfig(selectedSlotId);
   state.chassis = cfg.chassis;
   state.weapon = cfg.weapon;
+  state.secondaryWeapon = secondaryWeaponAllowed(cfg.chassis, cfg.secondaryWeapon) ? cfg.secondaryWeapon : null;
   state.detector = cfg.detector;
 }
 
@@ -1345,7 +1535,12 @@ function applySelectedSlotToState(): void {
 function commitCurrentSlot(): void {
   const garage = activeGarage();
   const slot = selectedSlot();
-  garage.slots[slot.id] = { chassis: state.chassis, weapon: state.weapon, detector: state.detector };
+  garage.slots[slot.id] = {
+    chassis: state.chassis,
+    weapon: state.weapon,
+    secondaryWeapon: state.secondaryWeapon,
+    detector: state.detector,
+  };
   garage.updatedAt = Date.now();
   writeGarages();
 }
@@ -1450,7 +1645,7 @@ function renderGarageSlots(): void {
     cv.width = 180;
     cv.height = 112;
     cv.setAttribute('aria-hidden', 'true');
-    drawMiniTank(cv, cfg.chassis, cfg.weapon, cfg.detector, -0.14);
+    drawMiniTank(cv, cfg.chassis, cfg.weapon, cfg.secondaryWeapon, cfg.detector, -0.14);
     const info = document.createElement('div');
     info.className = 'mn-bay-info';
     const name = document.createElement('strong');
@@ -1458,7 +1653,8 @@ function renderGarageSlots(): void {
     name.textContent = CHASSIS_MODELS[cfg.chassis].name;
     const loadout = document.createElement('span');
     loadout.className = 'mn-bay-loadout';
-    loadout.textContent = `${WEAPON_CATALOG[cfg.weapon].name} · ${DETECTOR_ART_MODELS[cfg.detector].name}`;
+    const secondaryText = cfg.secondaryWeapon ? ` + ${WEAPON_CATALOG[cfg.secondaryWeapon].name}` : '';
+    loadout.textContent = `${WEAPON_CATALOG[cfg.weapon].name}${secondaryText} · ${DETECTOR_ART_MODELS[cfg.detector].name}`;
     const sub = document.createElement('small');
     sub.className = 'mn-bay-time';
     sub.textContent = `${WEAPON_CATALOG[cfg.weapon].caliberMm} mm · ${CHASSIS_MODELS[cfg.chassis].nameEn}`;
@@ -1486,8 +1682,9 @@ function updateGarageHint(): void {
     .join(' / ');
   const c = CHASSIS_MODELS[state.chassis];
   const w = WEAPON_CATALOG[state.weapon];
+  const secondary = state.secondaryWeapon ? WEAPON_CATALOG[state.secondaryWeapon] : null;
   const d = DETECTOR_ART_MODELS[state.detector];
-  gsaveCurrentEl.textContent = `当前编辑：${slot.label} · ${c.name} · ${w.name} · ${d.name}`;
+  gsaveCurrentEl.textContent = `当前编辑：${slot.label} · ${c.name} · ${w.name}${secondary ? ` + ${secondary.name}` : ''} · ${d.name}`;
   gsaveHintEl.dataset.tone = 'info';
   gsaveHintEl.textContent = `正在编辑 ${slot.label}（可选底盘：${options}）· 已保存 ${garagePresets.length} 套车库方案，当前出战：${garage.name}`;
   garageDeleteBtn.disabled = garagePresets.length <= 1;
@@ -1719,7 +1916,8 @@ function syncSchemeUI(): void {
       ? `炮台控制 1（鼠标瞄准 · ${formatMouseButton(state.mouseFireButton)}开火）`
       : `炮台控制 2（双键转动 · ${formatKeyCode(state.bindings.fire)}开火）`;
   const detector = formatKeyCode(state.bindings.detector);
-  schemeSummaryEl.textContent = `当前方案：${hull} + ${turret} · 探测器 ${detector} 按住探测。`;
+  const detectorVision = formatKeyCode(state.bindings.detectorVision);
+  schemeSummaryEl.textContent = `当前方案：${hull} + ${turret} · 探测器 ${detector} 按住探测 · ${detectorVision} 探测视野。`;
 }
 
 function selectHullMode(mode: HullControlMode): void {
@@ -1794,11 +1992,11 @@ function bindingGroups(): BindGroup[] {
     },
     {
       key: 'fire',
-      title: '开火与探测',
+      title: '开火 / 探测 / 探测视野',
       subtitle: `炮台控制 1 用${formatMouseButton(state.mouseFireButton)} · 炮台控制 2 用 ${formatKeyCode(state.bindings.fire)}`,
       active: true,
       idleBadge: '',
-      actions: ['fire', 'detector'],
+      actions: ['fire', 'detector', 'detectorVision'],
       includeMouseFire: true,
     },
   ];
@@ -1808,6 +2006,7 @@ function bindNote(groupKey: string, id: ActionId): string {
   if (groupKey === 'tracks') return ACTION_SHORT_LABELS[id];
   if (id === 'fire') return state.turretMode === 'keys' ? '炮台控制 2 当前生效' : '炮台控制 2 待命';
   if (id === 'detector') return '所有组合生效 · 按住探测';
+  if (id === 'detectorVision') return '所有组合生效 · 切换探测视野';
   if (groupKey === 'turret-wasd') {
     return state.turretMode === 'keys' && state.hullMode === 'wasd' ? '当前生效' : '切换至对应组合后生效';
   }
@@ -2238,7 +2437,12 @@ botBackBtn.addEventListener('click', () => {
 $('mn-bot-enter').addEventListener('click', () => {
   sfx('ready');
   toast('正在进入战场…', 'ok');
-  enterBattle(state.botMapBiome);
+  enterBattle(state.botMapBiome, {
+    bot: '1',
+    botEnemies: String(state.botEnemies),
+    botDifficulty: state.botDifficulty,
+    ...(state.botTactic === 'auto' ? {} : { botTactic: state.botTactic }),
+  });
 });
 
 
@@ -2326,53 +2530,8 @@ function enterOnlineFromBoot(): void {
 
 // 登录界面：美术背景画布 + 账号登录 / 注册流程与登录音效接线
 document.body.dataset.screen = state.screen;
-initLoginArt();
-const loginUi = initLoginScreen({
-  sfx: (id) => sfx(id),
-  store: accountStore,
-  onSuccess: (payload) => {
-    applyAccountToTopbar();
-    if (wantsOnline) enterOnlineFromBoot();
-    else goScreen('home');
-    if (payload.guest) toast('已以游客身份进入主菜单', 'ok');
-    else if (payload.registered) toast(`注册成功 · 你的专属 UID 为 ${payload.uid}`, 'ok');
-    else toast(`登录成功 · ${payload.name} · UID ${payload.uid}`, 'ok');
-  },
-});
-$('mn-logout').addEventListener('click', () => {
-  sfx('back');
-  accountStore.logout();
-  applyAccountToTopbar();
-  goScreen('login');
-  loginUi.reset();
-  toast('已退出登录', 'info');
-});
-// 已有登录会话（账号或游客）时刷新后直接进入主菜单；否则停留在登录界面
-applyAccountToTopbar();
-if (accountStore.getSession()) {
-  if (wantsOnline) enterOnlineFromBoot();
-  else goScreen('home');
-} else if (wantsOnline && bootParams.get('from') === 'platform') {
-  // 从游戏库“联机对战”进入：自动以游客身份进入，减少一次点击
-  document.getElementById('mn-login-guest')?.click();
-}
 
-buildGarage();
-buildBotConfig();
-buildControlScheme();
-bindSettings();
-applySelectedSlotToState();
-syncLoadoutTexts();
-syncGarage();
-syncBotUI();
-syncMatchUI();
-syncSettingsUI();
-syncAudioVolumes();
-updateSoundButton();
-requestAnimationFrame(tick);
-(window as unknown as { __menuUiReady?: boolean; __menuAudio?: MenuAudio }).__menuUiReady = true;
-(window as unknown as { __menuUiReady?: boolean; __menuAudio?: MenuAudio }).__menuAudio = audio;
-// 从瞬连游戏库进入时，登录页和顶栏都显示「返回游戏库」入口
+// 从瞬连游戏库进入时，登录页和顶栏都显示「返回游戏库」入口（纯 DOM 绑定，不需要等待初始化）
 const backLibraryBtn = document.getElementById('mn-back-library') as HTMLButtonElement | null;
 const loginBackLibrary = document.getElementById('mn-login-back-library') as HTMLAnchorElement | null;
 const from = new URLSearchParams(location.search).get('from') || '';
@@ -2380,7 +2539,121 @@ const fromHub = from === 'shunlian' || from === 'platform';
 if (backLibraryBtn) {
   backLibraryBtn.hidden = !fromHub;
   backLibraryBtn.addEventListener('click', () => {
+    if (isEmbedded()) {
+      exitToPlatform();
+      return;
+    }
     window.location.href = '../../index.html#/game/tank-arena';
   });
 }
-if (loginBackLibrary) loginBackLibrary.hidden = !fromHub;
+if (loginBackLibrary) {
+  loginBackLibrary.hidden = !fromHub;
+  loginBackLibrary.addEventListener('click', (event) => {
+    if (!isEmbedded()) return;
+    event.preventDefault();
+    exitToPlatform();
+  });
+}
+bindEmbedEscape();
+
+let loginUi: ReturnType<typeof initLoginScreen> | null = null;
+let menuBootStarted = false;
+
+/**
+ * 分阶段启动主菜单（新的加载流程）：
+ * - 每次重活之前先把真实阶段文案写进加载界面，再让出两帧，保证进度条和文案可见；
+ * - 所有初始化都拆成可感知的独立阶段，避免过去「白屏后突然出现界面」的体验；
+ * - 加载层由 menu.html 静态预置，模块脚本加载期间也始终有画面。
+ */
+async function bootMenuUi(): Promise<void> {
+  if (menuBootStarted) return;
+  menuBootStarted = true;
+
+  const boot = LoadingScreen.attach('#boot-screen', { initial: true });
+  boot?.setPlan(['读取档案', '绘制场景', '接入认证', '装配图鉴', '装载配置', '同步控制', '启动终端']);
+  boot?.setMode('战术终端启动中');
+
+  const advance = async (progress: number, label: string, detail: string): Promise<void> => {
+    boot?.setProgress(progress, label, detail);
+    await boot?.nextFrame(2);
+  };
+
+  try {
+    await advance(0.08, '正在读取本地档案…', '恢复指挥官账号与本地会话');
+    applyAccountToTopbar();
+
+    await advance(0.2, '正在绘制登录场景…', '初始化登录界面美术层');
+    initLoginArt();
+
+    await advance(0.34, '正在接入身份认证…', '绑定登录 / 注册流程');
+    loginUi = initLoginScreen({
+      sfx: (id) => sfx(id),
+      store: accountStore,
+      onSuccess: (payload) => {
+        applyAccountToTopbar();
+        if (wantsOnline) enterOnlineFromBoot();
+        else goScreen('home');
+        if (payload.guest) toast('已以游客身份进入主菜单', 'ok');
+        else if (payload.registered) toast(`注册成功 · 你的专属 UID 为 ${payload.uid}`, 'ok');
+        else toast(`登录成功 · ${payload.name} · UID ${payload.uid}`, 'ok');
+      },
+    });
+    $('mn-logout').addEventListener('click', () => {
+      sfx('back');
+      accountStore.logout();
+      applyAccountToTopbar();
+      goScreen('login');
+      loginUi?.reset();
+      toast('已退出登录', 'info');
+    });
+
+    await advance(0.52, '正在装配坦克图鉴…', '预渲染底盘 / 炮塔 / 武器缩略图');
+    buildGarage();
+
+    await advance(0.7, '正在装载作战配置…', '构建人机阵容与操控方案');
+    buildBotConfig();
+    buildControlScheme();
+
+    await advance(0.84, '正在同步控制方案…', '应用键位、音量与画面设置');
+    bindSettings();
+    applySelectedSlotToState();
+    syncLoadoutTexts();
+    syncGarage();
+    syncBotUI();
+    syncMatchUI();
+    syncSettingsUI();
+    syncAudioVolumes();
+    updateSoundButton();
+
+    await advance(0.94, '正在启动指挥终端…', '准备进入主菜单');
+    requestAnimationFrame(tick);
+    // 先登记当前界面配乐目标：首次用户手势解锁 AudioContext 后会立即开始播放。
+    audio.playMusic(SCREEN_MUSIC[state.screen]);
+    // 嵌入游戏库 iframe 时父页面的启动点击可能已提供用户激活；这里尝试自动起播，
+    // 若浏览器仍挂起 AudioContext，则保持锁定并等待首次 pointerdown / keydown 恢复。
+    void audio.unlock().then(() => {
+      syncAudioVolumes();
+      updateSoundButton();
+    });
+    (window as unknown as { __menuUiReady?: boolean; __menuAudio?: MenuAudio }).__menuUiReady = true;
+    (window as unknown as { __menuUiReady?: boolean; __menuAudio?: MenuAudio }).__menuAudio = audio;
+
+    // 已有登录会话（账号或游客）时刷新后直接进入主菜单；否则停留在登录界面
+    if (accountStore.getSession()) {
+      if (wantsOnline) enterOnlineFromBoot();
+      else goScreen('home');
+    } else if (wantsOnline && bootParams.get('from') === 'platform') {
+      // 从游戏库“联机对战”进入：自动以游客身份进入，减少一次点击
+      document.getElementById('mn-login-guest')?.click();
+    }
+
+    boot?.setProgress(1, '战术终端就绪', '欢迎回来，指挥官');
+    boot?.setMode('战术终端就绪');
+    await boot?.complete('战术终端就绪', '欢迎回来，指挥官');
+  } catch (error) {
+    console.error('[menu] 初始化失败', error);
+    boot?.fail('战术终端初始化失败', error instanceof Error ? error.message : String(error));
+  }
+}
+
+void bootMenuUi();

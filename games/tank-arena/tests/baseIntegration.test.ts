@@ -492,7 +492,8 @@ describe('基地接入 GameSim：炮弹打基地、胜负与重置', () => {
     const wallPoint = { x: center.x + 1.4, y: center.y + 9.6 };
     sim.playerSim.x = center.x + 1.4;
     const wallHits: Array<Extract<SimEvent, { type: 'hitWall' }>> = [];
-    for (let i = 0; i < Math.round(60 * 4.2); i += 1) {
+    // 标准炮单发装填 2.2s：3 发需要 4.4s，留出 5s 窗口让第三发落地
+    for (let i = 0; i < Math.round(60 * 5.0); i += 1) {
       sim.step(idleInput({ mouseAim: wallPoint, fireHeld: true }));
       for (const ev of sim.drainEvents()) {
         if (ev.type === 'hitWall' && ev.wallId !== null && ev.wallId.startsWith('base-wall-enemy-')) wallHits.push(ev);

@@ -20,15 +20,16 @@ import type { ChassisId } from './chassisModel';
 
 export type ChassisSoundId = ChassisId;
 
-export type ChassisActionSound = 'start' | 'stop' | 'pivot' | 'bump';
+export type ChassisActionSound = 'start' | 'stop' | 'pivot' | 'bump' | 'shift';
 
-export const CHASSIS_ACTION_SOUNDS: readonly ChassisActionSound[] = ['start', 'stop', 'pivot', 'bump'];
+export const CHASSIS_ACTION_SOUNDS: readonly ChassisActionSound[] = ['start', 'stop', 'pivot', 'bump', 'shift'];
 
 export const CHASSIS_ACTION_LABELS: Record<ChassisActionSound, string> = {
   start: '启动点火',
   stop: '停车熄火',
   pivot: '原地转向',
   bump: '越障冲击',
+  shift: '反向换挡',
 };
 
 export const CHASSIS_AUDIO_SAMPLE_RATE = 44100;
@@ -98,7 +99,7 @@ export const CHASSIS_SOUND_SPECS: Record<ChassisSoundId, ChassisSoundSpec> = {
     rpmResponse: 7.5,
     motionRateAtFullSpeed: 24,
     referenceTopSpeedPx: 300,
-    actionDurations: { start: 0.85, stop: 0.75, pivot: 0.75, bump: 0.55 },
+    actionDurations: { start: 0.85, stop: 0.75, pivot: 0.75, bump: 0.55, shift: 0.42 },
   },
   'light-tank': {
     id: 'light-tank',
@@ -116,7 +117,7 @@ export const CHASSIS_SOUND_SPECS: Record<ChassisSoundId, ChassisSoundSpec> = {
     rpmResponse: 6.0,
     motionRateAtFullSpeed: 34,
     referenceTopSpeedPx: 260,
-    actionDurations: { start: 1.05, stop: 0.9, pivot: 0.85, bump: 0.62 },
+    actionDurations: { start: 1.05, stop: 0.9, pivot: 0.85, bump: 0.62, shift: 0.48 },
   },
   'medium-tank': {
     id: 'medium-tank',
@@ -134,7 +135,7 @@ export const CHASSIS_SOUND_SPECS: Record<ChassisSoundId, ChassisSoundSpec> = {
     rpmResponse: 3.6,
     motionRateAtFullSpeed: 21,
     referenceTopSpeedPx: 215,
-    actionDurations: { start: 1.25, stop: 1.15, pivot: 0.95, bump: 0.75 },
+    actionDurations: { start: 1.25, stop: 1.15, pivot: 0.95, bump: 0.75, shift: 0.6 },
   },
   'heavy-tank': {
     id: 'heavy-tank',
@@ -152,7 +153,7 @@ export const CHASSIS_SOUND_SPECS: Record<ChassisSoundId, ChassisSoundSpec> = {
     rpmResponse: 1.6,
     motionRateAtFullSpeed: 11,
     referenceTopSpeedPx: 155,
-    actionDurations: { start: 1.7, stop: 1.6, pivot: 1.15, bump: 1.0 },
+    actionDurations: { start: 1.7, stop: 1.6, pivot: 1.15, bump: 1.0, shift: 0.78 },
   },
 };
 
@@ -721,6 +722,36 @@ export class ChassisDriveSynth {
       // 落地回弹低鸣（所有底盘共享节奏，重坦稍慢）
       const bounceDelay = this.id === 'heavy-tank' ? 0.23 : 0.165;
       this.fx.addTone(n + Math.round(bounceDelay * sr), sr, thudF * 0.9, thudF * 0.5, 0.06, thudTau * 0.7, thudAmp * 0.24, 0);
+      return;
+    }
+
+    if (action === 'shift') {
+      // 反向换挡：动力源卸扭下沉 → 传动重新接合。
+      // 全为纯正弦滑频瞬态，与现有底盘声一致，不含齿轮/传动金属敲击。
+      const electric = this.id === 'armored-car';
+      const heavy = this.id === 'heavy-tank';
+      const medium = this.id === 'medium-tank';
+      this.speedDip = Math.max(this.speedDip, electric ? 0.06 : heavy ? 0.14 : 0.12);
+      const thudF = electric ? 210 : heavy ? 56 : medium ? 88 : 126;
+      const thudTau = electric ? 0.045 : heavy ? 0.1 : medium ? 0.068 : 0.05;
+      const thudAmp = electric ? 0.12 : heavy ? 0.46 : medium ? 0.36 : 0.26;
+      const pan = direction >= 0 ? 0.07 : -0.07;
+
+      // 卸扭下沉：短促下滑低频
+      this.fx.addTone(n, sr, thudF, thudF * 0.58, 0.07, thudTau, thudAmp, pan);
+
+      // 传动接合回弹：稍后由动力恢复的轻低鸣接住（重坦更慢更沉）
+      const engageDelay = electric ? 0.07 : heavy ? 0.2 : medium ? 0.15 : 0.115;
+      this.fx.addTone(
+        n + Math.round(engageDelay * sr),
+        sr,
+        thudF * 0.8,
+        thudF * 0.62,
+        0.05,
+        thudTau * 0.55,
+        thudAmp * 0.24,
+        -pan,
+      );
     }
   }
 
@@ -1118,7 +1149,7 @@ function finalizeOneShot(left: Float32Array, right: Float32Array, sampleRate: nu
   return { left, right, sampleRate, duration: n / sampleRate };
 }
 
-/** 渲染动作一次性音效（启动 / 停车 / 原地转向 / 越障） */
+/** 渲染动作一次性音效（启动 / 停车 / 原地转向 / 越障 / 反向换挡） */
 export function renderChassisAction(id: ChassisSoundId, action: ChassisActionSound, sampleRate: number = CHASSIS_AUDIO_SAMPLE_RATE): RenderedAudio {
   const spec = CHASSIS_SOUND_SPECS[id];
   const duration = spec.actionDurations[action];
@@ -1133,7 +1164,9 @@ export function renderChassisAction(id: ChassisSoundId, action: ChassisActionSou
         ? { running: true, throttle: 0.72, speed: 0.66, turn: 0 }
         : action === 'pivot'
           ? { running: true, throttle: 0.3, speed: 0.03, turn: 0 }
-          : { running: true, throttle: 0.62, speed: 0.58, turn: 0.06 };
+          : action === 'shift'
+            ? { running: true, throttle: 0.4, speed: 0.58, turn: 0 }
+            : { running: true, throttle: 0.62, speed: 0.58, turn: 0.06 };
 
   const synth = new ChassisDriveSynth(id, sampleRate, { coreSpec: spec.peakCoreSpec, ...initial });
   const pre = synth.sampleRate * (action === 'start' ? 0.05 : 0.7);
@@ -1143,7 +1176,7 @@ export function renderChassisAction(id: ChassisSoundId, action: ChassisActionSou
 
   synth.triggerAction(action, 1);
 
-  // 分块推进：stop 与 pivot 过程中叠加宏观油门/速度曲线，其余保持内部惯性
+  // 分块推进：stop / pivot / shift 过程中叠加宏观油门/速度曲线，其余保持内部惯性
   const block = 128;
   for (let off = 0; off < n; off += block) {
     const cnt = Math.min(block, n - off);
@@ -1155,6 +1188,9 @@ export function renderChassisAction(id: ChassisSoundId, action: ChassisActionSou
       const u = t / duration;
       const th = 0.32 + 0.55 * Math.sin(Math.PI * clamp01(u));
       synth.setState({ throttle: th });
+    } else if (action === 'shift') {
+      // 换向时松开原方向油门：速度与油门同步下沉，让接合回弹听起来是从动力恢复中接住
+      synth.setState({ speed: 0.58 * Math.exp(-t / 0.42), throttle: 0.26 });
     }
     synth.processBlock(left, right, off, cnt);
   }
