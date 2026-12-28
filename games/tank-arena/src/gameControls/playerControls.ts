@@ -17,6 +17,32 @@ import {
 
 export type MobileAdaptationMode = 'auto' | 'touch' | 'desktop';
 
+/** 战斗灵敏度：全部为倍率（1 = 默认），摇杆死区为 0–30% 的实际比例 */
+export interface ControlSensitivity {
+  /** 镜头跟随车头转向的速度倍率 */
+  cameraFollow: number;
+  /** 触屏炮塔转向按键的目标角速度倍率 */
+  turretTurn: number;
+  /** 摇杆前后 / 左右移动输出倍率 */
+  joystickMove: number;
+  /** 摇杆转向输出倍率 */
+  joystickTurn: number;
+  /** 摇杆死区（0–0.3） */
+  joystickDeadzone: number;
+  /** 滚轮 / 按钮缩放速度倍率 */
+  zoomSpeed: number;
+}
+
+/** 默认灵敏度：保持此前手感不变 */
+export const DEFAULT_CONTROL_SENSITIVITY: Readonly<ControlSensitivity> = {
+  cameraFollow: 1,
+  turretTurn: 1,
+  joystickMove: 1,
+  joystickTurn: 1,
+  joystickDeadzone: 0.12,
+  zoomSpeed: 1,
+};
+
 export interface PlayerControlProfile {
   version: 1;
   hullMode: HullControlMode;
@@ -27,6 +53,29 @@ export interface PlayerControlProfile {
   autoAim: boolean;
   /** 主界面设置：移动端触屏适配策略 */
   mobileMode: MobileAdaptationMode;
+  /** 主界面 / 战斗内设置：各项灵敏度 */
+  sensitivity: ControlSensitivity;
+}
+
+function normalizeScale(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(2, Math.max(0.3, Math.round(value * 100) / 100));
+}
+
+function normalizeSensitivity(raw: unknown): ControlSensitivity {
+  const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const deadzone =
+    typeof value.joystickDeadzone === 'number' && Number.isFinite(value.joystickDeadzone)
+      ? Math.min(0.3, Math.max(0, Math.round(value.joystickDeadzone * 100) / 100))
+      : DEFAULT_CONTROL_SENSITIVITY.joystickDeadzone;
+  return {
+    cameraFollow: normalizeScale(value.cameraFollow, DEFAULT_CONTROL_SENSITIVITY.cameraFollow),
+    turretTurn: normalizeScale(value.turretTurn, DEFAULT_CONTROL_SENSITIVITY.turretTurn),
+    joystickMove: normalizeScale(value.joystickMove, DEFAULT_CONTROL_SENSITIVITY.joystickMove),
+    joystickTurn: normalizeScale(value.joystickTurn, DEFAULT_CONTROL_SENSITIVITY.joystickTurn),
+    joystickDeadzone: deadzone,
+    zoomSpeed: normalizeScale(value.zoomSpeed, DEFAULT_CONTROL_SENSITIVITY.zoomSpeed),
+  };
 }
 
 /** 玩家操作独立存档键：与调试台 / 旧版本完全隔离 */
@@ -41,6 +90,7 @@ export function createDefaultPlayerControls(): PlayerControlProfile {
     mouseFireButton: 0,
     autoAim: false,
     mobileMode: 'auto',
+    sensitivity: { ...DEFAULT_CONTROL_SENSITIVITY },
   };
 }
 
@@ -63,6 +113,7 @@ export function normalizePlayerControls(raw: unknown): PlayerControlProfile {
       r.mobileMode === 'touch' || r.mobileMode === 'desktop' || r.mobileMode === 'auto'
         ? r.mobileMode
         : defaults.mobileMode,
+    sensitivity: normalizeSensitivity(r.sensitivity),
   };
 }
 

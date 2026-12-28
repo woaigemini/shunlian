@@ -90,4 +90,39 @@ describe('玩家操作方案（独立存档）', () => {
     const saved = JSON.parse(storage.dump()[PLAYER_CONTROLS_STORAGE_KEY] || '{}');
     assert.equal(saved.bindings.forward, 'KeyW');
   });
+
+  it('灵敏度默认值完整，旧存档加载后自动补齐', () => {
+    const defaults = createDefaultPlayerControls().sensitivity;
+    assert.deepEqual(defaults, {
+      cameraFollow: 1,
+      turretTurn: 1,
+      joystickMove: 1,
+      joystickTurn: 1,
+      joystickDeadzone: 0.12,
+      zoomSpeed: 1,
+    });
+    const profile = normalizePlayerControls({ version: 1, bindings: {} });
+    assert.deepEqual(profile.sensitivity, defaults);
+  });
+
+  it('灵敏度非法值清洗到有效范围', () => {
+    const profile = normalizePlayerControls({
+      sensitivity: {
+        cameraFollow: 99,
+        turretTurn: -3,
+        joystickMove: 'bad',
+        joystickTurn: 1.25,
+        joystickDeadzone: 2,
+        zoomSpeed: Number.NaN,
+      },
+    });
+    assert.deepEqual(profile.sensitivity, {
+      cameraFollow: 2,
+      turretTurn: 0.3,
+      joystickMove: 1,
+      joystickTurn: 1.25,
+      joystickDeadzone: 0.3,
+      zoomSpeed: 1,
+    });
+  });
 });

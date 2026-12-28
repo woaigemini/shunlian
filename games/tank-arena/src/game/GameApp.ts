@@ -125,7 +125,7 @@ import {
   type KeyBindings,
 } from '../controlDebug/bindings';
 import { TouchControls } from './touchControls';
-import { loadPlayerControls, savePlayerControls } from '../gameControls/playerControls';
+import { loadPlayerControls, savePlayerControls, type ControlSensitivity } from '../gameControls/playerControls';
 import { buildMapByBiome, getMapMeta, isBiomePresetId, MAP_CATALOG } from '../maps';
 import { renderMapBase } from '../mapRenderer';
 import type { MapState, MapWall } from '../mapModel';
@@ -259,8 +259,8 @@ const ZOOM_ANIM_MAX_TIME = 1.8;
 /** 车头朝上视角的旋转步长（rad）与步间停顿（秒）：逐档跟随，形成轻微机械顿挫 */
 const VIEW_ANGLE_STEP = Math.PI / 36;
 const VIEW_ANGLE_HOLD = 0.045;
-/** 触屏端：镜头跟随改为限速平滑，避免逐 5° 跳档造成晕眩（约 70°/秒） */
-const TOUCH_VIEW_ANGLE_SPEED = (70 * Math.PI) / 180;
+/** 触屏端：镜头跟随改为限速平滑，默认约 45°/秒，灵敏度可在设置中调整 */
+const TOUCH_VIEW_ANGLE_SPEED = (45 * Math.PI) / 180;
 /** 触屏炮塔按钮的瞄准目标角速度（实际仍受炮塔方向机最大转速限制） */
 const TOUCH_TURRET_TURN_SPEED = (110 * Math.PI) / 180;
 
@@ -1385,7 +1385,8 @@ export class GameApp {
       this.targetZoom = this.zoom;
     }
     this.targetZoom = clamp(
-      this.targetZoom * CAMERA_WHEEL_STEP ** clamp(steps, -6, 6),
+      this.targetZoom *
+        CAMERA_WHEEL_STEP ** clamp(steps * this.controlSettings.sensitivity.zoomSpeed, -6, 6),
       CAMERA_MIN_ZOOM,
       CAMERA_MAX_ZOOM,
     );
@@ -1833,6 +1834,10 @@ export class GameApp {
       this.togglePause();
       this.blurActiveControl();
     });
+    document.getElementById('g-settings')?.addEventListener('click', () => {
+      this.openGameSettings();
+      this.blurActiveControl();
+    });
     this.soundCheck.addEventListener('change', () => {
       this.soundEnabled = this.soundCheck.checked;
       if (this.soundEnabled) {
@@ -1906,11 +1911,25 @@ export class GameApp {
           this.touchTurretTurn = direction;
           if (direction !== 0) this.ensureAudio();
         },
+        sensitivity: {
+          move: this.controlSettings.sensitivity.joystickMove,
+          turn: this.controlSettings.sensitivity.joystickTurn,
+          deadzone: this.controlSettings.sensitivity.joystickDeadzone,
+        },
       });
       this.syncTouchDetectorUi();
     }
 
     this.buildGameSettingsUi();
+  }
+
+  /** 把当前灵敏度设置同步到触屏摇杆（镜头 / 炮塔 / 缩放读取 controlSettings，实时生效） */
+  private applyControlSensitivity(): void {
+    this.touchControls?.setSensitivity({
+      move: this.controlSettings.sensitivity.joystickMove,
+      turn: this.controlSettings.sensitivity.joystickTurn,
+      deadzone: this.controlSettings.sensitivity.joystickDeadzone,
+    });
   }
 
   /** 主界面「移动端适配」：auto 自动检测 / touch 强制触屏 / desktop 强制桌面 */
@@ -1942,6 +1961,39 @@ export class GameApp {
         </div>
         <div class="gs-body">
           <div class="gs-meta"><span>战场</span><strong data-gs-map></strong></div>
+          <div class="gs-sens">
+            <div class="gs-sens-head"><b>战斗灵敏度</b><small>拖动即时生效 · 100% 为默认手感</small></div>
+            <label class="gs-sens-row">
+              <span>镜头跟随</span>
+              <input type="range" data-gs-sens="cameraFollow" min="30" max="200" step="5" />
+              <output data-gs-sens-out="cameraFollow">100%</output>
+            </label>
+            <label class="gs-sens-row">
+              <span>炮塔转向</span>
+              <input type="range" data-gs-sens="turretTurn" min="30" max="200" step="5" />
+              <output data-gs-sens-out="turretTurn">100%</output>
+            </label>
+            <label class="gs-sens-row">
+              <span>摇杆移动</span>
+              <input type="range" data-gs-sens="joystickMove" min="30" max="200" step="5" />
+              <output data-gs-sens-out="joystickMove">100%</output>
+            </label>
+            <label class="gs-sens-row">
+              <span>摇杆转向</span>
+              <input type="range" data-gs-sens="joystickTurn" min="30" max="200" step="5" />
+              <output data-gs-sens-out="joystickTurn">100%</output>
+            </label>
+            <label class="gs-sens-row">
+              <span>摇杆死区</span>
+              <input type="range" data-gs-sens="joystickDeadzone" min="0" max="30" step="1" />
+              <output data-gs-sens-out="joystickDeadzone">12%</output>
+            </label>
+            <label class="gs-sens-row">
+              <span>缩放速度</span>
+              <input type="range" data-gs-sens="zoomSpeed" min="30" max="200" step="5" />
+              <output data-gs-sens-out="zoomSpeed">100%</output>
+            </label>
+          </div>
           <label class="gs-toggle">
             <span><b>音效</b><small>引擎 / 武器 / 战斗音乐</small></span>
             <input type="checkbox" data-gs-sound />
@@ -2008,6 +2060,23 @@ export class GameApp {
       savePlayerControls({ ...this.controlSettings, autoAim: checked });
       this.refreshGameSettingsUi();
     });
+    for (const input of overlay.querySelectorAll<HTMLInputElement>('input[data-gs-sens]')) {
+      input.addEventListener('input', () => {
+        const key = input.dataset.gsSens as keyof ControlSensitivity | undefined;
+        if (!key) return;
+        const raw = Number(input.value);
+        if (!Number.isFinite(raw)) return;
+        const value =
+          key === 'joystickDeadzone'
+            ? Math.min(0.3, Math.max(0, raw / 100))
+            : Math.min(2, Math.max(0.3, raw / 100));
+        this.controlSettings.sensitivity[key] = value;
+        const output = overlay.querySelector<HTMLOutputElement>(`[data-gs-sens-out="${key}"]`);
+        if (output) output.textContent = `${Math.round(raw)}%`;
+        savePlayerControls(this.controlSettings);
+        this.applyControlSensitivity();
+      });
+    }
   }
 
   private refreshGameSettingsUi(): void {
@@ -2021,6 +2090,14 @@ export class GameApp {
     if (autoAim) {
       autoAim.checked = this.autoAimEnabled || this.playerAiTakeover;
       autoAim.disabled = this.playerAiTakeover || this.onlineMode;
+    }
+    for (const input of overlay.querySelectorAll<HTMLInputElement>('input[data-gs-sens]')) {
+      const key = input.dataset.gsSens as keyof ControlSensitivity | undefined;
+      if (!key) continue;
+      const percent = Math.round(this.controlSettings.sensitivity[key] * 100);
+      input.value = String(percent);
+      const output = overlay.querySelector<HTMLOutputElement>(`[data-gs-sens-out="${key}"]`);
+      if (output) output.textContent = `${percent}%`;
     }
     const resume = overlay.querySelector<HTMLButtonElement>('[data-gs-resume]');
     if (resume) resume.textContent = this.playerAiTakeover ? '重新接管坦克' : '继续对局';
@@ -2692,7 +2769,8 @@ export class GameApp {
         if (this.touchTurretAimAngle === null) {
           this.touchTurretAimAngle = this.sim.playerSim.turrets[0]?.angle ?? this.sim.playerSim.hullAngle;
         }
-        this.touchTurretAimAngle += this.touchTurretTurn * TOUCH_TURRET_TURN_SPEED * dt;
+        this.touchTurretAimAngle +=
+          this.touchTurretTurn * TOUCH_TURRET_TURN_SPEED * this.controlSettings.sensitivity.turretTurn * dt;
         this.touchTurretAimActive = true;
       }
       this.refreshMouseWorld();
@@ -2911,9 +2989,10 @@ export class GameApp {
     this.zoomAnimFrom = from;
     this.zoomAnimTo = to;
     this.zoomAnimElapsed = 0;
+    const zoomSensitivity = Math.max(0.3, this.controlSettings.sensitivity.zoomSpeed);
     this.zoomAnimDuration = Math.min(
       ZOOM_ANIM_MAX_TIME,
-      ZOOM_ANIM_BASE_TIME + ZOOM_ANIM_PER_STEP_TIME * (distance / perStepLog),
+      (ZOOM_ANIM_BASE_TIME + ZOOM_ANIM_PER_STEP_TIME * (distance / perStepLog)) / zoomSensitivity,
     );
     this.zoomAnimating = true;
   }
@@ -3024,11 +3103,12 @@ export class GameApp {
         Math.cos(targetViewAngle - this.viewAngle),
       );
       if (this.touchControls) {
-        // 触屏端单独走「平滑限速跟随」：不做 5° 瞬间跳档，并把角速度压到桌面端的约 60%
+        // 触屏端单独走「平滑限速跟随」：不做 5° 瞬间跳档，速度受玩家灵敏度设置控制
         if (Math.abs(angleDelta) <= 1e-4) {
           this.viewAngle = targetViewAngle;
         } else {
-          const maxStep = TOUCH_VIEW_ANGLE_SPEED * dt;
+          const maxStep =
+            TOUCH_VIEW_ANGLE_SPEED * this.controlSettings.sensitivity.cameraFollow * dt;
           const follow = 1 - Math.exp(-dt * 9);
           const wanted = angleDelta * follow;
           this.viewAngle += Math.min(Math.max(wanted, -maxStep), maxStep);
@@ -3039,7 +3119,9 @@ export class GameApp {
           this.viewAngle = targetViewAngle;
           this.viewAngleHold = 0;
         } else if (this.viewAngleHold <= 0) {
-          const step = Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), VIEW_ANGLE_STEP);
+          const step =
+            Math.sign(angleDelta) *
+            Math.min(Math.abs(angleDelta), VIEW_ANGLE_STEP * this.controlSettings.sensitivity.cameraFollow);
           this.viewAngle += step;
           this.viewAngleHold = VIEW_ANGLE_HOLD;
         }

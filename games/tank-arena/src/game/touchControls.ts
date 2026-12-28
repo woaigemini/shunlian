@@ -14,6 +14,15 @@
 
 import type { ChassisIntent } from '../controlDebug/bindings';
 
+export interface TouchSensitivity {
+  /** 摇杆前后 / 左右输出倍率 */
+  move: number;
+  /** 摇杆转向输出倍率 */
+  turn: number;
+  /** 摇杆死区（0–0.3） */
+  deadzone: number;
+}
+
 export interface TouchControlsOptions {
   onIntent: (intent: ChassisIntent | null) => void;
   onFire: (held: boolean) => void;
@@ -25,6 +34,8 @@ export interface TouchControlsOptions {
   onDetectorVision?: () => void;
   /** 炮塔转向按钮：-1 左转 / +1 右转 / 0 松开 */
   onTurretTurn?: (direction: -1 | 0 | 1) => void;
+  /** 摇杆灵敏度 */
+  sensitivity?: Partial<TouchSensitivity>;
 }
 
 const STYLE_ID = 'ta-touch-style';
@@ -301,6 +312,7 @@ export class TouchControls {
   private readonly turretLeft: HTMLButtonElement;
   private readonly turretRight: HTMLButtonElement;
   private readonly options: TouchControlsOptions;
+  private sensitivity: TouchSensitivity = { move: 1, turn: 1, deadzone: 0.12 };
   private stickPointer: number | null = null;
   private firePointer: number | null = null;
   private chargePointer: number | null = null;
@@ -311,6 +323,7 @@ export class TouchControls {
 
   constructor(parent: HTMLElement, options: TouchControlsOptions) {
     this.options = options;
+    this.sensitivity = { ...this.sensitivity, ...options.sensitivity };
     document.body.classList.add('ta-touch-mode');
     injectStyle();
 
@@ -425,6 +438,11 @@ export class TouchControls {
     document.body.classList.remove('ta-touch-mode');
   }
 
+  /** 更新摇杆灵敏度（菜单 / 战斗内设置即时生效） */
+  setSensitivity(next: Partial<TouchSensitivity>): void {
+    this.sensitivity = { ...this.sensitivity, ...next };
+  }
+
   private bindStick(): void {
     const update = (event: PointerEvent): void => {
       const rect = this.stick.getBoundingClientRect();
@@ -440,13 +458,13 @@ export class TouchControls {
       const y = dy * clamped;
       this.knob.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 
-      const deadZone = rect.width * 0.1;
+      const deadZone = rect.width * this.sensitivity.deadzone;
       if (length < deadZone) {
         this.options.onIntent(null);
         return;
       }
-      const forward = Math.max(-1, Math.min(1, -dy / max));
-      const turn = Math.max(-1, Math.min(1, dx / max));
+      const forward = Math.max(-1, Math.min(1, (-dy / max) * this.sensitivity.move));
+      const turn = Math.max(-1, Math.min(1, (dx / max) * this.sensitivity.turn));
       this.options.onIntent({
         drive: forward,
         turn,

@@ -30,7 +30,13 @@ import { initLoginArt } from './loginArt';
 import { initLoginScreen } from './loginScreen';
 import { LoadingScreen } from '../loading/loadingScreen';
 import { createAccountStore } from '../account/accountStore';
-import { loadPlayerControls, savePlayerControls, type MobileAdaptationMode } from '../gameControls/playerControls';
+import {
+  loadPlayerControls,
+  savePlayerControls,
+  DEFAULT_CONTROL_SENSITIVITY,
+  type ControlSensitivity,
+  type MobileAdaptationMode,
+} from '../gameControls/playerControls';
 import { bindEmbedEscape, exitToPlatform, isEmbedded, notifyPlatformReady, withEmbedParams } from '../platform/embed';
 import { openBattleShell, shouldUseBattleShell } from './battleShell';
 import { registerGameServiceWorker, waitForGameServiceWorker } from '../platform/sw';
@@ -239,6 +245,7 @@ interface MenuState {
   cameraFollow: boolean;
   autoAim: boolean;
   mobileMode: MobileAdaptationMode;
+  sensitivity: ControlSensitivity;
   hullMode: HullControlMode;
   turretMode: TurretControlMode;
   bindings: KeyBindings;
@@ -284,6 +291,7 @@ const state: MenuState = {
   cameraFollow: true,
   autoAim: initialPlayerControls.autoAim,
   mobileMode: initialPlayerControls.mobileMode,
+  sensitivity: { ...initialPlayerControls.sensitivity },
   hullMode: initialPlayerControls.hullMode,
   turretMode: initialPlayerControls.turretMode,
   bindings: initialPlayerControls.bindings,
@@ -2152,6 +2160,42 @@ const markersCheck = $<HTMLInputElement>('mn-markers');
 const cameraCheck = $<HTMLInputElement>('mn-camera');
 const autoAimCheck = $<HTMLInputElement>('mn-autoaim');
 const mobileModeSeg = $<HTMLDivElement>('mn-mobile-mode');
+const sensitivityControls = [
+  {
+    key: 'cameraFollow',
+    input: $<HTMLInputElement>('mn-sens-camera'),
+    output: $<HTMLOutputElement>('mn-sens-camera-out'),
+  },
+  {
+    key: 'turretTurn',
+    input: $<HTMLInputElement>('mn-sens-turret'),
+    output: $<HTMLOutputElement>('mn-sens-turret-out'),
+  },
+  {
+    key: 'joystickMove',
+    input: $<HTMLInputElement>('mn-sens-move'),
+    output: $<HTMLOutputElement>('mn-sens-move-out'),
+  },
+  {
+    key: 'joystickTurn',
+    input: $<HTMLInputElement>('mn-sens-turn'),
+    output: $<HTMLOutputElement>('mn-sens-turn-out'),
+  },
+  {
+    key: 'joystickDeadzone',
+    input: $<HTMLInputElement>('mn-sens-deadzone'),
+    output: $<HTMLOutputElement>('mn-sens-deadzone-out'),
+  },
+  {
+    key: 'zoomSpeed',
+    input: $<HTMLInputElement>('mn-sens-zoom'),
+    output: $<HTMLOutputElement>('mn-sens-zoom-out'),
+  },
+] as const satisfies ReadonlyArray<{
+  key: keyof ControlSensitivity;
+  input: HTMLInputElement;
+  output: HTMLOutputElement;
+}>;
 const hullModesEl = $<HTMLDivElement>('mn-hull-modes');
 const turretModesEl = $<HTMLDivElement>('mn-turret-modes');
 const schemeSummaryEl = $<HTMLParagraphElement>('mn-scheme-summary');
@@ -2645,6 +2689,11 @@ function syncSettingsUI(): void {
   for (const btn of mobileModeSeg.querySelectorAll<HTMLButtonElement>('button')) {
     btn.classList.toggle('active', btn.dataset.mobile === state.mobileMode);
   }
+  for (const control of sensitivityControls) {
+    const percent = Math.round(state.sensitivity[control.key] * 100);
+    control.input.value = String(percent);
+    control.output.textContent = `${percent}%`;
+  }
   for (const btn of qualitySeg.querySelectorAll<HTMLButtonElement>('button')) {
     btn.classList.toggle('active', btn.dataset.q === state.quality);
   }
@@ -2666,6 +2715,7 @@ function persistControlSettings(): void {
     mouseFireButton: state.mouseFireButton,
     autoAim: state.autoAim,
     mobileMode: state.mobileMode,
+    sensitivity: state.sensitivity,
   });
 }
 
@@ -2678,6 +2728,7 @@ function resetSettings(): void {
   state.cameraFollow = true;
   state.autoAim = false;
   state.mobileMode = 'auto';
+  state.sensitivity = { ...DEFAULT_CONTROL_SENSITIVITY };
   state.hullMode = 'wasd';
   state.turretMode = 'mouse';
   state.bindings = createDefaultKeyBindings();
@@ -2767,6 +2818,18 @@ function bindSettings(): void {
     const label = mode === 'auto' ? '自动检测' : mode === 'touch' ? '强制触屏' : '强制桌面';
     toast(`移动端适配 · ${label}`, 'info');
   });
+  for (const control of sensitivityControls) {
+    control.input.addEventListener('input', () => {
+      const raw = Number(control.input.value);
+      const value =
+        control.key === 'joystickDeadzone'
+          ? Math.min(0.3, Math.max(0, raw / 100))
+          : Math.min(2, Math.max(0.3, raw / 100));
+      state.sensitivity[control.key] = value;
+      control.output.textContent = `${Math.round(raw)}%`;
+      persistControlSettings();
+    });
+  }
   resetSettingsBtn.addEventListener('click', resetSettings);
 
   nicknameInput.addEventListener('input', () => {

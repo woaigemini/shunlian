@@ -247,7 +247,10 @@ body.ta-cursor-hidden * {
 }
 
 .game-settings-panel {
+  display: flex;
   width: min(520px, calc(100vw - 32px));
+  max-height: min(88dvh, 780px);
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(125, 211, 252, 0.28);
   border-radius: 16px;
@@ -262,6 +265,7 @@ body.ta-cursor-hidden * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  flex: none;
   padding: 22px 24px 16px;
   border-bottom: 1px solid rgba(125, 211, 252, 0.14);
 }
@@ -301,7 +305,9 @@ body.ta-cursor-hidden * {
 .gs-body {
   display: grid;
   gap: 14px;
+  min-height: 0;
   padding: 20px 24px;
+  overflow-y: auto;
 }
 
 .gs-meta {
@@ -371,11 +377,66 @@ body.ta-cursor-hidden * {
   color: #fde68a;
 }
 
+.gs-sens {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  background: rgba(4, 12, 24, 0.52);
+}
+
+.gs-sens-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gs-sens-head b {
+  color: #dbeafe;
+  font-size: 13px;
+}
+
+.gs-sens-head small {
+  color: #7f94ad;
+  font-size: 10.5px;
+}
+
+.gs-sens-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #cfdcee;
+  font-size: 12px;
+}
+
+.gs-sens-row > span {
+  flex: none;
+  width: 62px;
+}
+
+.gs-sens-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: #22d3ee;
+}
+
+.gs-sens-row output {
+  flex: none;
+  width: 42px;
+  text-align: right;
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
 .gs-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+  flex: none;
   padding: 0 24px 22px;
 }
 
