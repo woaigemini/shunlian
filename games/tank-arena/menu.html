@@ -1,10 +1,26 @@
 <!doctype html>
+<!-- © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md -->
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#070c17" />
+    <meta name="author" content="@woaigemini" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="x5-orientation" content="landscape" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="screen-orientation" content="landscape" />
+    <meta name="full-screen" content="yes" />
+    <meta name="browsermode" content="application" />
+    <meta name="x5-page-mode" content="app" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
@@ -109,7 +125,7 @@
 
       <footer class="boot-footer">
         <span class="boot-tip" id="boot-tip">提示 · WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火</span>
-        <span class="boot-status"><i></i>SECURE LINK · LOCAL</span>
+        <span class="boot-status"><i></i>@woaigemini · SECURE LINK · LOCAL</span>
       </footer>
     </div>
 
@@ -408,7 +424,7 @@
                       </svg>
                       人机对战
                     </span>
-                    <small>四档 AI 难度 · 12 套作战程序 · 1v1 / 2v2 / 3v3</small>
+                    <small>四档难度 · 经典战术 + 神经网络 AI · 1v1 / 2v2 / 3v3</small>
                   </button>
                 </div>
 
@@ -428,10 +444,10 @@
             </div>
 
             <div class="mn-stats" aria-label="生涯数据">
-              <div class="mn-stat"><span>总场次</span><strong>128</strong></div>
-              <div class="mn-stat"><span>胜率</span><strong>64%</strong></div>
-              <div class="mn-stat"><span>击毁</span><strong>317</strong></div>
-              <div class="mn-stat"><span>最高连胜</span><strong>9</strong></div>
+              <div class="mn-stat"><span>总场次</span><strong id="mn-stat-battles">0</strong></div>
+              <div class="mn-stat"><span>胜率</span><strong id="mn-stat-winrate">0%</strong></div>
+              <div class="mn-stat"><span>击毁</span><strong id="mn-stat-kills">0</strong></div>
+              <div class="mn-stat"><span>最高连胜</span><strong id="mn-stat-streak">0</strong></div>
             </div>
           </section>
 
@@ -538,7 +554,7 @@
             <header class="mn-screen-head">
               <span class="mn-screen-index">02</span>
               <h2>人机对战</h2>
-              <p>选择 AI 难度、作战程序与战斗规模：1v1 / 2v2 / 3v3 会自动编入相应数量的我方 AI 队友。</p>
+              <p>选择 AI 难度、作战程序与战斗规模：1v1 / 2v2 / 3v3 会自动编入相应数量的我方 AI 队友；神经网络 AI 会记住每次胜负并持续进化。</p>
             </header>
 
             <div class="mn-bot">
@@ -552,6 +568,12 @@
                   <p class="mn-label">AI 作战程序 <em>TACTIC</em></p>
                   <div class="mn-tactic-grid" id="mn-bot-tactics" role="group" aria-label="选择 AI 作战程序"></div>
                   <p class="mn-tactic-desc" id="mn-bot-tactic-desc">—</p>
+                  <div class="mn-tactic-import">
+                    <button type="button" class="mn-btn ghost sm" id="mn-bot-tactic-import">导入作战程序文件…</button>
+                    <button type="button" class="mn-btn ghost sm" id="mn-bot-tactic-template">下载协议模板</button>
+                    <input type="file" id="mn-bot-tactic-file" accept=".json,application/json" hidden />
+                  </div>
+                  <p class="mn-tactic-import-hint" id="mn-bot-tactic-import-hint">TA-TACTIC/1 · 仅读取声明式 JSON，不执行任何代码</p>
                 </div>
 
                 <div class="mn-field-block">
@@ -694,10 +716,42 @@
             <header class="mn-screen-head">
               <span class="mn-screen-index">04</span>
               <h2>设置</h2>
-              <p>音频、画面、控制方案与按键绑定。</p>
+              <p>昵称、音频、画面、控制方案与按键绑定。</p>
             </header>
 
             <div class="mn-settings">
+              <article class="mn-set-card wide mn-nickname-card">
+                <h3>昵称 <em>CALLSIGN</em></h3>
+                <div class="mn-nickname-layout">
+                  <div class="mn-nickname-preview" aria-hidden="true">
+                    <canvas id="mn-nickname-preview" width="720" height="180"></canvas>
+                    <span class="mn-nickname-preview-tag">IDENTITY PLATE · 实时预览</span>
+                  </div>
+                  <div class="mn-nickname-controls">
+                    <label class="mn-nickname-row">
+                      <span>指挥官昵称</span>
+                      <span class="mn-nickname-field">
+                        <input
+                          id="mn-nickname-input"
+                          type="text"
+                          maxlength="12"
+                          autocomplete="off"
+                          spellcheck="false"
+                          placeholder="输入 1–12 个字符"
+                        />
+                        <em class="mn-nickname-count" id="mn-nickname-count">0/12</em>
+                      </span>
+                    </label>
+                    <div class="mn-btn-row left">
+                      <button type="button" class="mn-btn primary sm" id="mn-nickname-save">保存昵称</button>
+                    </div>
+                    <p class="mn-set-note mn-nickname-msg" id="mn-nickname-msg" data-tone="info" role="status">
+                      昵称会显示在主界面与对局 HUD，并在联机对战中同步给对手。
+                    </p>
+                  </div>
+                </div>
+              </article>
+
               <article class="mn-set-card">
                 <h3>音频 <em>AUDIO</em></h3>
                 <label class="mn-slider-row">
@@ -744,6 +798,16 @@
                   <span>镜头自动回正</span>
                   <input id="mn-camera" type="checkbox" class="mn-switch" checked />
                 </label>
+                <label class="mn-toggle-row">
+                  <span>自动瞄准 <em>AI AIM ASSIST</em></span>
+                  <input id="mn-autoaim" type="checkbox" class="mn-switch" />
+                </label>
+                <p class="mn-label">移动端适配 <em>MOBILE</em></p>
+                <div class="mn-seg" id="mn-mobile-mode" role="group" aria-label="移动端适配">
+                  <button type="button" data-mobile="auto" class="active">自动</button>
+                  <button type="button" data-mobile="touch">触屏</button>
+                  <button type="button" data-mobile="desktop">桌面</button>
+                </div>
               </article>
 
               <article class="mn-set-card wide">
@@ -780,6 +844,19 @@
 
               <article class="mn-set-card wide foot">
                 <div>
+                  <h3>开源 <em>OPEN SOURCE</em></h3>
+                  <p class="mn-set-note">下载《坦克对战》完整源码，包含代码、配置、测试与素材（不含依赖与构建产物）。</p>
+                </div>
+                <a class="mn-btn secondary mn-source-download" href="./download/tank-arena-source.zip" download="tank-arena-source.zip">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                    <path d="M8 2v8m0 0 3-3M8 10 5 7M3 13h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  下载游戏源码
+                </a>
+              </article>
+
+              <article class="mn-set-card wide foot">
+                <div>
                   <h3>恢复默认 <em>RESET</em></h3>
                   <p class="mn-set-note">将音量、画面、辅助选项、控制方案与按键绑定恢复为默认值。</p>
                 </div>
@@ -791,6 +868,7 @@
       </div>
 
       <div class="mn-toasts" id="mn-toasts" aria-live="polite"></div>
+
     </div>
 
     <script>
@@ -844,6 +922,7 @@
         );
       })();
     </script>
+    <div class="mn-attribution" aria-label="作品署名">© @woaigemini · TANK ARENA</div>
     <script type="module" src="/src/menuUi/main.ts"></script>
   </body>
 </html>

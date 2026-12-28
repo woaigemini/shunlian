@@ -219,6 +219,13 @@ export class BaseBattle {
     return this.over;
   }
 
+  /** 结算层显式判平（如对局超时）：立即结束对局且不产生胜者 */
+  declareDraw(): void {
+    if (this.over) return;
+    this.winnerSide = null;
+    this.over = true;
+  }
+
   /** 当前是否处于总攻阶段（基地过载：防御数值折算 + 炮塔停机 + 核心熔毁） */
   get inAssaultPhase(): boolean {
     return this.active && baseInAssaultPhase(this.simTime, this.assaultPhaseTime);

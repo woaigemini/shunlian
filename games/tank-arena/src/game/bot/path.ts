@@ -207,10 +207,20 @@ export class BotPathGrid {
       }
       raw.reverse();
     } else {
-      raw.push({ x: from.x, y: from.y }, { x: to.x, y: to.y });
+      raw.push(
+        { x: from.x, y: from.y },
+        isPassableAt(this.map, to.x, to.y, 0.85, this.side)
+          ? { x: to.x, y: to.y }
+          : { x: (goal.i + 0.5) * this.cell, y: (goal.j + 0.5) * this.cell },
+      );
     }
 
-    const pts: Point[] = [{ x: from.x, y: from.y }, ...raw.slice(1, -1), { x: to.x, y: to.y }];
+    // 终点必须落在可通行格上：目标若在河里 / 岩浆里 / 墙内，
+    // 退到最近的可通行格中心，禁止 AI 直接把致命目标点当航点（避免自杀跳河）。
+    const safeGoal = isPassableAt(this.map, to.x, to.y, 0.85, this.side)
+      ? { x: to.x, y: to.y }
+      : { x: (goal.i + 0.5) * this.cell, y: (goal.j + 0.5) * this.cell };
+    const pts: Point[] = [{ x: from.x, y: from.y }, ...raw.slice(1, -1), safeGoal];
     // 视线平滑：步长折半查找，避免长路径 O(n²) 采样
     const smooth: Point[] = [pts[0]!];
     let anchor = 0;

@@ -67,7 +67,9 @@ export function normalizeControlSettings(raw: unknown): ControlDebugSettings {
     version: 1,
     hullMode: isHullControlMode(r.hullMode) ? r.hullMode : d.hullMode,
     turretMode: isTurretControlMode(r.turretMode) ? r.turretMode : d.turretMode,
-    bindings: normalizeKeyBindings(r.bindings ?? createDefaultKeyBindings()),
+    bindings: normalizeKeyBindings(r.bindings ?? createDefaultKeyBindings(), {
+      migrateLegacyArrowBindings: false,
+    }),
     mouseFireButton: isMouseFireButton(r.mouseFireButton) ? r.mouseFireButton : d.mouseFireButton,
     profile: PROFILES.includes(r.profile as ChassisProfileId) ? (r.profile as ChassisProfileId) : d.profile,
     primaryWeapon: WEAPONS.includes(r.primaryWeapon as WeaponKind) ? (r.primaryWeapon as WeaponKind) : d.primaryWeapon,

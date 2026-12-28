@@ -194,8 +194,13 @@ function escapeHtml(s: string): string {
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  if (target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA') return true;
+  if (target.tagName !== 'INPUT') return false;
+  // 滑块 / 复选框 / 按钮不是文字输入：聚焦它们时仍应允许 WASD 驾驶
+  return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(
+    (target as HTMLInputElement).type,
+  );
 }
 
 function hasNativeTwoSlots(profile: ProfileId): boolean {
@@ -815,7 +820,9 @@ export class ControlDebugApp {
   }
 
   private applyRebind(action: ActionId, code: string): void {
-    const result = rebindKey(this.settings.bindings, action, code);
+    const result = rebindKey(this.settings.bindings, action, code, {
+      migrateLegacyArrowBindings: false,
+    });
     if (!result.changed) {
       this.capturingAction = null;
       this.renderBindings();
@@ -873,7 +880,7 @@ export class ControlDebugApp {
     this.pushBindHistory();
     let next = { ...this.settings.bindings };
     for (const id of ids) {
-      next = rebindKey(next, id, defaults[id]).bindings;
+      next = rebindKey(next, id, defaults[id], { migrateLegacyArrowBindings: false }).bindings;
     }
     this.settings.bindings = next;
     if (group === 'fire') this.settings.mouseFireButton = 0;
@@ -1332,7 +1339,9 @@ export class ControlDebugApp {
       const def = createDefaultKeyBindings()[id];
       resetOne.blur();
       if (def !== undefined) {
-        const result = rebindKey(this.settings.bindings, id, def);
+        const result = rebindKey(this.settings.bindings, id, def, {
+          migrateLegacyArrowBindings: false,
+        });
         if (result.changed) {
           this.pushBindHistory();
           this.settings.bindings = result.bindings;

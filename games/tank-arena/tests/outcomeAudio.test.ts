@@ -2,12 +2,13 @@
  * 终局音效自动化测试（游戏胜利号角 + 基地摧毁爆炸 + 终局演示）
  *
  * 覆盖：
- * 1. 素材索引与统一渲染入口：3 个素材、文件名唯一、时长规则（爆炸 6.0s / 胜利 5.2s / 演示 = 1.25s + 5.2s）；
+ * 1. 素材索引与统一渲染入口：4 个素材、文件名唯一、时长规则（爆炸 6.0s / 胜利 5.2s / 平局 4.8s / 演示 = 1.25s + 5.2s）；
  * 2. 基地摧毁爆炸：开头冲击峰值、低频厚重、立体声宽度、能量随时间衰减、逐采样可复现；
  * 3. 游戏胜利号角：引子 → 落点 → 终止全奏 → 尾音的能量轮廓，D–A–D–F# / A–B–C# 旋律音高可辨，
  *    1175 / 1760 / 2349Hz 战术确认三连音存在，立体声宽度与可复现性；
- * 4. 终局演示与游戏内分层：演示时长、胜利进入后的能量抬升、既有 base-destroyed 与新爆炸原始叠加不削波；
- * 5. 烘焙产物（public/assets/outcome/audio/）与 outcome-audio-manifest.json 一致性。
+ * 4. 平局中性号角：引子 → A–C–E–A 动机 → 开放式长音 → 尾音收束，立体声宽度与可复现性；
+ * 5. 终局演示与游戏内分层：演示时长、胜利进入后的能量抬升、既有 base-destroyed 与新爆炸原始叠加不削波；
+ * 6. 烘焙产物（public/assets/outcome/audio/）与 outcome-audio-manifest.json 一致性。
  */
 
 import { describe, it } from 'node:test';
@@ -21,6 +22,8 @@ import {
   OUTCOME_CLIP_INFO,
   OUTCOME_CLIP_ORDER,
   OUTCOME_DEMO_DURATION,
+  OUTCOME_DRAW_DELAY_SEC,
+  OUTCOME_DRAW_DURATION,
   OUTCOME_EXPLOSION_DURATION,
   OUTCOME_GAME_MIX,
   OUTCOME_TIMELINES,
@@ -29,6 +32,7 @@ import {
   analyzeOutcomeAudio,
   encodeOutcomeWav16,
   renderBaseExplosionClip,
+  renderDrawClip,
   renderOutcomeClip,
   renderOutcomeDemoClip,
   renderVictoryClip,
@@ -60,8 +64,8 @@ function toneAmp(audio: Pick<RenderedOutcomeAudio, 'left' | 'right'>, t0: number
 }
 
 describe('1. 终局音效素材索引与统一渲染入口', () => {
-  it('3 个素材索引齐全、文件名唯一，时长规则自洽', () => {
-    assert.deepEqual([...OUTCOME_CLIP_ORDER], ['base-explosion', 'victory', 'demo']);
+  it('4 个素材索引齐全、文件名唯一，时长规则自洽', () => {
+    assert.deepEqual([...OUTCOME_CLIP_ORDER], ['base-explosion', 'victory', 'draw', 'demo']);
     const files = new Set<string>();
     for (const kind of OUTCOME_CLIP_ORDER) {
       const info = OUTCOME_CLIP_INFO[kind];
@@ -74,9 +78,13 @@ describe('1. 终局音效素材索引与统一渲染入口', () => {
     }
     assert.equal(OUTCOME_EXPLOSION_DURATION, 6.0);
     assert.equal(OUTCOME_VICTORY_DURATION, 5.2);
+    assert.equal(OUTCOME_DRAW_DURATION, 4.8);
     assert.equal(OUTCOME_VICTORY_DELAY_SEC, 1.25);
+    assert.equal(OUTCOME_DRAW_DELAY_SEC, 0.8);
     assert.equal(OUTCOME_DEMO_DURATION, OUTCOME_VICTORY_DELAY_SEC + OUTCOME_VICTORY_DURATION);
     assert.equal(OUTCOME_AUDIO_BRIEF.victory.duration, OUTCOME_VICTORY_DURATION);
+    assert.equal(OUTCOME_AUDIO_BRIEF.draw.duration, OUTCOME_DRAW_DURATION);
+    assert.equal(OUTCOME_AUDIO_BRIEF.draw.delaySec, OUTCOME_DRAW_DELAY_SEC);
     assert.equal(OUTCOME_AUDIO_BRIEF.baseExplosion.duration, OUTCOME_EXPLOSION_DURATION);
     assert.equal(OUTCOME_AUDIO_BRIEF.demo.victoryDelaySec, OUTCOME_VICTORY_DELAY_SEC);
     assert.deepEqual(OUTCOME_AUDIO_BRIEF.victory.confirmTonesHz, [1174.66, 1760, 2349.32]);
@@ -87,6 +95,7 @@ describe('1. 终局音效素材索引与统一渲染入口', () => {
     assert.equal(OUTCOME_GAME_MIX.baseDestroyedGain, 0.85);
     assert.equal(OUTCOME_GAME_MIX.explosionGain, 0.8);
     assert.equal(OUTCOME_GAME_MIX.victoryGain, 0.9);
+    assert.equal(OUTCOME_GAME_MIX.drawGain, 0.85);
   });
 
   it('统一入口可渲染全部类型，未知类型抛错', () => {
@@ -95,6 +104,8 @@ describe('1. 终局音效素材索引与统一渲染入口', () => {
     assert.equal(explosion.right.length, explosion.left.length);
     const victory = renderOutcomeClip('victory', { sampleRate: SR });
     assert.equal(victory.left.length, Math.round(OUTCOME_VICTORY_DURATION * SR));
+    const draw = renderOutcomeClip('draw', { sampleRate: SR });
+    assert.equal(draw.left.length, Math.round(OUTCOME_DRAW_DURATION * SR));
     const demo = renderOutcomeClip('demo', { sampleRate: SR });
     assert.equal(demo.left.length, Math.round(OUTCOME_DEMO_DURATION * SR));
     assert.throws(() => renderOutcomeClip('unknown' as OutcomeClipKind), /未知的终局音效类型/);
@@ -108,7 +119,9 @@ describe('1. 终局音效素材索引与统一渲染入口', () => {
           ? OUTCOME_EXPLOSION_DURATION
           : kind === 'victory'
             ? OUTCOME_VICTORY_DURATION
-            : OUTCOME_DEMO_DURATION;
+            : kind === 'draw'
+              ? OUTCOME_DRAW_DURATION
+              : OUTCOME_DEMO_DURATION;
       assert(events.length >= 3, `${kind} 时间线节点不足`);
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
@@ -120,6 +133,7 @@ describe('1. 终局音效素材索引与统一渲染入口', () => {
     assert(OUTCOME_TIMELINES['base-explosion'].some((e) => e.t === 0));
     assert(OUTCOME_TIMELINES.victory.some((e) => e.t === 0.5));
     assert(OUTCOME_TIMELINES.victory.some((e) => e.t === 3.0));
+    assert(OUTCOME_TIMELINES.draw.some((e) => e.t === 0.6));
     assert(OUTCOME_TIMELINES.demo.some((e) => e.t === OUTCOME_VICTORY_DELAY_SEC));
   });
 });
@@ -236,7 +250,37 @@ describe('3. 游戏胜利号角', () => {
   });
 });
 
-describe('4. 终局演示与游戏内分层', () => {
+describe('4. 平局 · 中性终局号角', () => {
+  const clip = renderDrawClip({ sampleRate: SR });
+
+  it('时长 4.8s，峰值归一化、立体声宽度与可复现性', () => {
+    assert.equal(clip.duration, OUTCOME_DRAW_DURATION);
+    assert.equal(clip.left.length, Math.round(4.8 * SR));
+    const stats = analyzeOutcomeAudio(clip);
+    assert(Math.abs(stats.peak - 0.9) < 1e-3, `峰值应归一化到 0.9，实际 ${stats.peak}`);
+    assert(stats.rms > 0.06 && stats.rms < 0.32, `响度应在合理范围 rms=${stats.rms}`);
+    assert(stats.stereoCorrelation < 0.97, `平局号角应具备立体声宽度 corr=${stats.stereoCorrelation}`);
+    assert(stats.lowRatio > 0.25 && stats.lowRatio < 0.75, `低频占比应适中 lowRatio=${stats.lowRatio}`);
+    const again = renderDrawClip({ sampleRate: SR });
+    for (let i = 0; i < clip.left.length; i += 97) {
+      assert.equal(again.left[i], clip.left[i]);
+      assert.equal(again.right[i], clip.right[i]);
+    }
+  });
+
+  it('引子 → A–C–E–A 动机 → 开放式长音 → 尾音收束的能量轮廓', () => {
+    const intro = rmsRange(clip.left, 0, 0.6);
+    const motive = rmsRange(clip.left, 0.6, 1.8);
+    const open = rmsRange(clip.left, 3.0, 3.9);
+    const tail = rmsRange(clip.left, 4.3, 4.75);
+    assert(motive > intro * 1.1, `0.6s 动机应强于引子 intro=${intro} motive=${motive}`);
+    assert(open > intro, `开放长音应强于引子 intro=${intro} open=${open}`);
+    assert(tail < open * 0.5, `尾音应收束 open=${open} tail=${tail}`);
+    assert(Math.abs(clip.left[0]) < 1e-3 && Math.abs(clip.left[clip.left.length - 1]) < 1e-3);
+  });
+});
+
+describe('5. 终局演示与游戏内分层', () => {
   it('演示时长 = 延迟 + 胜利号角，1.25s 进入后能量抬升', () => {
     const demo = renderOutcomeDemoClip({ sampleRate: SR });
     assert.equal(demo.duration, OUTCOME_DEMO_DURATION);
@@ -269,7 +313,7 @@ describe('4. 终局演示与游戏内分层', () => {
   });
 });
 
-describe('5. 烘焙产物与 manifest 一致性', () => {
+describe('6. 烘焙产物与 manifest 一致性', () => {
   it('manifest 存在且元信息、顺序、摘要与源码同步', () => {
     assert(fs.existsSync(manifestPath), '缺少 outcome-audio-manifest.json，请先运行 npm run bake:outcome-audio');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
@@ -303,7 +347,7 @@ describe('5. 烘焙产物与 manifest 一致性', () => {
     }
   });
 
-  it('3 个 WAV 存在且为 44.1kHz / 16-bit 立体声，时长与统计与 manifest 一致', () => {
+  it('4 个 WAV 存在且为 44.1kHz / 16-bit 立体声，时长与统计与 manifest 一致', () => {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
       clips: Record<string, { file: string; duration: number; stats: Record<string, number> }>;
     };

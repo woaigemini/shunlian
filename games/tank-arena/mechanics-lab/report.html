@@ -26,13 +26,13 @@ li { margin: 4px 0; }
 <body>
 <main>
 <h1>坦克对战 · 数值与机制测试报告（公开）</h1>
-<p class="meta">生成时间：2026-12-27T11:46:38.333Z · 耗时 0.48 s ·
+<p class="meta">生成时间：2026-12-28T05:52:00.636Z · 耗时 1.17 s ·
 检查 44 项 / 通过 <span class="ok">44</span> /
 失败 <span class="ok">0</span></p>
 <h2>分套件结果</h2>
 <table><thead><tr><th>套件</th><th>检查项</th><th>通过</th><th>失败</th><th>耗时</th></tr></thead>
-<tbody><tr><td>星阶系统<br><code>star-system</code></td><td>11</td><td class="ok">11</td><td class="">0</td><td>0.33 s</td></tr>
-<tr><td>炮台蓄力齐射<br><code>turret-charge</code></td><td>13</td><td class="ok">13</td><td class="">0</td><td>0.14 s</td></tr>
+<tbody><tr><td>星阶系统<br><code>star-system</code></td><td>11</td><td class="ok">11</td><td class="">0</td><td>0.83 s</td></tr>
+<tr><td>炮台蓄力齐射<br><code>turret-charge</code></td><td>13</td><td class="ok">13</td><td class="">0</td><td>0.34 s</td></tr>
 <tr><td>副武器协同<br><code>secondary-weapon</code></td><td>9</td><td class="ok">9</td><td class="">0</td><td>0.00 s</td></tr>
 <tr><td>反向换挡顿挫<br><code>reverse-shift</code></td><td>5</td><td class="ok">5</td><td class="">0</td><td>0.00 s</td></tr>
 <tr><td>整合自检<br><code>integration</code></td><td>6</td><td class="ok">6</td><td class="">0</td><td>0.00 s</td></tr></tbody></table>
@@ -84,7 +84,7 @@ li { margin: 4px 0; }
 <h2>机制参数快照</h2>
 <pre>{
   &quot;schema&quot;: 1,
-  &quot;count&quot;: 6,
+  &quot;count&quot;: 7,
   &quot;mechanics&quot;: [
     {
       &quot;id&quot;: &quot;star-system&quot;,
@@ -438,17 +438,107 @@ li { margin: 4px 0; }
       }
     },
     {
+      &quot;id&quot;: &quot;neural-ai&quot;,
+      &quot;name&quot;: &quot;神经网络 AI&quot;,
+      &quot;category&quot;: &quot;ai&quot;,
+      &quot;summary&quot;: &quot;5 种独立风格的神经网络人机 AI（侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者）：网络按战场特征选择作战程序，每场战斗以胜利 +1 / 失败 -1 为奖励做 REINFORCE 更新，权重与战绩持久化到 localStorage。&quot;,
+      &quot;sourceFile&quot;: &quot;src/game/bot/neural/styles.ts&quot;,
+      &quot;testFiles&quot;: [
+        &quot;tests/neural.test.ts&quot;
+      ],
+      &quot;params&quot;: {
+        &quot;styles&quot;: [
+          {
+            &quot;id&quot;: &quot;aggressive&quot;,
+            &quot;name&quot;: &quot;侵略者&quot;,
+            &quot;en&quot;: &quot;AGGRESSOR&quot;,
+            &quot;description&quot;: &quot;压迫式 neural AI：偏好猎杀、全军突击与贴脸，学习如何把战斗拖进近距火力圈。&quot;,
+            &quot;initialTactic&quot;: &quot;hunter&quot;,
+            &quot;tacticPrior&quot;: {
+              &quot;hunter&quot;: 1.6,
+              &quot;all-in&quot;: 1.35,
+              &quot;rush-base&quot;: 1.1,
+              &quot;brawler&quot;: 1.25,
+              &quot;focus-weak&quot;: 0.9,
+              &quot;balanced&quot;: 0.3
+            }
+          },
+          {
+            &quot;id&quot;: &quot;sniper&quot;,
+            &quot;name&quot;: &quot;狙击手&quot;,
+            &quot;en&quot;: &quot;SNIPER&quot;,
+            &quot;description&quot;: &quot;远程 neural AI：偏好蓄力齐射、拉扯风筝与集火，学习保持射程优势并用齐射惩罚冒进。&quot;,
+            &quot;initialTactic&quot;: &quot;charge-volley&quot;,
+            &quot;tacticPrior&quot;: {
+              &quot;charge-volley&quot;: 1.8,
+              &quot;kite&quot;: 1.45,
+              &quot;focus-weak&quot;: 1,
+              &quot;balanced&quot;: 0.25,
+              &quot;flank&quot;: 0.35
+            }
+          },
+          {
+            &quot;id&quot;: &quot;guerrilla&quot;,
+            &quot;name&quot;: &quot;游击者&quot;,
+            &quot;en&quot;: &quot;GUERRILLA&quot;,
+            &quot;description&quot;: &quot;机动 neural AI：偏好绕侧、游击消耗与拉扯，学习如何避开正面火力并持续换位。&quot;,
+            &quot;initialTactic&quot;: &quot;flank&quot;,
+            &quot;tacticPrior&quot;: {
+              &quot;flank&quot;: 1.65,
+              &quot;skirmish&quot;: 1.4,
+              &quot;kite&quot;: 1.2,
+              &quot;star-chaser&quot;: 0.65,
+              &quot;hunter&quot;: 0.5
+            }
+          },
+          {
+            &quot;id&quot;: &quot;fortress&quot;,
+            &quot;name&quot;: &quot;堡垒&quot;,
+            &quot;en&quot;: &quot;FORTRESS&quot;,
+            &quot;description&quot;: &quot;稳健 neural AI：偏好均衡推进、猎杀与游击，学习用更保守的节奏换血并守住优势。&quot;,
+            &quot;initialTactic&quot;: &quot;balanced&quot;,
+            &quot;tacticPrior&quot;: {
+              &quot;balanced&quot;: 1.5,
+              &quot;hunter&quot;: 1.15,
+              &quot;skirmish&quot;: 1,
+              &quot;kite&quot;: 0.75,
+              &quot;focus-weak&quot;: 0.55
+            }
+          },
+          {
+            &quot;id&quot;: &quot;opportunist&quot;,
+            &quot;name&quot;: &quot;机会主义者&quot;,
+            &quot;en&quot;: &quot;OPPORTUNIST&quot;,
+            &quot;description&quot;: &quot;抓机会的 neural AI：偏好集火残血、抢星与猎杀，学习收割低血量目标和滚雪球。&quot;,
+            &quot;initialTactic&quot;: &quot;focus-weak&quot;,
+            &quot;tacticPrior&quot;: {
+              &quot;focus-weak&quot;: 1.75,
+              &quot;star-chaser&quot;: 1.35,
+              &quot;hunter&quot;: 1.05,
+              &quot;flank&quot;: 0.75,
+              &quot;balanced&quot;: 0.3
+            }
+          }
+        ]
+      }
+    },
+    {
       &quot;id&quot;: &quot;garage-battle-lock&quot;,
       &quot;name&quot;: &quot;战斗车库选择锁定&quot;,
       &quot;category&quot;: &quot;loadout&quot;,
-      &quot;summary&quot;: &quot;每场战斗开始前从当前出战车库的 6 台坦克中选择 1 台驾驶；确认后生成本场锁定快照，战斗中不可换车，下一场重新选择。&quot;,
+      &quot;summary&quot;: &quot;每场战斗前选择 1 个完整车库（6 台：3 轻/装甲 + 2 中 + 1 重）；确认后生成本场整车库锁定快照，战斗按顺序一次上一辆、阵亡 4 秒补下一辆，6 台耗尽为止。&quot;,
       &quot;sourceFile&quot;: &quot;src/game/garageBattle.ts&quot;,
       &quot;testFiles&quot;: [
         &quot;tests/garageBattle.test.ts&quot;
       ],
       &quot;params&quot;: {
         &quot;rules&quot;: {
-          &quot;pickPerBattle&quot;: 1,
+          &quot;tanksPerGarage&quot;: 6,
+          &quot;lightOrArmorSlots&quot;: 3,
+          &quot;mediumSlots&quot;: 2,
+          &quot;heavySlots&quot;: 1,
+          &quot;deployOneAtATime&quot;: true,
+          &quot;reinforceDelaySeconds&quot;: 4,
           &quot;lockOnConfirm&quot;: true,
           &quot;unlockAfterBattle&quot;: true,
           &quot;maxLockedBattleGarages&quot;: 1

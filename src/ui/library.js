@@ -1,4 +1,5 @@
-import {ORIGIN} from '../core/origin.js'
+
+/*! © @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md */
 
 /**
  * 瞬连 · 游戏启动平台 UI
@@ -215,8 +216,8 @@ export function showLibrary(root, options) {
           <div class="tile-tags">${tags}</div>
         </div>
         <div class="tile-launch">
-          <button class="tile-action online" type="button" data-online-id="${escapeHtml(game.id)}">联机对战</button>
-          <button class="tile-action" type="button" data-launch-id="${escapeHtml(game.id)}">单人模式</button>
+          <button class="tile-action online" type="button" data-online-id="${escapeHtml(game.id)}" title="进入坦克对战联机页面">联机对战</button>
+          <button class="tile-action" type="button" data-launch-id="${escapeHtml(game.id)}" title="本地版 · 仅人机对战 · 新标签页打开">单人模式</button>
         </div>
       </article>`
     })
@@ -244,6 +245,12 @@ export function showLibrary(root, options) {
           <span class="deck-online-note">浏览器即开 · 无需安装</span>
         </div>
         <div class="deck-top-right">
+          <a class="deck-source" href="download/shunlian-source.zip" download title="开源 · 下载瞬连平台源码（不含游戏源码）">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+              <path d="M8 2v8m0 0 3-3M8 10 5 7M3 13h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>开源 · 下载源码</span>
+          </a>
           <span class="deck-clock" id="deckClock">--:--:--</span>
           <span class="deck-build">BUILD 1.0.0</span>
         </div>
@@ -260,12 +267,12 @@ export function showLibrary(root, options) {
               ${(featured.tags || []).map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}
             </div>
             <div class="hero-actions">
-              <button class="deck-btn primary" type="button" data-online-id="${escapeHtml(featured.id)}">
+              <button class="deck-btn primary" type="button" data-online-id="${escapeHtml(featured.id)}" title="进入坦克对战联机页面">
                 <span class="btn-bracket" aria-hidden="true"></span>
                 联机对战
                 <b aria-hidden="true">↗</b>
               </button>
-              <button class="deck-btn ghost" type="button" data-launch-id="${escapeHtml(featured.id)}">单人模式</button>
+              <button class="deck-btn ghost" type="button" data-launch-id="${escapeHtml(featured.id)}" title="本地版 · 仅人机对战 · 新标签页打开">单人模式</button>
               <button class="deck-btn ghost" type="button" data-detail-id="${escapeHtml(featured.id)}">游戏详情</button>
             </div>
             <div class="hero-meta">
@@ -326,11 +333,13 @@ export function showLibrary(root, options) {
           <span class="foot-sep"></span>
           <span>浏览器即开 · 无需安装</span>
           <span class="foot-sep"></span>
-          <span>原作 <a href="${ORIGIN.url}" target="_blank" rel="noopener noreferrer">${ORIGIN.handle}</a> · MIT License</span>
+          <span>© @woaigemini · MIT License</span>
         </footer>
       </main>
 
       <div class="deck-detail-layer" id="deckDetailLayer" aria-hidden="true"></div>
+
+      <div class="deck-watermark" aria-hidden="true">© @woaigemini</div>
     </div>
   `
 
@@ -415,11 +424,11 @@ export function showLibrary(root, options) {
           <div class="detail-changelog">${changelog}</div>
 
           <div class="detail-cta">
-            <button class="deck-btn primary" type="button" data-online-id="${escapeHtml(game.id)}">
+            <button class="deck-btn primary" type="button" data-online-id="${escapeHtml(game.id)}" title="进入坦克对战联机页面">
               联机对战 <b aria-hidden="true">↗</b>
             </button>
-            <button class="deck-btn ghost" type="button" data-launch-id="${escapeHtml(game.id)}">单人模式</button>
-            <span class="detail-entry">${escapeHtml(game.entry)}</span>
+            <button class="deck-btn ghost" type="button" data-launch-id="${escapeHtml(game.id)}" title="本地版 · 仅人机对战 · 新标签页打开">单人模式</button>
+            <span class="detail-entry">${escapeHtml(game.localEntry || game.entry)}</span>
           </div>
         </div>
       </aside>`
@@ -499,41 +508,5 @@ export function showLibrary(root, options) {
       document.body.classList.remove('deck-mode')
       document.documentElement.classList.remove('deck-lock')
     },
-  }
-}
-
-/* ───────────────────────── 启动过场 ───────────────────────── */
-
-export function showLaunchSequence(root, game, onDone) {
-  const existing = root.querySelector('.launch-veil')
-  if (existing) return
-  const veil = document.createElement('div')
-  veil.className = 'launch-veil'
-  veil.innerHTML = `
-    <div class="launch-frame">
-      <span class="launch-corner c1" aria-hidden="true"></span>
-      <span class="launch-corner c2" aria-hidden="true"></span>
-      <span class="launch-corner c3" aria-hidden="true"></span>
-      <span class="launch-corner c4" aria-hidden="true"></span>
-      <p class="launch-kicker">LAUNCH SEQUENCE / ${escapeHtml(game.en)}</p>
-      <div class="launch-emblem" aria-hidden="true">
-        <span class="launch-ring"></span>
-        <span class="launch-core"></span>
-      </div>
-      <h2 class="launch-title">正在进入《${escapeHtml(game.name)}》</h2>
-      <div class="launch-bar"><i></i></div>
-      <p class="launch-sub">正在唤醒游戏引擎 · 请稍候</p>
-    </div>`
-  root.appendChild(veil)
-  document.documentElement.classList.add('deck-lock')
-  requestAnimationFrame(() => veil.classList.add('is-on'))
-  const timer = setTimeout(() => {
-    document.documentElement.classList.remove('deck-lock')
-    onDone?.()
-  }, 1150)
-  return () => {
-    clearTimeout(timer)
-    veil.remove()
-    document.documentElement.classList.remove('deck-lock')
   }
 }

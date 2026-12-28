@@ -8,6 +8,29 @@
  */
 
 const EXIT_MESSAGE = 'shunlian:exit-game'
+const READY_MESSAGE = 'shunlian:game-ready'
+
+/**
+ * 通知平台「游戏界面已可交互」。
+ *
+ * 平台的加载遮罩原本要等 iframe 的 load 事件，而 load 会被加载页动画贴图等
+ * 非关键资源拖住；改为在菜单 / 战场真正就绪时主动发消息，平台即可提前撤掉遮罩。
+ */
+export function notifyPlatformReady(): void {
+  if (window.parent === window) return
+  const origin = window.location.origin === 'null' ? '*' : window.location.origin
+  try {
+    window.parent.postMessage({ type: READY_MESSAGE }, origin)
+  } catch {
+    /* 跨域或父窗口不可用时忽略 */
+  }
+  // 嵌入模式下主动聚焦游戏文档：否则平台页面仍持有键盘焦点，WASD 会落在父页面
+  try {
+    window.focus()
+  } catch {
+    /* 浏览器拒绝聚焦时由用户点击画面兜底 */
+  }
+}
 
 export function isEmbedded(): boolean {
   try {

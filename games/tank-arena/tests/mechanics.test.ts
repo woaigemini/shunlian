@@ -37,6 +37,7 @@ import {
 } from '../src/game/mechanics';
 import { WEAPON_CATALOG } from '../src/weapons/catalog';
 import { BOT_DIFFICULTIES, BOT_TACTICS } from '../src/game/bot/tactics';
+import { NEURAL_STYLES } from '../src/game/bot/neural/styles';
 
 function near(actual: number, expected: number, message?: string): void {
   assert.ok(Math.abs(actual - expected) < 1e-9, message ?? `期望 ${expected}，实际 ${actual}`);
@@ -48,7 +49,7 @@ describe('数值与机制统一入口 · 注册表完整性', () => {
   it('全部新增机制注册且 ID 唯一', () => {
     assert.deepEqual(
       MECHANIC_REGISTRY.map((mechanic) => mechanic.id).sort(),
-      ['bot-programs', 'garage-battle-lock', 'reverse-shift', 'secondary-weapon', 'star-system', 'turret-charge'],
+      ['bot-programs', 'garage-battle-lock', 'neural-ai', 'reverse-shift', 'secondary-weapon', 'star-system', 'turret-charge'],
     );
   });
 
@@ -73,6 +74,7 @@ describe('数值与机制统一入口 · 注册表完整性', () => {
     assert.equal(mechanicById('reverse-shift')?.name, '反向换挡顿挫');
     assert.equal(mechanicById('garage-battle-lock')?.name, '战斗车库选择锁定');
     assert.equal(mechanicById('bot-programs')?.name, '人机作战程序');
+    assert.equal(mechanicById('neural-ai')?.name, '神经网络 AI');
     assert.equal(mechanicById('not-a-mechanic' as never), undefined);
   });
 });
@@ -101,6 +103,8 @@ describe('数值与机制统一入口 · 参数同一引用', () => {
     const botPrograms = mechanicById('bot-programs')!;
     assert.equal(botPrograms.params.tactics, BOT_TACTICS);
     assert.equal(botPrograms.params.difficulties, BOT_DIFFICULTIES);
+    const neuralAi = mechanicById('neural-ai')!;
+    assert.equal(neuralAi.params.styles, NEURAL_STYLES);
   });
 });
 

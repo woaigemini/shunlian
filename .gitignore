@@ -17,3 +17,4 @@ public/games
 .tmp-*
 .tmp/
 games/tank-arena/.dev-server.log
+/部署包/

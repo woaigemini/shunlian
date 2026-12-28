@@ -58,9 +58,23 @@ export class MenuAudio {
   private preloadedSfx = false;
   private vol: MenuAudioVolumes;
 
+  /** 标签页隐藏时停止配乐：避免多个后台标签页同时播放，叠加成杂音 */
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.playToken += 1;
+      this.releaseLayer(0.15);
+      this.playingTrack = null;
+      return;
+    }
+    if (this.ctx && this.unlocked && this.desiredTrack) {
+      void this.startMusic(this.desiredTrack);
+    }
+  };
+
   constructor(options: MenuAudioOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.vol = { master: 0.8, sfx: 0.7, music: 0.6, muted: false, ...(options.volumes ?? {}) };
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   /** 是否已解锁（用户手势后创建了 AudioContext） */
@@ -270,6 +284,7 @@ export class MenuAudio {
     this.releaseLayer(0.05);
     this.buffers.clear();
     this.pending.clear();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.ctx) void this.ctx.close();
     this.ctx = null;
     this.masterGain = null;

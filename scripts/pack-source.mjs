@@ -5,6 +5,17 @@ import AdmZip from 'adm-zip'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'public', 'download')
+const ATTRIBUTION = '© @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md'
+
+const attributionPath = path.join(root, 'ATTRIBUTION.md')
+if (!fs.existsSync(attributionPath)) {
+  throw new Error('[source] 缺少 ATTRIBUTION.md，拒绝打包')
+}
+const librarySource = fs.readFileSync(path.join(root, 'src/ui/library.js'), 'utf8')
+if (!librarySource.includes('© @woaigemini')) {
+  throw new Error('[source] 界面署名水印缺失，拒绝打包')
+}
+
 fs.mkdirSync(outDir, {recursive: true})
 
 const handoff = fs.readFileSync(path.join(root, 'AGENT_HANDOFF.md'), 'utf8')
@@ -14,6 +25,7 @@ const zip = new AdmZip()
 const included = [
   'README.md',
   'AGENT_HANDOFF.md',
+  'ATTRIBUTION.md',
   'LICENSE',
   'index.html',
   'package.json',
@@ -25,10 +37,25 @@ const included = [
   'scripts/build-games.mjs'
 ]
 
+/** 给源码文件注入署名注释（样式中使用行注释，HTML 使用注释标签）。 */
+function annotate(rel, buffer) {
+  const ext = path.extname(rel).toLowerCase()
+  const text = buffer.toString('utf8')
+  if (ext === '.html') {
+    if (text.includes('<!-- © @woaigemini')) return buffer
+    return Buffer.from(`<!-- ${ATTRIBUTION} -->\n${text}`, 'utf8')
+  }
+  if (['.js', '.mjs', '.ts', '.css'].includes(ext)) {
+    if (text.includes('/*! © @woaigemini')) return buffer
+    return Buffer.from(`/*! ${ATTRIBUTION} */\n${text}`, 'utf8')
+  }
+  return buffer
+}
+
 function addFile(rel) {
   const absolute = path.join(root, rel)
   if (!fs.existsSync(absolute)) return
-  zip.addFile(rel.split(path.sep).join('/'), fs.readFileSync(absolute))
+  zip.addFile(rel.split(path.sep).join('/'), annotate(rel, fs.readFileSync(absolute)))
 }
 
 for (const rel of included) addFile(rel)
@@ -48,7 +75,6 @@ function walk(relDir) {
 }
 
 walk('src')
-zip.addFile('AGENT_HANDOFF.md', Buffer.from(handoff, 'utf8'))
 
 const output = path.join(outDir, 'shunlian-source.zip')
 zip.writeZip(output)

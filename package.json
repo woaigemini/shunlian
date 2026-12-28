@@ -5,15 +5,7 @@
   "type": "module",
   "description": "无服务器 · 浏览器 P2P 直连 · 游戏进入前整合界面 + 多游戏联机大厅",
   "license": "MIT",
-  "author": "woaigemini",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/woaigemini/shunlian.git"
-  },
-  "homepage": "https://github.com/woaigemini/shunlian",
-  "bugs": {
-    "url": "https://github.com/woaigemini/shunlian/issues"
-  },
+  "author": "@woaigemini",
   "engines": {
     "node": ">=22"
   },
@@ -24,7 +16,8 @@
     "build:source": "node scripts/pack-source.mjs",
     "build:games": "node scripts/build-games.mjs",
     "build": "npm run build:source && npm run build:sdk && npm run build:games && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "deploy:cloudbase": "node scripts/deploy-cloudbase.mjs"
   },
   "dependencies": {
     "@trystero-p2p/mqtt": "^0.27.0",

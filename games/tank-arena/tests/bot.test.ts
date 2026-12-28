@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { GameSim } from '../src/game/sim';
 import { createDefaultUnitBlueprint } from '../src/unit';
 import type { MapState, MapWall } from '../src/mapModel';
+import { T_RIVER } from '../src/mapTerrain';
 import { BOT_TACTICS, assignTeamTactics, botDifficultyById, botTacticById, defaultTacticForDifficulty } from '../src/game/bot/tactics';
 import { BotPathGrid } from '../src/game/bot/path';
 
@@ -91,7 +92,7 @@ describe('人机对战 · 作战程序目录', () => {
     assert.equal(enemy.length, 3);
     assert.equal(new Set(enemy).size, 3);
     assert.equal(assignTeamTactics('player', 2, 0).length, 2);
-    assert.equal(assignTeamTactics('enemy', 1, 1, 'easy')[0], 'defend');
+    assert.equal(assignTeamTactics('enemy', 1, 1, 'easy')[0], 'skirmish');
     assert.equal(assignTeamTactics('enemy', 1, 1, 'normal')[0], 'hunter');
     assert.equal(assignTeamTactics('enemy', 1, 1, 'hard')[0], 'focus-weak');
     assert.equal(assignTeamTactics('enemy', 1, 1, 'nightmare')[0], 'charge-volley');
@@ -127,6 +128,24 @@ describe('人机对战 · 团队编队', () => {
         const b = sim.units[j]!;
         assert.ok(Math.hypot(a.spawn.x - b.spawn.x, a.spawn.y - b.spawn.y) > 1.5, `${a.key} 与 ${b.key} 出生点过近`);
       }
+    }
+  });
+
+  it('3v3 自动编队的所有 AI 都会主动移动（没有完全静止的单位）', () => {
+    const sim = new GameSim({
+      map: makeArena(80, 44),
+      playerBlueprint: createDefaultUnitBlueprint('medium-tank'),
+      enemyBlueprint: createDefaultUnitBlueprint('medium-tank'),
+      team: { enemies: 3, allies: 2, difficulty: 'normal', tacticSeed: 1 },
+    });
+    for (let i = 0; i < 60 * 15; i += 1) {
+      sim.step(idleInput(false));
+      sim.drainEvents();
+    }
+    for (const unit of sim.units) {
+      if (unit.isPlayer || !unit.tank.alive) continue;
+      const moved = Math.hypot(unit.sim.x - unit.spawn.x, unit.sim.y - unit.spawn.y);
+      assert.ok(moved > 2, `${unit.key}（${unit.bot?.tactic.name}）不应静止不动（位移 ${moved.toFixed(1)}）`);
     }
   });
 
@@ -265,6 +284,50 @@ describe('人机对战 · 联机远程输入兼容', () => {
       });
     }
     assert.ok(Math.abs(sim.enemySim.x - before) > 1, `远程输入应推进敌方车体（${before.toFixed(1)} → ${sim.enemySim.x.toFixed(1)}）`);
+  });
+});
+
+describe('人机对战 · 河流 / 致命地形避让', () => {
+  it('寻路与机器人走位不会把河流当航点，也不会开进河里自杀', () => {
+    const river = {
+      id: 'test-river',
+      terrainId: T_RIVER,
+      kind: 'rect' as const,
+      x: 30,
+      y: 4,
+      w: 4,
+      h: 32,
+      radius: 0,
+    };
+    const map = { ...makeArena(64, 40), terrains: [river] };
+    const grid = new BotPathGrid(map, 'enemy');
+    const path = grid.findPath({ x: 12, y: 20 }, { x: 52, y: 20 });
+    for (const point of path) {
+      const inRiver = point.x >= 30 && point.x <= 34 && point.y >= 4 && point.y <= 36;
+      assert.equal(inRiver, false, `寻路不应经过河心：${point.x},${point.y}`);
+    }
+    const sim = new GameSim({
+      map,
+      playerBlueprint: createDefaultUnitBlueprint('medium-tank'),
+      enemyBlueprint: createDefaultUnitBlueprint('medium-tank'),
+      team: { enemies: 1, allies: 0, difficulty: 'normal', enemyTactics: ['balanced'], tacticSeed: 1 },
+    });
+    let enemyDrowned = false;
+    for (let i = 0; i < 60 * 25; i += 1) {
+      sim.step(idleInput());
+      for (const ev of sim.drainEvents()) {
+        if (ev.type === 'lethal' && ev.owner === 'enemy') enemyDrowned = true;
+      }
+    }
+    assert.equal(enemyDrowned, false, '机器人不应驶入河流自杀');
+    assert.equal(sim.enemy.alive, true, '机器人应存活');
+  });
+
+  it('3v3 自动分配的友方 AI 不会拿到完全驻守的「守家防守」程序', () => {
+    for (const difficulty of ['easy', 'normal', 'hard', 'nightmare'] as const) {
+      const tactics = assignTeamTactics('player', 2, 0, difficulty);
+      assert.equal(tactics.includes('defend'), false, `${difficulty} 自动友军不应分配守家防守`);
+    }
   });
 });
 

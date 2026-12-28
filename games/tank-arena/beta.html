@@ -1,10 +1,26 @@
 <!doctype html>
+<!-- © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md -->
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#070c17" />
+    <meta name="author" content="@woaigemini" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="x5-orientation" content="landscape" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="screen-orientation" content="landscape" />
+    <meta name="full-screen" content="yes" />
+    <meta name="browsermode" content="application" />
+    <meta name="x5-page-mode" content="app" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2334d399'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2334d399'/%3E%3C/svg%3E"
@@ -17,6 +33,64 @@
       }
     </style>
     <link rel="stylesheet" href="/src/loading/loadingScreen.css" />
+    <script>
+      // 自动横屏：X5 / PWA 由 meta 与 manifest 直接横屏；标准浏览器在页面首次触摸时进入全屏并锁定横屏
+      (function () {
+        if (window.self !== window.top) return;
+        var touch =
+          (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
+        if (!touch) return;
+        var settled = false;
+        var gestureArmed = false;
+        function lockLandscape() {
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(function () {});
+            }
+          } catch (error) {
+            /* 浏览器不支持方向锁定时忽略 */
+          }
+        }
+        function enterLandscape() {
+          if (document.fullscreenElement) {
+            settled = true;
+            lockLandscape();
+            return;
+          }
+          var root = document.documentElement;
+          if (!root.requestFullscreen) {
+            gestureArmed = false;
+            return;
+          }
+          try {
+            var request = root.requestFullscreen({ navigationUI: 'hide' });
+            if (request && request.then) {
+              request
+                .then(function () {
+                  settled = true;
+                  lockLandscape();
+                })
+                .catch(function () {
+                  gestureArmed = false;
+                });
+            } else {
+              settled = true;
+              lockLandscape();
+            }
+          } catch (error) {
+            gestureArmed = false;
+          }
+        }
+        function onFirstGesture() {
+          if (settled || gestureArmed) return;
+          gestureArmed = true;
+          enterLandscape();
+        }
+        document.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+        document.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
+        document.addEventListener('click', onFirstGesture, { capture: true });
+      })();
+    </script>
   </head>
   <body>
     <!-- 对局开始加载界面（静态骨架，JS 接管后显示战场部署进度） -->
@@ -109,7 +183,7 @@
 
       <footer class="boot-footer">
         <span class="boot-tip" id="boot-tip">作战提示 · 车头恒朝屏幕上方 · 四角抢星升阶</span>
-        <span class="boot-status"><i></i>BATTLE LINK · STANDBY</span>
+        <span class="boot-status"><i></i>@woaigemini · BATTLE LINK · STANDBY</span>
       </footer>
     </div>
 
@@ -127,11 +201,18 @@
           </span>
           <h1 class="brand-name">坦克对战</h1>
           <span class="beta-ver">V1.1</span>
+          <span class="beta-ver beta-local-tag" id="beta-local-tag" hidden>本地版 · 仅人机</span>
         </div>
 
         <div class="beta-nav">
           <span class="beta-map-chip" id="beta-map-name">战斗地图</span>
-          <span class="beta-garage-chip" id="beta-garage-chip" hidden>本场出战 · —</span>
+          <span class="beta-garage-chip" id="beta-garage-chip" hidden>本场车库 · —</span>
+          <button type="button" class="beta-fullscreen-btn" id="beta-fullscreen-btn" title="全屏游玩" aria-label="全屏游玩" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M6 2.4H2.4V6M10 2.4h3.6V6M6 13.6H2.4V10M10 13.6h3.6V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>全屏</span>
+          </button>
           <a class="beta-home-link" id="beta-home-link" href="./menu.html" title="返回主菜单">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
               <path d="M2.6 8.2 8 3l5.4 5.2V14H2.6V8.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
@@ -147,7 +228,7 @@
       <main class="beta-main">
         <section class="beta-battle" aria-label="战斗地图">
           <section class="game-stage beta-stage" aria-label="战斗地图画面">
-            <canvas id="game-canvas">当前浏览器不支持 Canvas。</canvas>
+            <canvas id="game-canvas" tabindex="0">当前浏览器不支持 Canvas。</canvas>
 
             <!-- 战场重建（换图 / 重置）时的轻量忙碌提示 -->
             <div class="game-busy" id="game-busy" hidden aria-live="polite">
@@ -228,9 +309,42 @@
         <span class="online-kicker">P2P · 联机对战</span>
         <h2 class="online-title" id="online-title">正在连接对手…</h2>
         <p class="online-detail" id="online-detail">通过公共信令建立 WebRTC 直连，不经过游戏服务器</p>
+        <div class="online-versus" id="online-versus" aria-live="polite">
+          <div class="online-pilot player">
+            <span>我方</span>
+            <strong id="online-player-name">—</strong>
+          </div>
+          <b class="online-vs">VS</b>
+          <div class="online-pilot enemy">
+            <span>对手</span>
+            <strong id="online-opponent-name">等待同步</strong>
+          </div>
+        </div>
         <div class="online-room">房间码 <b id="online-code">------</b></div>
         <div class="online-spinner" id="online-spinner" aria-hidden="true"><i></i><i></i><i></i></div>
         <button class="online-back" id="online-back" type="button">返回游戏库</button>
+      </div>
+    </div>
+
+    <!-- 手机竖屏提示：游戏按横屏视野设计，旋转设备后自动消失 -->
+    <div class="beta-orientation-gate" id="beta-orientation-gate" role="dialog" aria-modal="true" aria-labelledby="beta-orientation-title">
+      <div class="beta-orientation-card">
+        <div class="beta-orientation-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+            <rect x="15" y="7" width="18" height="34" rx="3.4" stroke="currentColor" stroke-width="2" />
+            <path d="M30 12h8M34 8v8" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+            <path d="M22 37h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+          </svg>
+        </div>
+        <p class="beta-orientation-kicker">LANDSCAPE COMBAT</p>
+        <h2 id="beta-orientation-title">请横屏游玩</h2>
+        <p class="beta-orientation-desc">
+          战场按横屏视野设计，横屏可获得完整的驾驶摇杆与开火区。旋转手机，或点击下方按钮全屏并锁定横屏。
+        </p>
+        <div class="beta-orientation-actions">
+          <button type="button" class="beta-orientation-fullscreen" id="beta-orientation-fullscreen">全屏并横屏</button>
+          <button type="button" class="beta-orientation-skip" id="beta-orientation-skip">仍然竖屏进入</button>
+        </div>
       </div>
     </div>
 
@@ -285,6 +399,7 @@
         );
       })();
     </script>
+    <div class="beta-attribution" aria-label="作品署名">© @woaigemini · TANK ARENA</div>
     <script type="module" src="/src/beta/main.ts"></script>
   </body>
 </html>

@@ -2,10 +2,16 @@
   "name": "tank-arena-debug",
   "private": true,
   "version": "0.1.0",
+  "author": "@woaigemini",
   "type": "module",
   "scripts": {
+    "gen:local": "node scripts/gen-local-html.mjs",
+    "pack:source": "node scripts/pack-source.mjs",
+    "predev": "npm run gen:local && npm run pack:source",
     "dev": "vite",
+    "prebuild": "npm run gen:local && npm run pack:source",
     "build": "node scripts/optimize-assets.mjs && tsc --noEmit && vite build && node scripts/prune-dist-assets.mjs",
+    "local": "node scripts/local-server.mjs",
     "optimize:assets": "node scripts/optimize-assets.mjs",
     "preview": "vite preview",
     "bake:chassis": "node scripts/bake-chassis.mjs",
@@ -39,6 +45,7 @@
     "save:debug-defaults": "node scripts/debug-defaults-save-server.mjs"
   },
   "devDependencies": {
+    "adm-zip": "^0.6.1",
     "typescript": "^5.9.3",
     "vite": "^7.3.1"
   }

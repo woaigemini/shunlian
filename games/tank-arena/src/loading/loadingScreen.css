@@ -55,6 +55,7 @@
   --ls-accent-2: #a7f3d0;
   --ls-accent-dim: rgba(52, 211, 153, 0.2);
   --ls-accent-glow: rgba(52, 211, 153, 0.45);
+  pointer-events: none;
 }
 
 .boot-screen.is-error {
@@ -190,6 +191,7 @@ body.is-booting {
 .boot-panel {
   position: relative;
   width: min(94vw, 780px);
+  box-sizing: border-box;
   padding: 24px 36px 22px;
   border: 1px solid var(--ls-line);
   background:
@@ -1136,5 +1138,177 @@ body.is-booting {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+  }
+}
+.boot-attribution {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  z-index: 5;
+  pointer-events: none;
+  color: rgba(148, 163, 184, 0.58);
+  font: 500 10px/1.4 var(--ls-mono, Consolas, monospace);
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+/* ───────────────────────── 手机横屏 / 低高度窗口：压缩加载面板 ───────────────────────── */
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .boot-screen {
+    padding: 8px max(14px, env(safe-area-inset-right)) 22px max(14px, env(safe-area-inset-left));
+  }
+
+  .boot-panel {
+    width: min(92vw, 920px);
+    max-height: calc(100dvh - 16px);
+    padding: 10px 20px 9px;
+  }
+
+  .boot-head {
+    padding-bottom: 6px;
+  }
+
+  .boot-kicker {
+    font-size: 8px;
+    letter-spacing: 0.16em;
+  }
+
+  .boot-version {
+    font-size: 7.5px;
+  }
+
+  .boot-main {
+    gap: 12px;
+    margin: 6px 0 8px;
+  }
+
+  .boot-emblem {
+    width: 48px;
+    height: 48px;
+  }
+
+  .boot-tank {
+    width: 30px;
+    height: 30px;
+  }
+
+  .boot-title {
+    font-size: 22px;
+    letter-spacing: 0.16em;
+  }
+
+  .boot-subtitle {
+    font-size: 8.5px;
+    letter-spacing: 0.32em;
+  }
+
+  .boot-mode {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+
+  .boot-arena {
+    margin-top: 6px;
+  }
+
+  .boot-arena-top {
+    padding: 4px 10px 0;
+    font-size: 7px;
+  }
+
+  .boot-arena-stage {
+    height: 62px;
+  }
+
+  .boot-arena-tank {
+    width: 22%;
+    max-width: 130px;
+  }
+
+  .boot-hp {
+    gap: 2px;
+    padding: 4px 10px 5px;
+  }
+
+  .boot-hp-head {
+    gap: 8px;
+  }
+
+  .boot-hp-label {
+    font-size: 7px;
+  }
+
+  .boot-hp-value {
+    font-size: 14px;
+  }
+
+  .boot-hp-track {
+    height: 8px;
+  }
+
+  .boot-hp-foot {
+    font-size: 6px;
+    letter-spacing: 0.08em;
+  }
+
+  .boot-progress {
+    margin-top: 5px;
+  }
+
+  .boot-progress-head {
+    margin-bottom: 1px;
+  }
+
+  .boot-stage {
+    font-size: 11px;
+  }
+
+  .boot-percent {
+    font-size: 16px;
+  }
+
+  .boot-percent em {
+    font-size: 7px;
+  }
+
+  .boot-meta {
+    margin-top: 2px;
+  }
+
+  .boot-detail {
+    font-size: 9px;
+  }
+
+  .boot-step {
+    font-size: 8px;
+  }
+
+  .boot-context {
+    display: none;
+  }
+
+  .boot-footer {
+    padding: 0 max(18px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+  }
+
+  .boot-tip {
+    font-size: 9px;
+  }
+
+  .boot-status {
+    display: none;
+  }
+
+  .boot-error {
+    margin-top: 4px;
+    padding: 6px 10px;
+  }
+}
+
+/* 窄屏兜底：避免任何机型出现横向溢出 */
+@media (max-width: 680px) {
+  .boot-panel {
+    max-width: calc(100vw - 16px);
   }
 }

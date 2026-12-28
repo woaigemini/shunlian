@@ -20,17 +20,29 @@
 | 炮台蓄力齐射 | 蓄力弹库 1 发；误触阈值 0.12s；蓄力期间车体移速 ×0.55、受击伤害 ×1.50；四武器参数见下表 | `TURRET_CHARGE_RULES` / `TURRET_CHARGE_MAGAZINE` / `TURRET_CHARGE_MIN_HOLD` / `TURRET_CHARGE_MOVE_DEBUFF` / `TURRET_CHARGE_HIT_VULNERABILITY` | `src/turret/charge.ts` | `tests/chargeShot.test.ts` |
 | 副武器协同 | 副武器单发伤害 ×1、射速 ×0.50（重炮 / 标准炮副武器 ×0.35）、散布 ×1.40；每门副武器使主武器射速 −20%、散布 +30% | `SECONDARY_WEAPON_RULES` | `src/weapons/secondary.ts` | `tests/secondaryWeapon.test.ts` / `tests/unitAssembly.test.ts` |
 | 反向换挡顿挫 | 触发最小速度 0.3 格/秒；反向判定窗口 0.15s；制动增强 ×1.25；停稳停顿 0.1s（仅 WASD 模式） | `DEFAULT_REVERSE_SHIFT_FEEL` | `src/controlDebug/vehicleSim.ts` | `tests/controlDebug.test.ts` / `tests/reverseShiftArt.test.ts` |
-| 战斗车库选择锁定 | 每场战斗从车库 6 台中选 1 台；确认后生成本场锁定快照，战斗中不可换车；下一场重新选择 | `GARAGE_BATTLE_RULES` | `src/game/garageBattle.ts` | `tests/garageBattle.test.ts` |
+| 战斗车库选择锁定 | 每场战斗选择 1 个完整车库（6 台：3 轻/装甲 + 2 中 + 1 重）；确认后整车库锁定，一次上一辆、阵亡 4 秒补下一辆，6 台耗尽为止 | `GARAGE_BATTLE_RULES` | `src/game/garageBattle.ts` | `tests/garageBattle.test.ts` |
 | 人机作战程序 | 12 套 AI 行为脚本（均衡推进 / 直冲基地 / 猎杀坦克 / 集火残血 / 守家防守 / 绕侧游击 / 近战贴脸 / 蓄力齐射 / 拉扯风筝 / 游击消耗 / 全军突击 / 抢星战术）× 4 档操作水平；敌方数量 1/2/3 对应 1v1/2v2/3v3，友方 AI 数量 = 敌方数量 − 1 | `BOT_TACTICS` / `BOT_DIFFICULTIES` | `src/game/bot/tactics.ts` | `tests/bot.test.ts` |
+| 神经网络 AI | 5 种独立风格（侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者）；20 维战场特征 → MLP → 11 个战术动作；每场以胜利 +1 / 失败 −1 做 REINFORCE，更新权重并持久化；每场挑战都会继续训练 | `NEURAL_STYLES` | `src/game/bot/neural/styles.ts` | `tests/neural.test.ts` |
 
 ### 人机难度四档口径
 
 | 难度 | 瞄准抖动 | 瞄准容差 | 射程使用率 | 反应时间 | 一阶提前量 | 自动战术倾向 |
 |---|---|---|---|---|---|---|
-| 简单 | 0.14 rad | 0.20 rad | 72% | 0.85s | 无 | 守家 / 拉扯 / 游击，偏保守 |
+| 简单 | 0.14 rad | 0.20 rad | 72% | 0.85s | 无 | 均衡推进 / 拉扯 / 游击，偏保守 |
 | 普通 | 0.06 rad | 0.10 rad | 90% | 0.40s | 有 | 均衡推进 / 猎杀 / 绕侧 / 蓄力 |
 | 困难 | 0.04 rad | 0.07 rad | 95% | 0.25s | 有 | 集火 / 绕侧 / 蓄力 / 抢星 |
 | 噩梦 | 0.003 rad | 0.03 rad | 100% | 0.06s | 有 | 集火 / 蓄力 / 风筝 / 全军突击 |
+
+### 神经网络 AI 学习口径
+
+| 项目 | 当前值 |
+|---|---|
+| 风格 | 5 种：侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者，各自独立网络与 localStorage 记录 |
+| 输入特征 | 20 维：自身位置 / 航向 / 速度 / 血量、最近敌人相对位置 / 距离 / 血量、双方基地方向、最近星、时间、双方存活数 |
+| 网络 | 20 → 36 ReLU → 24 ReLU → 11 个战术动作 logits（动作空间排除「守家防守」） |
+| 决策频率 | 每 2.2s 根据战场特征选择一次作战程序，其余时间由 BotController 执行驾驶 / 瞄准 / 开火 |
+| 奖励 | 胜利 +1 / 失败 −1 / 平局 0；优势 = reward − 移动平均 baseline；REINFORCE 更新所有本场战术决策 |
+| 持久化 | `localStorage`：`tank-arena.neural.v1.<style>`，保存网络权重、episodes / wins / losses / baseline / 最近奖励 |
 
 ### 炮台蓄力四武器参数
 
@@ -93,10 +105,12 @@ npm run build                               # tsc --noEmit + vite build
 | 2026-12-27 | 新增 | 炮台蓄力齐射：四武器独立蓄力参数、平台共享弹库与冷却、副武器节奏联动 | `src/turret/charge.ts` 等 | `tests/chargeShot.test.ts` |
 | 2026-12-27 | 新增 | 副武器协同：副炮位自由装配 + 效率削弱 + 主武器协同惩罚 | `src/weapons/secondary.ts`、`src/unit/assembly.ts` 等 | `tests/secondaryWeapon.test.ts` |
 | 2026-12-27 | 新增 | 反向换挡顿挫：增强制动 → 停稳停顿 → 反向给油 | `src/controlDebug/vehicleSim.ts` 等 | `tests/controlDebug.test.ts` |
-| 2026-12-27 | 新增 | 战斗车库选择锁定：战斗前从车库 6 台中选择 1 台，确认后生成 sessionStorage 锁定快照，战斗中不可换车 | `src/game/garageBattle.ts`、`src/garage/garageModel.ts`、`src/game/garageSelect.ts` 等 | `tests/garageBattle.test.ts` |
+| 2026-12-27 | 新增 | 战斗车库选择锁定：战斗前选择完整车库（6 台：3 轻/装甲 + 2 中 + 1 重），确认后生成 sessionStorage 整车库锁定快照；游戏内按顺序一次上一辆、阵亡 4 秒补下一辆 | `src/game/garageBattle.ts`、`src/garage/garageModel.ts`、`src/game/garageSelect.ts`、`src/game/sim.ts`、`src/game/GameApp.ts` 等 | `tests/garageBattle.test.ts` |
 | 2026-12-27 | 整合 | 新增统一机制入口、命令行快照、可视化调试台与本公告板 | `src/game/mechanics.ts`、`scripts/mechanics-snapshot.mjs`、`mechanics-debug.html`、`tests/mechanics.test.ts` | `npm test`（全量）/ `npm run build` |
 | 2026-12-27 | 新增 | 人机对战正式接入机器人：12 套作战程序（从 balance-lab 战术脚本移植）+ 4 档操作水平；GameSim 重构为多单位团队战（1v1 / 2v2 / 3v3），玩家 + 友方 AI 对抗敌方 AI；菜单新增 AI 作战程序选择与人机参数传递 | `src/game/bot/`、`src/game/sim.ts`、`src/game/GameApp.ts`、`src/beta/main.ts`、`src/menuUi/main.ts`、`menu.html` | `npm test -- tests/bot.test.ts` / `npm test`（全量）/ `npx tsc --noEmit` |
 | 2026-12-27 | 数值 | 人机四档难度区分：简单 / 普通 / 困难 / 噩梦分别配置瞄准抖动 0.14 / 0.06 / 0.04 / 0.003 rad、射程使用率 72% / 90% / 95% / 100%、反应时间 0.85 / 0.40 / 0.25 / 0.06s、提前量开关与难度战术池；BotController 实际按这些参数生成瞄准点、交战距离和开火节奏 | `src/game/bot/tactics.ts`、`src/game/bot/controller.ts`、`src/game/sim.ts` | `npm test -- tests/bot.test.ts` / `npm test` |
+| 2026-12-27 | 修复 | 机器人河流 / 致命地形避让：寻路终点落回最近可通行格、目标直线跨河改走 A*、AI 溺水安全网（不爆炸、回到安全点）；自动战术池移除「守家防守」，避免 3v3 出现完全静止的自动 AI | `src/game/bot/path.ts`、`src/game/bot/controller.ts`、`src/game/sim.ts`、`src/game/bot/tactics.ts` | `npm test -- tests/bot.test.ts` |
+| 2026-12-27 | 新增 | 神经网络自我学习 AI：5 种风格、MLP 策略网络、胜负奖惩 REINFORCE、localStorage 持久化与菜单训练进度显示 | `src/game/bot/neural/`、`src/game/sim.ts`、`src/menuUi/main.ts`、`src/beta/main.ts`、`menu.html` | `npm test -- tests/neural.test.ts` |
 | 2026-12-27 | 数值 | 标准炮换弹 CD 1.9 → 2.2s（满穿持续 DPS 126 → 109）；蓄力齐射标准炮冷却 2.8 → 3.4s，保持蓄力 / 普通射击持续 DPS 偏差在 ±5% 内 | `src/weapons/catalog.ts`、`src/turret/charge.ts` | `npm test -- tests/chargeShot.test.ts tests/base.test.ts tests/detectorDurability.test.ts` / `npm test` 全量 / `npm run snapshot:mechanics` |
 | 2026-12-27 | 测试 | 新增 `mechanics-lab/` 专属公开测试工作区：5 个套件 44 项检查，生成 REPORT.md / report.html / report.json | `mechanics-lab/`、`package.json` | `npm run test:mechanics`（44/44） |
 | 2026-12-27 | 数值 | 标准炮蓄力齐射单发伤害倍率 ×0.55 → ×0.50（蓄力爆发下调；蓄力 DPS 约 -8.3%，在 ±5%～-13% 设计区间内） | `src/turret/charge.ts` | `node mechanics-lab/run.mjs` / `npm test -- tests/chargeShot.test.ts` |

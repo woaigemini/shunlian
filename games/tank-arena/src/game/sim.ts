@@ -13,6 +13,7 @@
 
 import {
   BORDER_THICKNESS,
+  findNearestPassablePoint,
   isLethalAtPoint,
   raycastBulletWallDistance,
   raycastBulletWallHit,
@@ -53,6 +54,7 @@ import {
   type UnitBlueprint,
   type UnitSurvivalStats,
 } from '../unit';
+import { reorderLineupForStart } from '../garage/garageModel';
 import { WeaponFireFeedback, type WeaponFireVisualState } from '../weapons/fireFeedback';
 import { evaluateHit, maxFlightDistance } from '../weapons/formulas';
 import { WEAPON_MODELS } from '../weapons/weaponModel';
@@ -114,8 +116,11 @@ import {
   assignTeamTactics,
   defaultTacticForDifficulty,
   type BotDifficultyId,
-  type BotTacticId,
+
 } from './bot/tactics';
+import { NeuralBotController } from './bot/neural/controller';
+import { NEURAL_STYLES, type NeuralStyleId } from './bot/neural/styles';
+import type { NeuralStore } from './bot/neural/store';
 import {
   STAR_MAX_LEVEL,
   STAR_RULES,
@@ -341,6 +346,8 @@ export type SimEvent =
       blocked: boolean;
       hpAfter: number;
       destroyedNow: boolean;
+      /** 是否由本地玩家的主武器直接命中（用于只显示玩家自己的命中标记） */
+      byPlayer?: boolean;
     }
   | {
       type: 'hitTank';
@@ -351,6 +358,8 @@ export type SimEvent =
       penetrated: boolean;
       blocked: boolean;
       hpAfter: number;
+      /** 是否由本地玩家的主武器直接命中（队友 AI / 基地炮塔不算） */
+      byPlayer?: boolean;
     }
   | { type: 'explode'; owner: TankKey; x: number; y: number; radius: number; coreEnergy: number }
   | { type: 'blastHit'; target: TankKey; x: number; y: number; damage: number; hpAfter: number }
@@ -365,9 +374,26 @@ export type SimEvent =
       blocked: boolean;
       hpAfter: number;
       destroyed: boolean;
+      /** 是否由本地玩家的主武器直接命中（用于只显示玩家自己的命中标记） */
+      byPlayer?: boolean;
     }
   | { type: 'detectorDestroyed'; target: TankKey; kind: DetectorKind; x: number; y: number }
-  | { type: 'respawn'; owner: TankKey; x: number; y: number }
+  | {
+      type: 'garageChoiceRequired';
+      /** 按当前队列顺序排列的剩余可选坦克 */
+      available: UnitBlueprint[];
+      total: number;
+    }
+  | {
+      type: 'respawn';
+      owner: TankKey;
+      x: number;
+      y: number;
+      /** 车库补车时的下一辆序号（0-based）；普通单人重生为 undefined */
+      garageIndex?: number;
+      garageTotal?: number;
+      blueprintName?: string;
+    }
   | { type: 'lethal'; owner: TankKey; x: number; y: number }
   | { type: 'starSpawn'; starId: string; x: number; y: number; pair: 0 | 1 | 2 }
   | { type: 'starExpire'; starId: string; x: number; y: number }
@@ -403,6 +429,8 @@ export type SimEvent =
       blocked: boolean;
       hpAfter: number;
       destroyedNow: boolean;
+      /** 是否由本地玩家的主武器直接命中（用于只显示玩家自己的命中标记） */
+      byPlayer?: boolean;
     }
   | { type: 'baseDestroyed'; side: BaseSide; x: number; y: number }
   /** 总攻阶段开始（基地过载：防御炮塔停机 + 核心熔毁） */
@@ -454,6 +482,14 @@ export interface GameSimOptions {
   map: MapState;
   playerBlueprint: UnitBlueprint;
   enemyBlueprint: UnitBlueprint;
+  /**
+   * 车库制玩家队列（6 台，按顺序出场）：
+   * 一场战斗中一次只上场 1 台，阵亡后等待 RESPAWN_DELAY 再补下一辆；
+   * 缺省空数组 = 保持旧的单台无限重生行为。
+   */
+  playerGarage?: UnitBlueprint[];
+  /** 首台出战坦克在车库中的序号（0–5）；其余按原顺序跟随 */
+  playerGarageStartIndex?: number;
   /** 可选：显式启用 / 停用基地系统；缺省按基地选址与城墙体校验结果自动判定 */
   baseEnabled?: boolean;
   /**
@@ -489,10 +525,21 @@ export interface TeamBattleOptions {
   allyBlueprints?: UnitBlueprint[];
   /** 敌方 AI 蓝图（缺省使用 enemyBlueprint） */
   enemyBlueprints?: UnitBlueprint[];
-  /** 友方 AI 作战程序（缺省按阵营轮转分配） */
-  allyTactics?: BotTacticId[];
-  /** 敌方 AI 作战程序（缺省按阵营轮转分配） */
-  enemyTactics?: BotTacticId[];
+  /** 友方 AI 作战程序（内置 ID 或本地导入的 custom- 程序；缺省按阵营轮转分配） */
+  allyTactics?: string[];
+  /** 敌方 AI 作战程序（内置 ID 或本地导入的 custom- 程序；缺省按阵营轮转分配） */
+  enemyTactics?: string[];
+  /**
+   * 神经网络敌方 AI 风格：
+   * - 单个风格：所有敌方 AI 使用该风格；
+   * - 'mixed'：按 NEURAL_STYLES 轮转分配，让 2v2 / 3v3 出现不同性格的神经网络 AI。
+   * 传入后优先于 enemyTactics。
+   */
+  neuralStyle?: NeuralStyleId | 'mixed';
+  /** 更细粒度：逐台敌方 AI 指定神经网络风格（长度不足时循环） */
+  neuralStyles?: NeuralStyleId[];
+  /** 测试 / 自定义持久化；缺省浏览器 localStorage */
+  neuralStore?: NeuralStore;
   /** 战术轮转种子：不同战斗会话可不同，同一会话内固定 */
   tacticSeed?: number;
 }
@@ -834,7 +881,7 @@ export interface BattleUnit {
   /** 当前瞄准点（玩家为鼠标吸附后的点，AI 为控制器输出） */
   aimPoint: Point | null;
   /** AI 控制器（玩家本人为 null） */
-  bot: BotController | null;
+  bot: BotController | NeuralBotController | null;
   /** 本帧 AI 决策（玩家单位 / 已阵亡单位可能为 null） */
   botDecision: BotDecision | null;
 }
@@ -873,13 +920,32 @@ export class GameSim {
   private readonly rng: () => number;
   /** 本帧团队集火目标（每方一个） */
   private focusTarget: Record<BattleSide, TankKey | null> = { player: null, enemy: null };
+  /** 神经网络 AI 的本场学习是否已结算（避免同一局重复训练） */
+  private neuralEpisodeSettled = false;
+  private readonly neuralStore: NeuralStore | undefined;
+  /** 玩家车库队列（按顺序补车）；空数组 = 旧单台模式 */
+  private playerGarageLineup: UnitBlueprint[];
+  private playerGarageIndex = 0;
+  /** 玩家阵亡后是否正在等待「选择下一台车库坦克」 */
+  private playerGarageChoicePending = false;
+  /** 玩家是否由 AI 全权托管（退出游戏） */
+  private playerAutopilotActive = false;
+  /** 玩家是否启用 AI 自动瞄准（仍由玩家驾驶 / 开火） */
+  private playerAutoAimActive = false;
+  /** 联机对手离开后，敌方单位由 AI 接管 */
+  private enemyAutopilotActive = false;
 
   constructor(options: GameSimOptions) {
     this.deterministic = options.deterministic === true;
     this.rng = options.rng ?? (this.deterministic ? () => 0.5 : Math.random);
     this.starAllies = options.starAllies ?? {};
     this.starTeamMode = Object.keys(this.starAllies).length > 0;
+    this.playerGarageLineup = reorderLineupForStart(
+      options.playerGarage ?? [],
+      options.playerGarageStartIndex ?? 0,
+    );
     const team = options.team;
+    this.neuralStore = team?.neuralStore;
     const enemyCount = team ? clampInt(team.enemies ?? 1, 1, 3) : 1;
     const allyCount = team ? clampInt(team.allies ?? Math.max(0, enemyCount - 1), 0, 2) : 0;
     const teamSize = Math.max(enemyCount, allyCount + 1);
@@ -914,10 +980,20 @@ export class GameSim {
       : team.enemyTactics && team.enemyTactics.length > 0
         ? team.enemyTactics
         : assignTeamTactics('enemy', enemyCount, tacticSeed + 1, difficulty);
+    const neuralStyles: NeuralStyleId[] = !team
+      ? []
+      : team.neuralStyles && team.neuralStyles.length > 0
+        ? team.neuralStyles
+        : team.neuralStyle === 'mixed'
+          ? NEURAL_STYLES.map((style) => style.id)
+          : team.neuralStyle
+            ? [team.neuralStyle]
+            : [];
 
-    // 玩家本人
+    // 玩家本人：车库制时首发为车库第 1 台，否则沿用单台蓝图
     const playerSpawn = this.spawnForUnit('player', 0, allyCount + 1);
-    this.addUnit('player', 'player', true, options.playerBlueprint, playerSpawn, null, null);
+    const playerStartBlueprint = this.playerGarageLineup[0] ?? options.playerBlueprint;
+    this.addUnit('player', 'player', true, playerStartBlueprint, playerSpawn, null, null);
     // 友方 AI
     for (let i = 0; i < allyCount; i += 1) {
       const blueprint = team?.allyBlueprints?.[i] ?? options.playerBlueprint;
@@ -934,7 +1010,17 @@ export class GameSim {
           ? enemyTactics[0]!
           : enemyTactics[i] ?? defaultTacticForDifficulty(difficulty)
         : null;
-      this.addUnit(i === 0 ? 'enemy' : `enemy-${i + 1}`, 'enemy', false, blueprint, spawn, tactic, team ? difficulty : null);
+      const neuralStyle = neuralStyles.length > 0 ? neuralStyles[i % neuralStyles.length]! : null;
+      this.addUnit(
+        i === 0 ? 'enemy' : `enemy-${i + 1}`,
+        'enemy',
+        false,
+        blueprint,
+        spawn,
+        tactic,
+        team ? difficulty : null,
+        neuralStyle,
+      );
     }
 
     // 团队模式自动建立溢出星转移映射：所有 AI 都向本队队长（玩家 or 第一个敌人）转移
@@ -971,6 +1057,26 @@ export class GameSim {
     return this.unitByKey('player');
   }
 
+  /** 车库制：玩家本场车库队列（空数组表示旧单台模式） */
+  get playerGarageBlueprints(): readonly UnitBlueprint[] {
+    return this.playerGarageLineup;
+  }
+
+  /** 当前已上场的车库序号（0-based） */
+  get playerGarageActiveIndex(): number {
+    return this.playerGarageIndex;
+  }
+
+  /** 玩家是否已耗尽整车库且没有可复活坦克（进入观战模式的判定） */
+  get playerEliminated(): boolean {
+    return (
+      this.playerGarageLineup.length > 0 &&
+      !this.player.alive &&
+      !this.playerGarageChoicePending &&
+      this.playerGarageIndex >= this.playerGarageLineup.length - 1
+    );
+  }
+
   /** 兼容 / 调试：第一台敌方单位 */
   get enemyUnit(): BattleUnit {
     return this.firstEnemyUnit();
@@ -1005,8 +1111,9 @@ export class GameSim {
     isPlayer: boolean,
     blueprint: UnitBlueprint,
     spawn: { x: number; y: number; faceAngle: number },
-    tactic: BotTacticId | null,
+    tactic: string | null,
     difficulty: BotDifficultyId | null,
+    neuralStyle: NeuralStyleId | null = null,
   ): BattleUnit {
     const tank = createTankRuntime(key, blueprint);
     const sim = createVehicleSimState(spawn.x, spawn.y, tank.turrets.map((t) => t.slotIndex));
@@ -1022,18 +1129,26 @@ export class GameSim {
       spawn: { x: spawn.x, y: spawn.y },
       face: spawn.faceAngle,
       aimPoint: null,
-      bot:
-        tactic && difficulty
-          ? new BotController({
-              tactic,
-              difficulty,
-              teamIndex:
-                side === 'player'
-                  ? this.units.filter((u) => u.side === 'player').length
-                  : this.units.filter((u) => u.side === 'enemy').length,
-              seed: [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) * 0.37,
-            })
-          : null,
+      bot: (() => {
+        if (!difficulty) return null;
+        const teamIndex =
+          side === 'player'
+            ? this.units.filter((u) => u.side === 'player').length
+            : this.units.filter((u) => u.side === 'enemy').length;
+        const seed = [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) * 0.37;
+        if (neuralStyle) {
+          return new NeuralBotController({
+            style: neuralStyle,
+            difficulty,
+            teamIndex,
+            side,
+            seed,
+            ...(this.neuralStore ? { store: this.neuralStore } : {}),
+          });
+        }
+        if (!tactic) return null;
+        return new BotController({ tactic, difficulty, teamIndex, seed });
+      })(),
       botDecision: null,
     };
     this.units.push(unit);
@@ -1062,12 +1177,11 @@ export class GameSim {
     };
   }
 
-  /** 玩家单位重新组装（换底盘 / 换武器）：回到出生点满状态，星阶在本局内保留 */
-  setPlayerBlueprint(blueprint: UnitBlueprint): void {
-    const unit = this.playerUnit;
-    const starLevel = unit.tank.starLevel;
-    const tank = createTankRuntime('player', blueprint);
-    applyTankStarLevel(tank, starLevel);
+  /** 替换某个单位的坦克蓝图并回到出生点满状态（车库补车 / 切配装共用） */
+  private deployUnitBlueprint(unit: BattleUnit, blueprint: UnitBlueprint, preserveStarLevel: boolean): void {
+    const starLevel = preserveStarLevel ? unit.tank.starLevel : 0;
+    const tank = createTankRuntime(unit.key, blueprint);
+    if (preserveStarLevel) applyTankStarLevel(tank, starLevel);
     const sim = createVehicleSimState(unit.spawn.x, unit.spawn.y, tank.turrets.map((t) => t.slotIndex));
     resetTankState(tank, sim, unit.spawn, unit.face);
     unit.tank = tank;
@@ -1075,6 +1189,132 @@ export class GameSim {
     unit.hullDyn = hullDynamicsOf(tank);
     unit.platformDyn = platformDynamicsOf(tank);
     unit.aimPoint = null;
+    unit.botDecision = null;
+  }
+
+  /** 战斗准备阶段选择新车库 / 首台坦克：重排整场车库队列并部署第 1 台 */
+  setPlayerGarage(lineup: UnitBlueprint[], startIndex = 0): void {
+    this.playerGarageLineup = reorderLineupForStart(lineup, startIndex);
+    this.playerGarageIndex = 0;
+    this.playerGarageChoicePending = false;
+    if (this.playerGarageLineup.length > 0) {
+      this.deployUnitBlueprint(this.playerUnit, this.playerGarageLineup[0]!, false);
+    }
+  }
+
+  /**
+   * 玩家复活选择：从当前队列的剩余坦克中选一台（index 为 available 列表序号）。
+   * 选中车排到剩余队列首位并立即部署。
+   */
+  choosePlayerGarageTank(availableIndex: number): void {
+    if (!this.playerGarageChoicePending) return;
+    const start = this.playerGarageIndex + 1;
+    if (start >= this.playerGarageLineup.length) return;
+    const remaining = this.playerGarageLineup.slice(start);
+    const index = Math.min(remaining.length - 1, Math.max(0, Math.floor(availableIndex)));
+    const [picked] = remaining.splice(index, 1);
+    if (!picked) return;
+    this.playerGarageLineup = [...this.playerGarageLineup.slice(0, start), picked, ...remaining];
+    this.playerGarageIndex = start;
+    this.playerGarageChoicePending = false;
+    this.deployUnitBlueprint(this.playerUnit, picked, false);
+    this.events.push({
+      type: 'respawn',
+      owner: 'player',
+      x: this.playerUnit.spawn.x,
+      y: this.playerUnit.spawn.y,
+      garageIndex: start,
+      garageTotal: this.playerGarageLineup.length,
+      blueprintName: picked.name,
+    });
+  }
+
+  /** 玩家单位重新组装（换底盘 / 换武器）：回到出生点满状态，星阶在本局内保留 */
+  setPlayerBlueprint(blueprint: UnitBlueprint): void {
+    this.deployUnitBlueprint(this.playerUnit, blueprint, true);
+  }
+
+  /**
+   * 玩家托管：把本机玩家单位交给 AI 控制（退出游戏时保持整局继续）。
+   * AI 接管后仍复用正式 BotController；关闭托管时立即交还键鼠控制。
+   */
+  setPlayerAutopilot(enabled: boolean): void {
+    this.playerAutopilotActive = enabled;
+    const unit = this.playerUnit;
+    if (enabled) {
+      this.ensurePlayerBot();
+      return;
+    }
+    if (!this.playerAutoAimActive) {
+      unit.bot = null;
+      unit.botDecision = null;
+      unit.aimPoint = null;
+    }
+  }
+
+  /** 玩家单位当前是否由 AI 全权托管 */
+  get playerAutopilot(): boolean {
+    return this.playerAutopilotActive;
+  }
+
+  /** 联机对手离开：敌方单位改由本地 AI 继续作战，保证对局不中断 */
+  setEnemyAutopilot(enabled: boolean): void {
+    this.enemyAutopilotActive = enabled;
+    const unit = this.enemyUnit;
+    if (!enabled) {
+      unit.bot = null;
+      unit.botDecision = null;
+      unit.aimPoint = null;
+      return;
+    }
+    if (unit.bot) return;
+    unit.bot = new BotController({
+      tactic: defaultTacticForDifficulty('normal'),
+      difficulty: 'normal',
+      teamIndex: 1,
+      seed: 11.7,
+    });
+    unit.botDecision = null;
+  }
+
+  /** 敌方当前是否由 AI 接管 */
+  get enemyAutopilot(): boolean {
+    return this.enemyAutopilotActive;
+  }
+
+  /**
+   * 玩家自动瞄准：复用正式 BotController 的目标选择 / 提前量计算，
+   * 但只取它的 aimPoint，玩家仍保留 WASD 驾驶和开火控制。
+   */
+  setPlayerAutoAim(enabled: boolean): void {
+    this.playerAutoAimActive = enabled;
+    const unit = this.playerUnit;
+    if (enabled) {
+      this.ensurePlayerBot();
+      return;
+    }
+    if (!this.playerAutopilotActive) {
+      unit.bot = null;
+      unit.botDecision = null;
+      unit.aimPoint = null;
+    }
+  }
+
+  /** 玩家自动瞄准是否开启 */
+  get playerAutoAim(): boolean {
+    return this.playerAutoAimActive;
+  }
+
+  /** 创建 / 复用玩家单位上的 AI 控制器（自动瞄准与全权托管共用） */
+  private ensurePlayerBot(): void {
+    const unit = this.playerUnit;
+    if (unit.bot) return;
+    unit.bot = new BotController({
+      tactic: defaultTacticForDifficulty('normal'),
+      difficulty: 'normal',
+      teamIndex: 0,
+      seed: 7.3,
+    });
     unit.botDecision = null;
   }
 
@@ -1111,8 +1351,15 @@ export class GameSim {
     this.baseBattle.reset();
     this.baseOverloadAnnounced = false;
     this.matchEnded = false;
+    this.neuralEpisodeSettled = false;
     this.stars.reset();
     this.focusTarget = { player: null, enemy: null };
+    // 车库制：整局重开回到车库第 1 台
+    this.playerGarageChoicePending = false;
+    if (this.playerGarageLineup.length > 0) {
+      this.playerGarageIndex = 0;
+      this.deployUnitBlueprint(this.playerUnit, this.playerGarageLineup[0]!, false);
+    }
     for (const unit of this.units) {
       // 恢复完整组装（含可能已被打掉的转盘探测器），再重置车辆状态与动力学
       unit.tank.assembled = assembleUnit(unit.tank.blueprint);
@@ -1121,7 +1368,8 @@ export class GameSim {
       this.syncTankDynamics(unit.key);
       unit.aimPoint = null;
       unit.botDecision = null;
-      unit.bot?.reset();
+      if (unit.bot instanceof NeuralBotController) unit.bot.resetEpisode();
+      else unit.bot?.reset();
     }
   }
 
@@ -1139,7 +1387,10 @@ export class GameSim {
     this.simTime += dt;
     if (!this.matchEnded && this.simTime >= MATCH_DRAW_TIME) {
       this.matchEnded = true;
+      // 超时判平必须让基地战斗进入终局，否则终局界面不触发、战场也不会冻结
+      this.baseBattle.declareDraw();
       this.events.push({ type: 'victory', winner: null });
+      this.settleNeuralEpisode(null);
       return;
     }
 
@@ -1151,15 +1402,16 @@ export class GameSim {
     this.stepDetectors(dt, input);
     this.stepStars();
     for (const unit of this.units) {
-      const remoteControlled = input.enemyControlled === true && unit.key === 'enemy';
+      const remoteControlled =
+        input.enemyControlled === true && unit.key === 'enemy' && !this.enemyAutopilotActive;
       const isPlayer = unit.isPlayer;
-      const wantsFire = isPlayer
+      const wantsFire = isPlayer && !this.playerAutopilotActive
         ? () => input.fireHeld && unit.tank.alive
         : remoteControlled
           ? () => input.enemyFireHeld === true
           : (turret: TurretRuntime, ts: TurretSimState) =>
               unit.bot ? this.botWantsFire(unit, turret, ts) : this.legacyWantsFire(unit, input, ts);
-      const wantsCharge = isPlayer
+      const wantsCharge = isPlayer && !this.playerAutopilotActive
         ? () => input.chargeHeld === true && unit.tank.alive
         : remoteControlled
           ? () => input.enemyChargeHeld === true
@@ -1226,6 +1478,8 @@ export class GameSim {
         hullAngle: unit.sim.hullAngle,
         hullV: unit.sim.hullV,
         pivot: turretPivotWorld(tank, unit.sim, leadSlot),
+        hp: tank.life.hp,
+        maxHp: tank.life.maxHp,
         alive: tank.alive,
         turrets: tank.turrets.map((turret) => ({
           weapon: turret.weapon,
@@ -1243,6 +1497,7 @@ export class GameSim {
         hullAngle: candidate.sim.hullAngle,
         hullV: candidate.sim.hullV,
         hp: candidate.tank.life.hp,
+        maxHp: candidate.tank.life.maxHp,
         alive: candidate.tank.alive,
       }));
       const ownBase = this.baseBattle.active ? this.baseBattle.placements[unit.side].center : null;
@@ -1291,12 +1546,12 @@ export class GameSim {
         tank.chargeLock = null;
         continue;
       }
-      if (unit.isPlayer) {
+      if (unit.isPlayer && !this.playerAutopilotActive) {
         this.stepPlayerHull(dt, input);
         continue;
       }
       // 联机模式：敌方由远程玩家驾驶，使用远程输入而不是本地 AI
-      if (input.enemyControlled === true && unit.key === 'enemy') {
+      if (input.enemyControlled === true && unit.key === 'enemy' && !this.enemyAutopilotActive) {
         unit.aimPoint = input.enemyMouseAim ?? null;
         const remoteLock = this.refreshChargeLock(tank);
         if (remoteLock) unit.aimPoint = { x: remoteLock.x, y: remoteLock.y };
@@ -1324,6 +1579,16 @@ export class GameSim {
         }
         continue;
       }
+      // AI 单位若因碰撞 / 上一帧残留在致命地形内，先回到最近的安全可通行点
+      if (unit.bot && isLethalAtPoint(this.map, unit.sim.x, unit.sim.y)) {
+        const safe = findNearestPassablePoint(this.map, { x: unit.sim.x, y: unit.sim.y });
+        unit.sim.x = safe.x;
+        unit.sim.y = safe.y;
+        unit.sim.hullV = 0;
+        unit.sim.hullOmega = 0;
+        unit.sim.leftTrackV = 0;
+        unit.sim.rightTrackV = 0;
+      }
       const decision = unit.botDecision;
       // 无 AI 控制器的单位保持旧行为：车体不动，但炮塔自动瞄准最近的敌对单位（供平衡 / 回归测试）
       let aimPoint: Point | null = decision?.aimPoint ?? null;
@@ -1331,6 +1596,8 @@ export class GameSim {
       unit.aimPoint = aimPoint;
       const lock = this.refreshChargeLock(tank);
       if (lock) unit.aimPoint = { x: lock.x, y: lock.y };
+      const prevX = unit.sim.x;
+      const prevY = unit.sim.y;
       stepVehicle(unit.sim, {
         dt,
         hullMode: 'wasd',
@@ -1352,8 +1619,14 @@ export class GameSim {
       if (!unit.bot) continue;
       this.resolveTankWalls(unit.key);
       if (isLethalAtPoint(this.map, unit.sim.x, unit.sim.y)) {
-        this.events.push({ type: 'lethal', owner: unit.key, x: unit.sim.x, y: unit.sim.y });
-        this.explodeTank(unit.key);
+        // AI 防溺水安全网：机器人不得因为转向弧线 / 惯性驶入河流或岩浆。
+        // 恢复到本帧起点并清空速度，下一帧重新规划路线（玩家/远程玩家仍按原规则爆炸）。
+        unit.sim.x = prevX;
+        unit.sim.y = prevY;
+        unit.sim.hullV = 0;
+        unit.sim.hullOmega = 0;
+        unit.sim.leftTrackV = 0;
+        unit.sim.rightTrackV = 0;
         continue;
       }
       const avgTrack = (Math.abs(unit.sim.leftTrackV) + Math.abs(unit.sim.rightTrackV)) / 2;
@@ -1494,6 +1767,15 @@ export class GameSim {
     return true;
   }
 
+  /** 胜负结算：让所有神经网络 AI 用 +1 / -1 / 0 的结局奖励更新自己的策略并持久化 */
+  private settleNeuralEpisode(winner: BattleSide | null): void {
+    if (this.neuralEpisodeSettled) return;
+    this.neuralEpisodeSettled = true;
+    for (const unit of this.units) {
+      if (unit.bot instanceof NeuralBotController) unit.bot.finishEpisode(winner);
+    }
+  }
+
   /** 推进双方基地全部防御炮塔，把开火炮弹并入既有弹道系统（与坦克炮弹同口径飞行 / 撞墙 / 命中） */
   private stepBaseTurrets(dt: number): void {
     const targets: BaseTurretTarget[] = this.units
@@ -1524,6 +1806,7 @@ export class GameSim {
           this.events.push({ type: 'baseDestroyed', side, x: center.x, y: center.y });
         }
         this.events.push({ type: 'victory', winner: battle.winner });
+        this.settleNeuralEpisode(battle.winner);
         this.shells = [];
       }
     }
@@ -1743,6 +2026,10 @@ export class GameSim {
       return;
     }
     unit.aimPoint = null;
+    // 自动瞄准：优先复用 AI 控制器的目标点；AI 暂未锁定时回退到最近的敌方单位
+    const autoAimPoint = this.playerAutoAimActive
+      ? unit.botDecision?.aimPoint ?? this.nearestOpponentPoint(unit)
+      : null;
 
     stepVehicle(sim, {
       dt,
@@ -1755,7 +2042,7 @@ export class GameSim {
       trackGauge: TRACK_GAUGE,
       chassisIntent: input.chassisIntent,
       turretKeyTurn: 0,
-      mouseAim: input.mouseAim,
+      mouseAim: autoAimPoint ?? input.mouseAim,
       resolveMouseAim: (_slotIndex, pivot) => {
         // 蓄力锁定：蓄力中且探测器有新鲜车辆接触 → 自瞄锁定点优先于鼠标点
         const lock = this.refreshChargeLock(tank);
@@ -1763,8 +2050,9 @@ export class GameSim {
           unit.aimPoint = { x: lock.x, y: lock.y };
           return unit.aimPoint;
         }
-        if (!input.mouseAim) return null;
-        const aim = this.assistAimFromPivot(pivot, input.mouseAim);
+        const target = autoAimPoint ?? input.mouseAim;
+        if (!target) return null;
+        const aim = this.assistAimFromPivot(pivot, target);
         unit.aimPoint = aim;
         return aim;
       },
@@ -2363,6 +2651,7 @@ export class GameSim {
           blocked: out.hit.blocked,
           hpAfter: out.hpAfter,
           destroyedNow: out.destroyedNow,
+          byPlayer: sh.baseTurretIndex === undefined && sh.ownerKey === 'player',
         });
         this.shells.splice(i, 1);
         continue;
@@ -2446,12 +2735,15 @@ export class GameSim {
           blocked: out.hit.blocked,
           hpAfter: out.hpAfter,
           destroyedNow: out.destroyedNow,
+          byPlayer: sh.baseTurretIndex === undefined && sh.ownerKey === 'player',
         });
         this.shells.splice(i, 1);
         if (out.destroyedNow) {
           const center = this.baseBattle.placements[baseHit.side].center;
           this.events.push({ type: 'baseDestroyed', side: baseHit.side, x: center.x, y: center.y });
-          this.events.push({ type: 'victory', winner: out.winner ?? otherBaseSide(baseHit.side) });
+          const winner = out.winner ?? otherBaseSide(baseHit.side);
+          this.events.push({ type: 'victory', winner });
+          this.settleNeuralEpisode(winner);
           // 对局结束：清空在飞炮弹并停止本帧后续弹道结算
           this.shells = [];
           return;
@@ -2490,6 +2782,7 @@ export class GameSim {
               blocked: out.hit.blocked,
               hpAfter: out.hpAfter,
               destroyed: out.destroyed,
+              byPlayer: sh.baseTurretIndex === undefined && sh.ownerKey === 'player',
             });
             this.shells.splice(i, 1);
             if (out.destroyedNow) {
@@ -2532,6 +2825,7 @@ export class GameSim {
           penetrated: out.hit.penetrated,
           blocked: out.hit.blocked,
           hpAfter: out.hpAfter,
+          byPlayer: sh.baseTurretIndex === undefined && sh.ownerKey === 'player',
         });
         this.shells.splice(i, 1);
         if (out.coreDestroyedNow) this.explodeTank(hitTargetKey);
@@ -2631,7 +2925,23 @@ export class GameSim {
       if (tank.alive || this.simTime < tank.respawnAt) continue;
       // 基地存活且对局未结束才允许重生（基地被毁 = 对局结束，不再重生）
       if (!this.baseBattle.canRespawn(unit.side)) continue;
-      // 重生恢复完整组装（含可能已被打掉的转盘探测器）与对应动力学
+
+      // 车库制：玩家阵亡后等待玩家从剩余坦克中选择下一台；6 辆耗尽后不再重生
+      if (unit.isPlayer && this.playerGarageLineup.length > 0) {
+        const nextIndex = this.playerGarageIndex + 1;
+        if (nextIndex >= this.playerGarageLineup.length) continue;
+        if (!this.playerGarageChoicePending) {
+          this.playerGarageChoicePending = true;
+          this.events.push({
+            type: 'garageChoiceRequired',
+            available: this.playerGarageLineup.slice(nextIndex),
+            total: this.playerGarageLineup.length,
+          });
+        }
+        continue;
+      }
+
+      // 单台模式 / 非玩家单位：恢复完整组装（含可能已被打掉的转盘探测器）与对应动力学
       tank.assembled = assembleUnit(tank.blueprint);
       resetTankState(tank, unit.sim, unit.spawn, unit.face);
       this.syncTankDynamics(unit.key);

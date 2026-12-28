@@ -1,5 +1,6 @@
 /*! 瞬连联机 SDK v1.2.0 | 无服务器 P2P 联机接入 | 不包含作者域名，请自行托管 */
-/*! 原作 @woaigemini · https://github.com/woaigemini · 修改后再分发请保留本行 */
+/*! © @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md */
+
 import {
   createSession,
   inviteLink,

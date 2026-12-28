@@ -13,8 +13,10 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const assetsDir = path.join(root, 'public', 'assets')
 const CONCURRENCY = 4
-const AUDIO_BITRATE = '160k'
 const WEBP_QUALITY = '90'
+/** 长音频（BGM / 环境循环）使用更高码率并留 1.5dB 余量，避免 MP3 编码削波杂音 */
+const MUSIC_FILE_BYTES = 300 * 1024
+const FORCE = process.argv.includes('--force')
 
 function walk(dir) {
   const files = []
@@ -54,14 +56,19 @@ async function hasFfmpeg() {
 async function convertOne(ffmpeg, file) {
   const ext = path.extname(file).toLowerCase()
   const target = file.slice(0, -ext.length) + (ext === '.wav' ? '.mp3' : '.webp')
-  if (fs.existsSync(target) && fs.statSync(target).size > 0) {
-
+  if (!FORCE && fs.existsSync(target) && fs.statSync(target).size > 0) {
     return { file, target, skipped: true }
   }
   const before = fs.statSync(file).size
+  const isMusic = ext === '.wav' && before >= MUSIC_FILE_BYTES
   const args =
     ext === '.wav'
-      ? ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vn', '-c:a', 'libmp3lame', '-b:a', AUDIO_BITRATE, '-map_metadata', '-1', target]
+      ? [
+          '-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vn',
+          '-c:a', 'libmp3lame', '-b:a', isMusic ? '256k' : '160k',
+          ...(isMusic ? ['-af', 'volume=-1.5dB', '-joint_stereo', '0'] : []),
+          '-map_metadata', '-1', target,
+        ]
       : ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-c:v', 'libwebp', '-quality', WEBP_QUALITY, '-compression_level', '6', '-map_metadata', '-1', target]
   await run(ffmpeg, args)
   const after = fs.statSync(target).size

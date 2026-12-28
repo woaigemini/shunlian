@@ -12,7 +12,12 @@
  * 只需把「远端玩家的输入」做镜像换算（x → 地图宽 - x，转向取反、左右履带互换）。
  */
 import type { OnlineBattleGame, OnlineInputSnapshot, OnlineStatus } from './onlineTypes';
-import { mirrorInput } from './onlineTypes';
+import {
+  buildOnlineHi,
+  mirrorInput,
+  opponentNicknameFrom,
+  type OnlineHandshakeMessage,
+} from './onlineTypes';
 import { connectTankRoom, tankPasswordForCode, tankRoomIdForCode, type TankRoom } from './connect';
 
 const ACTION_NAME = 'tanknet';
@@ -46,7 +51,7 @@ type InputMessage = {
 };
 
 type NetMessage =
-  | { t: 'hi'; role: 'host' | 'guest' }
+  | OnlineHandshakeMessage
   | { t: 'hello'; v: number }
   | { t: 'ack' }
   | { t: 'go' }
@@ -57,6 +62,10 @@ export interface OnlineBattleOptions {
   code: string;
   role: 'host' | 'guest';
   game: OnlineBattleGame;
+  /** 本机玩家昵称：随 hi 握手同步给对手 */
+  localNick?: string;
+  /** 收到对手昵称时回调（HUD 显示 / 页面状态提示） */
+  onOpponentName?: (nick: string) => void;
   onStatus?: (status: OnlineStatus, detail?: string) => void;
 }
 
@@ -84,6 +93,7 @@ export class OnlineBattle {
   private helloTimer: ReturnType<typeof setInterval> | null = null;
   private waitSince = 0;
   private lastStatus: OnlineStatus | null = null;
+  private opponentNick = '';
   private destroyed = false;
 
   constructor(options: OnlineBattleOptions) {
@@ -108,10 +118,10 @@ export class OnlineBattle {
       // Host 主动打招呼；Guest 也主动发送 hi，双方都不依赖“谁先进房”
       this.helloTimer = setInterval(() => {
         if (this.started || this.destroyed) return;
-        if (this.peerId) this.send({ t: 'hi', role: this.options.role });
+        if (this.peerId) this.sendHi();
         void self;
       }, 700);
-      if (this.peerId) this.send({ t: 'hi', role: this.options.role });
+      if (this.peerId) this.sendHi();
     } catch (error) {
       this.setStatus('error', error instanceof Error ? error.message : '连接失败');
     }
@@ -130,16 +140,30 @@ export class OnlineBattle {
     });
   }
 
+  /** 握手消息带上本机昵称，对手收到后即可在 HUD 显示双方名字 */
+  private sendHi(): void {
+    this.send(buildOnlineHi(this.options.role, this.options.localNick));
+  }
+
   private handlePeerJoin(peerId: string): void {
     this.peerId = peerId;
-    this.send({ t: 'hi', role: this.options.role });
+    this.sendHi();
+  }
+
+  /** 记录对手昵称：只接受规范化后的 1–12 字符短文本 */
+  private rememberOpponentNick(raw: unknown): void {
+    const nick = opponentNicknameFrom(raw);
+    if (!nick || nick === this.opponentNick) return;
+    this.opponentNick = nick;
+    this.options.onOpponentName?.(nick);
   }
 
   private handlePeerLeave(): void {
     if (this.destroyed) return;
     this.running = false;
-    this.options.game.setOnlinePaused(true);
-    this.setStatus('peer-left', '对手已离开房间');
+    // 对手离开不结束对局：交给本地 GameApp 用 AI 接管敌方，继续打完本局
+    this.options.game.handleOnlinePeerLeft?.();
+    this.setStatus('peer-left', '对手已离开，AI 接管对局');
   }
 
   private handleMessage(msg: NetMessage, peerId: string): void {
@@ -147,6 +171,7 @@ export class OnlineBattle {
     this.peerId = peerId;
     switch (msg.t) {
       case 'hi':
+        this.rememberOpponentNick(msg.nick);
         this.send({ t: 'hello', v: 1 });
         break;
       case 'hello':

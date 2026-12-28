@@ -8,7 +8,7 @@
  * 3. 殉爆焦痕：512×512、锚点居中、裂纹 / 残片数量与最大半径不超过安全边；
  * 4. 色板：共用材质色与底盘 / 武器 / 基地完全一致，胜利金 / 天蓝 / 翠绿 / 爆燃橙语义清晰；
  * 5. 模块边界：建模层零 DOM 零 import；贴图层只引用 ./finaleArtModel，不触碰游戏 / 渲染 / 音频；
- * 6. 烘焙产物：7 张 PNG + finale-atlas.json 与源码规格、图集帧、像素自检数据一致；
+ * 6. 烘焙产物：11 张 PNG + finale-atlas.json 与源码规格、图集帧、像素自检数据一致；
  * 7. 接入：finale-preview.html、vite 构建入口、bake:finale 脚本与预览页就绪标记存在。
  */
 
@@ -20,6 +20,9 @@ import path from 'node:path';
 import {
   BASE_EXPLOSION_ART,
   BASE_SCORCH_ART,
+  DRAW_ART_BANNER,
+  DRAW_ART_EMBLEM,
+  DRAW_ART_RAYS,
   EXPLOSION_FRAME_COUNT,
   FINALE_ART_FILES,
   FINALE_ART_PALETTE,
@@ -68,6 +71,14 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
       'cyanLight',
       'emerald',
       'emeraldLight',
+      'amber',
+      'amberLight',
+      'amberHot',
+      'amberShade',
+      'amberDeep',
+      'slate',
+      'slateLight',
+      'slateDark',
       'fireWhite',
       'fireCore',
       'fireHot',
@@ -164,6 +175,30 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
 
     // 三层尺寸关系：光辉画幅不小于绶带、徽记最小并压住绶带上沿
     assert.ok(rays.textureSize >= bn.textureWidth && bn.textureWidth > em.textureSize);
+  });
+
+  it('平局套件：琥珀光辉 / 平局徽记 / DRAW 绶带与胜利套件同构，仅文件与文案区分', () => {
+    assert.equal(DRAW_ART_RAYS.file, 'draw-rays.png');
+    assert.equal(DRAW_ART_RAYS.textureSize, VICTORY_ART_RAYS.textureSize);
+    assert.deepEqual(DRAW_ART_RAYS.anchor, VICTORY_ART_RAYS.anchor);
+    assert.equal(DRAW_ART_RAYS.primaryRayCount, VICTORY_ART_RAYS.primaryRayCount);
+    assert.equal(DRAW_ART_RAYS.secondaryRayCount, VICTORY_ART_RAYS.secondaryRayCount);
+
+    assert.equal(DRAW_ART_EMBLEM.file, 'draw-emblem.png');
+    assert.equal(DRAW_ART_EMBLEM.textureSize, VICTORY_ART_EMBLEM.textureSize);
+    assert.equal(DRAW_ART_EMBLEM.outerRadius, VICTORY_ART_EMBLEM.outerRadius);
+    assert.equal(DRAW_ART_EMBLEM.leafCountPerSide, VICTORY_ART_EMBLEM.leafCountPerSide);
+
+    const bn = DRAW_ART_BANNER;
+    assert.equal(bn.file, 'draw-banner.png');
+    assert.equal(bn.textureWidth, VICTORY_ART_BANNER.textureWidth);
+    assert.equal(bn.textureHeight, VICTORY_ART_BANNER.textureHeight);
+    assert.equal(bn.title, 'DRAW');
+    assert.ok(bn.subtitle.includes('平局'));
+    assert.ok(bn.micro.includes('BATTLE DRAWN'));
+    assert.notEqual(DRAW_ART_RAYS.file, VICTORY_ART_RAYS.file);
+    assert.notEqual(DRAW_ART_EMBLEM.file, VICTORY_ART_EMBLEM.file);
+    assert.notEqual(DRAW_ART_BANNER.file, VICTORY_ART_BANNER.file);
   });
 
   it('基地摧毁爆炸：8 帧 4×2 图集、时间轴 / 帧矩形 / 进度映射精确，帧参数随阶段推进', () => {
@@ -317,6 +352,15 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
       }
     }
 
+    // 平局图集：与胜利图集同布局，文件独立
+    const da = FINALE_ATLASES.draw;
+    assert.equal(da.file, 'draw-atlas.png');
+    assert.equal(da.width, 2048);
+    assert.equal(da.height, 1024);
+    assert.deepEqual(da.frames.rays, { x: 0, y: 0, w: 1024, h: 1024 });
+    assert.deepEqual(da.frames.emblem, { x: 1024, y: 0, w: 512, h: 512 });
+    assert.deepEqual(da.frames.banner, { x: 1024, y: 512, w: 1024, h: 320 });
+
     // 文件清单包含全部核心产物
     const files = FINALE_ART_FILES.map((f) => f.file);
     for (const required of [
@@ -324,6 +368,10 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
       'victory-emblem.png',
       'victory-banner.png',
       'victory-atlas.png',
+      'draw-rays.png',
+      'draw-emblem.png',
+      'draw-banner.png',
+      'draw-atlas.png',
       'base-destroyed-explosion.png',
       'base-destroyed-scorch.png',
       'finale-atlas.json',
@@ -383,6 +431,7 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
     assert.equal(json.meta.format, 'RGBA');
     assert.deepEqual(json.meta.sheet, { file: 'finale-sheet.png', width: 1800, height: 1200 });
     assert.deepEqual(json.meta.victoryAtlas, { file: 'victory-atlas.png', width: 2048, height: 1024 });
+    assert.deepEqual(json.meta.drawAtlas, { file: 'draw-atlas.png', width: 2048, height: 1024 });
     assert.deepEqual(json.meta.explosionAtlas, { file: 'base-destroyed-explosion.png', width: 2048, height: 1024 });
     assert.deepEqual(json.palette, { ...FINALE_ART_PALETTE });
 
@@ -413,6 +462,18 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
     assert.equal(json.victory.banner.plateHalfHeight, 108);
     assert.equal(json.victory.banner.tailReach, 474);
     assert.deepEqual(json.victory.atlas.frames, FINALE_ATLASES.victory.frames);
+
+    // 平局套件规格与源码同口径
+    assert.equal(json.draw.rays.file, DRAW_ART_RAYS.file);
+    assert.equal(json.draw.rays.width, DRAW_ART_RAYS.textureSize);
+    assert.deepEqual(json.draw.rays.anchor, DRAW_ART_RAYS.anchor);
+    assert.equal(json.draw.emblem.file, DRAW_ART_EMBLEM.file);
+    assert.equal(json.draw.emblem.width, DRAW_ART_EMBLEM.textureSize);
+    assert.equal(json.draw.emblem.outerRadius, DRAW_ART_EMBLEM.outerRadius);
+    assert.equal(json.draw.banner.file, DRAW_ART_BANNER.file);
+    assert.equal(json.draw.banner.title, 'DRAW');
+    assert.equal(json.draw.banner.subtitle, DRAW_ART_BANNER.subtitle);
+    assert.deepEqual(json.draw.atlas.frames, FINALE_ATLASES.draw.frames);
 
     // 爆炸序列与源码同口径
     const exp = json.explosion;
@@ -463,6 +524,10 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
       ['victory-emblem.png', 512, 512, 30 * 1024],
       ['victory-banner.png', 1024, 320, 30 * 1024],
       ['victory-atlas.png', 2048, 1024, 200 * 1024],
+      ['draw-rays.png', 1024, 1024, 60 * 1024],
+      ['draw-emblem.png', 512, 512, 30 * 1024],
+      ['draw-banner.png', 1024, 320, 30 * 1024],
+      ['draw-atlas.png', 2048, 1024, 200 * 1024],
       ['base-destroyed-explosion.png', 2048, 1024, 200 * 1024],
       ['base-destroyed-scorch.png', 512, 512, 30 * 1024],
       ['finale-sheet.png', 1800, 1200, 200 * 1024],
@@ -481,7 +546,7 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
 
     // 持久化的像素自检结果
     const stats = json.stats;
-    for (const key of ['rays', 'emblem', 'banner', 'scorch'] as const) {
+    for (const key of ['rays', 'emblem', 'banner', 'drawRays', 'drawEmblem', 'drawBanner', 'scorch'] as const) {
       const st = stats[key];
       assert.ok(st.opaque > 60000, `${key} 不透明像素过少`);
       assert.ok(st.cornerAlpha.every((a: number) => a === 0), `${key} 四角应全透明`);
@@ -490,6 +555,8 @@ describe('终局美术建模与贴图（胜利套件 + 基地摧毁爆炸）', (
     }
     assert.ok(stats.emblem.centerAlpha > 200);
     assert.ok(stats.banner.centerAlpha > 200);
+    assert.ok(stats.drawEmblem.centerAlpha > 200);
+    assert.ok(stats.drawBanner.centerAlpha > 200);
     assert.ok(stats.scorch.centerAlpha > 200);
     assert.equal(stats.frames.length, 8);
     for (const [i, f] of stats.frames.entries()) {

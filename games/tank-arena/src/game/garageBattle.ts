@@ -2,27 +2,41 @@
  * 战斗车库选择与锁定机制
  *
  * 【规则】
- * - 每场战斗开始前，玩家从当前出战车库的 6 台坦克中选择 1 台驾驶
- *   （GARAGE_BATTLE_RULES.pickPerBattle = 1）；
- * - 确认选择后立即生成本场「车库锁定快照」：战斗中不可换车、不可再打开选择界面；
+ * - 每场战斗前玩家选择 1 个完整车库（6 台：3 轻/装甲 + 2 中 + 1 重）；
+ * - 确认后生成本场「车库锁定快照」，战斗按车库顺序一次上场 1 台，
+ *   阵亡 4s 后补下一辆，直到 6 辆全部耗尽（即 balance-lab 的车库制规则）；
  * - 每场战斗使用独立的 battleId；同一次战斗（含刷新页面）沿用锁定快照，
  *   下一场重新选择；
  * - 锁定快照只保存在 sessionStorage，只对当前标签页的当前战斗生效。
  *
  * 【边界】
  * - 纯数据 + 纯函数，不依赖 DOM / Canvas / Audio，可在 Node 测试中直接导入；
- * - 只负责选择结果与锁定快照，不负责绘制选择界面（UI 见 src/game/garageSelect.ts）。
+ * - 只负责车库选择结果与锁定快照，不负责绘制选择界面（UI 见 src/game/garageSelect.ts）。
  */
 
-import { GARAGE_SLOTS, garageSlotToBlueprint, type GaragePreset } from '../garage/garageModel';
+import {
+  GARAGE_SLOTS,
+  compositionOfBlueprints,
+  garageLineup,
+  type GarageComposition,
+  type GaragePreset,
+} from '../garage/garageModel';
 import { assembleUnit, normalizeUnitBlueprint } from '../unit';
 import type { UnitBlueprint } from '../unit/types';
 
 /** 本机制的可调参数（注册进 src/game/mechanics.ts 的 MECHANIC_REGISTRY） */
 export const GARAGE_BATTLE_RULES = Object.freeze({
-  /** 每场战斗只能选择 1 台坦克出战 */
-  pickPerBattle: 1,
-  /** 确认选择后立即锁定，战斗中禁止换车 */
+  /** 每个车库固定 6 台坦克 */
+  tanksPerGarage: 6,
+  /** 编成：3 轻 / 装甲 + 2 中 + 1 重 */
+  lightOrArmorSlots: 3,
+  mediumSlots: 2,
+  heavySlots: 1,
+  /** 一场战斗中每名玩家一次只上一辆，阵亡后按车库顺序补车 */
+  deployOneAtATime: true,
+  /** 补车延迟（秒），与 GameSim 的 RESPAWN_DELAY 同口径 */
+  reinforceDelaySeconds: 4,
+  /** 确认选择后立即锁定，战斗中禁止更换车库 */
   lockOnConfirm: true,
   /** 战斗结束（返回菜单 / 开始下一场）后自动解锁 */
   unlockAfterBattle: true,
@@ -32,19 +46,18 @@ export const GARAGE_BATTLE_RULES = Object.freeze({
 
 /** 本场战斗车库锁定快照（sessionStorage 存储值） */
 export interface BattleGarageLock {
-  readonly version: 1;
+  readonly version: 2;
   /** 战斗会话 ID：从菜单每次进入战斗时生成，刷新页面保持不变 */
   readonly battleId: string;
   readonly garageId: string;
   readonly garageName: string;
-  readonly slotId: string;
-  readonly slotLabel: string;
-  /** 出战坦克完整蓝图快照：之后车库被编辑也不影响本场 */
-  readonly blueprint: UnitBlueprint;
+  /** 按出场顺序排列的 6 台完整蓝图（0–2 轻/装甲，3–4 中坦，5 重坦） */
+  readonly lineup: readonly UnitBlueprint[];
+  readonly composition: GarageComposition;
   readonly lockedAt: number;
 }
 
-export const BATTLE_GARAGE_LOCK_STORAGE_KEY = 'tank-battle-garage-lock-v1';
+export const BATTLE_GARAGE_LOCK_STORAGE_KEY = 'tank-battle-garage-lock-v2';
 
 /** 仅依赖 sessionStorage 的最小接口，方便 Node 测试注入假存储 */
 export interface BattleGarageLockStorage {
@@ -65,39 +78,54 @@ function cloneBlueprint(blueprint: UnitBlueprint): UnitBlueprint {
   return JSON.parse(JSON.stringify(blueprint)) as UnitBlueprint;
 }
 
+function isExpectedComposition(composition: GarageComposition): boolean {
+  return (
+    composition.light === GARAGE_BATTLE_RULES.lightOrArmorSlots &&
+    composition.medium === GARAGE_BATTLE_RULES.mediumSlots &&
+    composition.heavy === GARAGE_BATTLE_RULES.heavySlots
+  );
+}
+
 /**
  * 生成某场战斗的车库锁定快照。
- * 会校验车位存在、蓝图合规；不合法时抛出带中文原因的错误，由选择界面展示。
+ * 会校验 6 个车位齐全、每台蓝图合规、编成严格为 3 轻/装甲 + 2 中 + 1 重。
  */
 export function createBattleGarageLock(
   garage: GaragePreset,
-  slotId: string,
   battleId: string,
   lockedAt = Date.now(),
 ): BattleGarageLock {
   const cleanBattleId = battleId.trim();
   if (!cleanBattleId) throw new Error('战斗会话 ID 不能为空');
 
-  const slot = GARAGE_SLOTS.find((item) => item.id === slotId);
-  if (!slot) throw new Error(`未知车库车位：${slotId}`);
-  const config = garage.slots[slot.id];
-  if (!config) throw new Error(`车库「${garage.name}」缺少${slot.label}配置`);
+  for (const slot of GARAGE_SLOTS) {
+    if (!garage.slots[slot.id]) throw new Error(`车库「${garage.name}」缺少${slot.label}配置`);
+  }
 
-  const blueprint = garageSlotToBlueprint(garage, slot.id);
-  const assembled = assembleUnit(blueprint);
-  if (!assembled.compatible) {
-    const firstError = assembled.issues.find((issue) => issue.level === 'error');
-    throw new Error(`出战坦克配装不合规：${firstError?.message ?? '存在违规项'}`);
+  const lineup = garageLineup(garage);
+  if (lineup.length !== GARAGE_BATTLE_RULES.tanksPerGarage) {
+    throw new Error(`车库「${garage.name}」必须包含 6 台坦克`);
+  }
+  for (let index = 0; index < lineup.length; index += 1) {
+    const assembled = assembleUnit(lineup[index]!);
+    if (!assembled.compatible) {
+      const firstError = assembled.issues.find((issue) => issue.level === 'error');
+      const slotLabel = GARAGE_SLOTS[index]?.label ?? `第 ${index + 1} 台`;
+      throw new Error(`${slotLabel}配装不合规：${firstError?.message ?? '存在违规项'}`);
+    }
+  }
+  const composition = compositionOfBlueprints(lineup);
+  if (!isExpectedComposition(composition)) {
+    throw new Error('车库编成必须为 3 轻/装甲 + 2 中 + 1 重');
   }
 
   return {
-    version: 1,
+    version: 2,
     battleId: cleanBattleId,
     garageId: garage.id,
     garageName: garage.name,
-    slotId: slot.id,
-    slotLabel: slot.label,
-    blueprint: cloneBlueprint(blueprint),
+    lineup: lineup.map((blueprint) => cloneBlueprint(blueprint)),
+    composition,
     lockedAt,
   };
 }
@@ -106,25 +134,29 @@ export function createBattleGarageLock(
 export function sanitizeBattleGarageLock(raw: unknown): BattleGarageLock | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const rec = raw as Record<string, unknown>;
-  if (rec.version !== 1) return null;
+  if (rec.version !== 2) return null;
   if (typeof rec.battleId !== 'string' || rec.battleId.trim().length === 0) return null;
   if (typeof rec.garageId !== 'string' || typeof rec.garageName !== 'string') return null;
-  if (typeof rec.slotId !== 'string' || typeof rec.slotLabel !== 'string') return null;
-  if (!rec.blueprint || typeof rec.blueprint !== 'object') return null;
+  if (!Array.isArray(rec.lineup) || rec.lineup.length !== GARAGE_BATTLE_RULES.tanksPerGarage) return null;
 
   try {
-    const blueprint = normalizeUnitBlueprint(cloneBlueprint(rec.blueprint as UnitBlueprint));
-    const assembled = assembleUnit(blueprint);
-    if (!assembled.compatible) return null;
+    const lineup = rec.lineup.map((item) => {
+      if (!item || typeof item !== 'object') throw new Error('车库蓝图不是对象');
+      return normalizeUnitBlueprint(cloneBlueprint(item as UnitBlueprint));
+    });
+    for (const blueprint of lineup) {
+      if (!assembleUnit(blueprint).compatible) return null;
+    }
+    const composition = compositionOfBlueprints(lineup);
+    if (!isExpectedComposition(composition)) return null;
     const lockedAt = typeof rec.lockedAt === 'number' && Number.isFinite(rec.lockedAt) ? rec.lockedAt : Date.now();
     return {
-      version: 1,
+      version: 2,
       battleId: rec.battleId,
       garageId: rec.garageId,
       garageName: rec.garageName,
-      slotId: rec.slotId,
-      slotLabel: rec.slotLabel,
-      blueprint,
+      lineup,
+      composition,
       lockedAt,
     };
   } catch {

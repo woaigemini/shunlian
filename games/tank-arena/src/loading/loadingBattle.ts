@@ -258,6 +258,8 @@ export class LoadingBattle {
           new Promise<void>((resolve) => {
             const img = new Image();
             img.decoding = 'async';
+            // 加载页贴图属于装饰性资源：降低网络优先级，避免与主脚本 / 首帧关键资源抢带宽。
+            img.setAttribute('fetchpriority', 'low');
             img.onload = () => {
               this.images.set(key, img);
               resolve();

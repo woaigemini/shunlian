@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#070c17" />
-    <title>终局音效 · 试听实验室（游戏胜利 + 基地摧毁爆炸）</title>
+    <title>终局音效 · 试听实验室（胜利 / 平局 + 基地摧毁爆炸）</title>
   </head>
   <body>
     <header class="topbar">
@@ -22,7 +22,7 @@
           </svg>
         </span>
         <h1>终局音效实验室</h1>
-        <span class="sub">游戏胜利号角 · 基地摧毁爆炸</span>
+        <span class="sub">游戏胜利号角 · 平局中性号角 · 基地摧毁爆炸</span>
       </div>
       <nav class="topnav">
         <a href="/index.html">地图调试 →</a>
@@ -39,12 +39,14 @@
           <p class="eyebrow">PRECISION SANDBOX / OUTCOME AUDIO</p>
           <h2>游戏终局音效设计</h2>
           <p class="intro-desc">
-            为对局结束的两个关键瞬间补上专属声音，延续「精密沙盘」声学体系——干净、有材质层次、绝不糊成一片噪音：
+            为对局结束的关键瞬间补上专属声音，延续「精密沙盘」声学体系——干净、有材质层次、绝不糊成一片噪音：
             <b>基地摧毁爆炸</b>（6.0s）以点火脆裂 + 72→20Hz 主爆轰开篇，叠加左右去相关的立体声冲击波、
             五次错落的连锁副爆、反应堆断电滑频、结构垮塌与长尾余震；
             <b>游戏胜利号角</b>（5.2s，D 大调 120 BPM）以军鼓滚奏引子起势，小号吹出 D–A–D–F# 动机，
-            经 I–IV–V 上行 A–B–C# 推进到全奏终止和弦，并沿用基地火控锁定的 1175 / 1760 / 2349Hz 三连音作战术确认。
-            游戏内基地被毁时保留既有 base-destroyed 终局音并叠加新爆炸；若玩家获胜，延迟 1.25s 进入胜利号角。
+            经 I–IV–V 上行 A–B–C# 推进到全奏终止和弦，并沿用基地火控锁定的 1175 / 1760 / 2349Hz 三连音作战术确认；
+            <b>平局中性号角</b>（4.8s，A 小调 96 BPM）以低调引子进入 A–C–E–A 动机，经 F–G–A 上行后停在
+            开放式 A 小调长音（不解决），表达势均力敌、未分胜负。游戏内基地被毁时保留既有 base-destroyed 终局音并叠加新爆炸；
+            若玩家获胜，延迟 1.25s 进入胜利号角；若双方平局，延迟 0.8s 进入中性号角。
           </p>
         </div>
         <div class="guide-box">
@@ -71,7 +73,7 @@
       <section id="outcome-grid" class="grid" aria-label="终局音效卡片"></section>
 
       <footer class="foot-note">
-        <span>烘焙素材：public/assets/outcome/audio/（3 个 WAV + outcome-audio-manifest.json，重跑 npm run bake:outcome-audio）</span>
+        <span>烘焙素材：public/assets/outcome/audio/（4 个 WAV + outcome-audio-manifest.json，重跑 npm run bake:outcome-audio）</span>
         <span>模块归属：src/outcomeAudio/outcomeAudio.ts · outcomeAudioPlayer.ts（事件来源 src/game/sim.ts）</span>
       </footer>
     </main>

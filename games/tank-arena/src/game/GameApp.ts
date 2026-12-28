@@ -20,12 +20,15 @@
 
 import '../styles.css';
 import './game.css';
+import { ATTRIBUTION } from '../attribution';
 import { BASE_SIDES, type BaseSide } from '../base';
 import {
+  BASE_ART_MASTER_SIZE,
   BASE_ART_PX_PER_CELL,
   baseDamageLevel,
   paintBaseDeck,
   paintBaseTurret,
+  renderBaseCanvas,
 } from '../baseArt';
 import {
   BaseFxController,
@@ -34,7 +37,12 @@ import {
   type BaseAmbientSource,
 } from '../baseFxArt';
 import { BaseDefenseAudioPlayer, type BaseWallMaterial } from '../baseAudio';
-import { OUTCOME_GAME_MIX, OUTCOME_VICTORY_DELAY_SEC, OutcomeAudioPlayer } from '../outcomeAudio';
+import {
+  OUTCOME_DRAW_DELAY_SEC,
+  OUTCOME_GAME_MIX,
+  OUTCOME_VICTORY_DELAY_SEC,
+  OutcomeAudioPlayer,
+} from '../outcomeAudio';
 import { WallAudioPlayer } from '../wallAudio';
 import { TankCombatAudioPlayer } from '../tankCombatAudio';
 import { StarAudioPlayer } from '../starAudio';
@@ -60,9 +68,12 @@ import {
 } from '../detectorArt';
 import {
   EXPLOSION_ART_DURATION,
+  EXPLOSION_ART_TOTAL_FRAMES,
   explosionArtScaleForRadius,
+  explosionFrameAt,
   paintExplosion,
   paintExplosionScorch,
+  renderExplosionCanvas,
 } from '../explosionArt';
 import {
   HIT_ART_DIRECTION,
@@ -95,23 +106,30 @@ import {
   type DetectorPhase,
 } from '../turret/detector';
 import { DetectorAudioPlayer } from '../turret/detectorAudioPlayer';
-import { CHASSIS_MODELS, CHASSIS_ORDER } from '../chassis/chassisModel';
-import { paintChassis, paintTurretPlatform } from '../chassis/chassisTexture';
+import { ChargeAudioPlayer } from '../chargeAudio';
+import { CHASSIS_MASTER_SIZE, CHASSIS_MODELS, CHASSIS_ORDER } from '../chassis/chassisModel';
+import {
+  paintChassis,
+  paintTurretPlatform,
+  renderChassisCanvas,
+  renderTurretPlatformCanvas,
+} from '../chassis/chassisTexture';
 import { paintReverseShiftDust, resolveReverseShiftVisual } from '../chassis/reverseShiftArt';
 import { ChassisAudioEngine } from '../chassis/chassisAudioPlayer';
 import type { ChassisMotionState } from '../chassis/chassisAudio';
 import { getChassisSlotCount } from '../chassis/mount';
 import {
-  createDefaultKeyBindings,
   formatKeyCode,
   resolveChassisIntent,
   type ChassisIntent,
   type KeyBindings,
 } from '../controlDebug/bindings';
-import { CONTROL_DEBUG_STORAGE_KEY, parseControlSettings } from '../controlDebug/settings';
+import { TouchControls } from './touchControls';
+import { loadPlayerControls, savePlayerControls } from '../gameControls/playerControls';
 import { buildMapByBiome, getMapMeta, isBiomePresetId, MAP_CATALOG } from '../maps';
 import { renderMapBase } from '../mapRenderer';
 import type { MapState, MapWall } from '../mapModel';
+import { raycastBulletWallHit } from '../mapModel';
 import { WALL_BRICK, WALL_ICE, WALL_STEEL, getBiomePalette, type BiomeId } from '../mapTerrain';
 import {
   assembleUnit,
@@ -121,6 +139,7 @@ import {
   type UnitBlueprint,
 } from '../unit';
 import { CODE_DEBUG_MEMORY } from '../unit/savedDebugDefaults';
+import { reorderLineupForStart } from '../garage/garageModel';
 import { TurretAudioPlayer } from '../turret/turretAudioPlayer';
 import { DEFAULT_TURRET_AIM_ASSIST } from '../turret/aimAssist';
 import { chargeRateScale, chargeShotCountByRatio, getTurretChargeSpec } from '../turret/charge';
@@ -141,6 +160,9 @@ import { paintWeaponFire } from '../weapons/weaponFireTexture';
 import { paintReloadSmoke, paintReloadWheel } from '../weapons/reloadArt';
 import {
   FINALE_ART_PALETTE,
+  renderDrawBannerCanvas,
+  renderDrawEmblemCanvas,
+  renderDrawRaysCanvas,
   renderVictoryBannerCanvas,
   renderVictoryEmblemCanvas,
   renderVictoryRaysCanvas,
@@ -183,8 +205,16 @@ import {
   STAR_TANK_ART,
 } from '../starArt';
 import { MinimapRadar } from './minimap';
+import {
+  BATTLE_NOTICE_ART,
+  BattleNoticeAudio,
+  paintBattleNotice,
+  type BattleNoticeFx,
+} from '../battleNotice';
 import type { OnlineBattle } from '../net/onlineBattle';
 import type { OnlineInputSnapshot, OnlineStatus } from '../net/onlineTypes';
+import { normalizeNickname } from '../player/nickname';
+import { paintNicknamePlate } from '../player/nicknameArt';
 
 /** 渲染尺度：每格像素（CSS px） */
 const CELL = 32;
@@ -229,6 +259,10 @@ const ZOOM_ANIM_MAX_TIME = 1.8;
 /** 车头朝上视角的旋转步长（rad）与步间停顿（秒）：逐档跟随，形成轻微机械顿挫 */
 const VIEW_ANGLE_STEP = Math.PI / 36;
 const VIEW_ANGLE_HOLD = 0.045;
+/** 触屏端：镜头跟随改为限速平滑，避免逐 5° 跳档造成晕眩（约 70°/秒） */
+const TOUCH_VIEW_ANGLE_SPEED = (70 * Math.PI) / 180;
+/** 触屏炮塔按钮的瞄准目标角速度（实际仍受炮塔方向机最大转速限制） */
+const TOUCH_TURRET_TURN_SPEED = (110 * Math.PI) / 180;
 
 /** 平滑缩放缓动：正弦缓入缓出，起步与收尾都柔和，整体更丝滑 */
 function smoothZoomEase(t: number): number {
@@ -473,6 +507,20 @@ function getVictoryArt(): { rays: HTMLCanvasElement; emblem: HTMLCanvasElement; 
   return victoryArtCache;
 }
 
+/** 平局终局美术贴图（懒渲染缓存：琥珀光辉 1024² / 平局徽记 512² / DRAW 绶带 1024×320） */
+let drawArtCache: { rays: HTMLCanvasElement; emblem: HTMLCanvasElement; banner: HTMLCanvasElement } | null = null;
+
+function getDrawArt(): { rays: HTMLCanvasElement; emblem: HTMLCanvasElement; banner: HTMLCanvasElement } {
+  if (!drawArtCache) {
+    drawArtCache = {
+      rays: renderDrawRaysCanvas(),
+      emblem: renderDrawEmblemCanvas(),
+      banner: renderDrawBannerCanvas(),
+    };
+  }
+  return drawArtCache;
+}
+
 /** 入场 / 复活横幅贴图（懒渲染缓存：ENGAGE / REDEPLOY 各 1024×320） */
 let spawnBannerCache: { deploy: HTMLCanvasElement; respawn: HTMLCanvasElement } | null = null;
 
@@ -510,21 +558,52 @@ function easeOutBack01(t: number): number {
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target.isContentEditable;
+  if (target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA') return true;
+  if (target.tagName !== 'INPUT') return false;
+  // 滑块 / 复选框 / 按钮不是文字输入：聚焦它们时仍应允许 WASD 驾驶
+  return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(
+    (target as HTMLInputElement).type,
+  );
 }
 
-/** 读取操控展示台保存的改键（含探测器键 F）：同一浏览器下展示台改键后，整合版直接沿用；无存档时回退默认键位 */
-function loadGameKeyBindings(): KeyBindings {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(CONTROL_DEBUG_STORAGE_KEY);
-      if (raw) return parseControlSettings(raw).bindings;
+const LEGACY_KEYCODES: Readonly<Record<number, string>> = {
+  13: 'Enter',
+  16: 'ShiftLeft',
+  17: 'ControlLeft',
+  18: 'AltLeft',
+  27: 'Escape',
+  32: 'Space',
+  37: 'ArrowLeft',
+  38: 'ArrowUp',
+  39: 'ArrowRight',
+  40: 'ArrowDown',
+};
+
+/**
+ * 统一解析键盘物理码。
+ *
+ * 联想 / 旧版 Chromium 在中文输入法或部分键盘布局下可能只给 keyCode，
+ * 或把 KeyboardEvent.code 报成空值 / Unidentified；这里按 code → key → keyCode
+ * 逐级兜底，保证 WASD 在 Edge、联想浏览器等环境下都能被识别。
+ */
+function resolveKeyboardCode(ev: KeyboardEvent): string {
+  let code = ev.code;
+  if (!code || code === 'Unidentified') {
+    const key = ev.key;
+    if (key && key.length === 1) {
+      const upper = key.toUpperCase();
+      if (upper >= 'A' && upper <= 'Z') code = `Key${upper}`;
+      else if (upper >= '0' && upper <= '9') code = `Digit${upper}`;
     }
-  } catch {
-    // 本地存储不可用（隐私模式 / 测试环境）时回退默认键位
+    if (!code && typeof ev.keyCode === 'number') {
+      const keyCode = ev.keyCode;
+      if (keyCode >= 65 && keyCode <= 90) code = `Key${String.fromCharCode(keyCode)}`;
+      else if (keyCode >= 48 && keyCode <= 57) code = `Digit${String.fromCharCode(keyCode)}`;
+      else if (LEGACY_KEYCODES[keyCode]) code = LEGACY_KEYCODES[keyCode];
+    }
   }
-  return createDefaultKeyBindings();
+  return code;
 }
 
 /**
@@ -553,19 +632,48 @@ export interface GameAppOnlineOptions {
   code: string;
   role: 'host' | 'guest';
   map?: BiomeId;
+  /** 本机玩家昵称：联机握手时同步给对手；缺省使用 GameAppOptions.playerName */
+  localNick?: string;
+  /** 收到对手昵称时回调（供页面展示 / 状态提示） */
+  onOpponentName?: (nick: string) => void;
   onStatus?: (status: OnlineStatus, detail?: string) => void;
+}
+
+/** 一局结束（基地被毁 / 超时平局）时的真实结果，供页面写入玩家生涯档案 */
+export interface BattleFinishedInfo {
+  /** player = 玩家方胜利；enemy = 敌方胜利；null = 平局 */
+  winner: 'player' | 'enemy' | null;
+  /** 本局玩家方击毁的敌方单位数（取战斗统计 kills） */
+  kills: number;
+  /** 是否联机对战 */
+  online: boolean;
 }
 
 export interface GameAppOptions {
   online?: GameAppOnlineOptions;
+  /** 玩家昵称（主界面 / 人机 / 联机入口带入；显示在基地与星阶 HUD） */
+  playerName?: string;
+  /** 对手显示名（人机为 AI 队伍名，联机为对手昵称的初始值，握手后自动更新） */
+  opponentName?: string;
   /** 联机模式使用标准化配装，确保双方模拟一致 */
   blueprint?: UnitBlueprint;
+  /** 玩家车库队列（6 台，按顺序补车）；提供时以第 1 台为首发 */
+  playerGarage?: UnitBlueprint[];
+  /** 车库选择栏预览模式：先渲染战场但不播放入场部署 FX，选择确认后再部署 */
+  previewMode?: boolean;
+  /** 玩家阵亡后请求从剩余车库坦克中选择下一台 */
+  onGarageRespawnSelect?: (
+    request: { available: UnitBlueprint[]; total: number },
+    choose: (index: number) => void,
+  ) => void;
   enemyBlueprint?: UnitBlueprint;
   map?: BiomeId;
   /** 人机团队配置（1v1 / 2v2 / 3v3 + AI 难度与作战程序）；联机模式忽略 */
   team?: TeamBattleOptions;
   /** 换图 / 重置等重操作开始与结束：页面据此显示轻量加载遮罩 */
   onBusy?: (busy: boolean, label?: string) => void;
+  /** 完成一局（基地被毁 / 超时平局）后回调一次：用于写入玩家生涯战绩 */
+  onBattleFinished?: (result: BattleFinishedInfo) => void;
 }
 
 /** 分阶段初始化回调：进度 0–1，供加载界面显示真实阶段 */
@@ -618,8 +726,16 @@ export class GameApp {
   private buildNoticeEl: HTMLElement | null;
 
   private blueprint: UnitBlueprint;
+  private playerGarage: UnitBlueprint[] | undefined;
   private enemyBlueprint: UnitBlueprint;
   private teamOptions: TeamBattleOptions | undefined;
+  /** HUD 双方显示名：玩家昵称 / 对手名（联机握手后由 OnlineBattle 更新） */
+  private playerName: string;
+  private opponentName: string;
+  private readonly previewMode: boolean;
+  private readonly onGarageRespawnSelect:
+    | ((request: { available: UnitBlueprint[]; total: number }, choose: (index: number) => void) => void)
+    | null;
   private biome: BiomeId = 'desert';
   private map!: MapState;
   private mapBase!: HTMLCanvasElement;
@@ -633,8 +749,26 @@ export class GameApp {
   private texturedMapEnabled = true;
   private sim!: GameSim;
 
-  private readonly bindings: KeyBindings = loadGameKeyBindings();
+  private readonly controlSettings = loadPlayerControls();
+  private readonly bindings: KeyBindings = this.controlSettings.bindings;
+  /** 主界面设置里的自动瞄准（战斗内可在 Esc 设置中临时切换） */
+  private autoAimEnabled = this.controlSettings.autoAim;
   private readonly pressed = new Set<string>();
+  /** 触屏虚拟摇杆输入；null 表示没有触屏操作 */
+  private touchIntent: ChassisIntent | null = null;
+  private touchControls: TouchControls | null = null;
+  /** 触屏开火 / 蓄力 / 探测器按住状态：与鼠标状态分离，多指同时操作不会互相打断 */
+  private touchFireHeld = false;
+  private touchChargeHeld = false;
+  private touchDetectorHeld = false;
+  /** 触屏「视野」按键的一次性切换请求（下一帧消费） */
+  private touchVisionRequested = false;
+  /** 触屏炮塔转向（-1 左 / +1 右 / 0 松开）与相对瞄准角 */
+  private touchTurretTurn: -1 | 0 | 1 = 0;
+  private touchTurretAimAngle: number | null = null;
+  private touchTurretAimActive = false;
+  /** 正在触摸画布瞄准开火的 pointerId（手指抬起仅清除这一个触点，不影响开火键） */
+  private aimPointerId: number | null = null;
   private mouseDown = false;
   /** 蓄力键：长按右键 / C 蓄力，松开释放齐射（普通左键 / 空格射击不受影响） */
   private chargeHeld = false;
@@ -695,6 +829,9 @@ export class GameApp {
   /** 终局结算：是否已进入结算计时 / 结算起始时间戳（performance.now） */
   private finaleShown = false;
   private finaleAt = 0;
+  /** 本局真实结果是否已上报（每局一次；换图 / 重置后重置，允许下一局再次上报） */
+  private battleResultReported = false;
+  private readonly onBattleFinished: ((result: BattleFinishedInfo) => void) | null;
 
   private sparks: Spark[] = [];
   private floats: FloatText[] = [];
@@ -757,11 +894,19 @@ export class GameApp {
   private spawnSequences: SpawnSequenceFx[] = [];
   /** 屏幕顶部横幅（加入战斗 ENGAGE / 复活 REDEPLOY，滑入 → 停留 → 淡出） */
   private spawnBanner: SpawnBannerFx | null = null;
+  /** 右上角复活提醒卡（非本人复活 / 补车只提示，不播放复活序列） */
+  private battleNotices: BattleNoticeFx[] = [];
+  private battleNoticeAudio: BattleNoticeAudio | null = null;
+  /** 蓄力音效状态：当前播放的玩家蓄力武器 / 满蓄提示是否已响 / 共享冷却是否刚结束 */
+  private chargeAudioWeapon: WeaponKind | null = null;
+  private chargeAudioReady = false;
+  private chargeAudioCooling = false;
 
   private audio: {
     chassis: ChassisAudioEngine;
     weapon: WeaponAudioPlayer;
     turret: TurretAudioPlayer;
+    charge: ChargeAudioPlayer;
     base: BaseDefenseAudioPlayer;
     outcome: OutcomeAudioPlayer;
     wall: WallAudioPlayer;
@@ -772,6 +917,17 @@ export class GameApp {
   } | null = null;
   private audioUnlocked = false;
   private soundEnabled = true;
+  /** 对局设置浮层 / 是否打开 / 打开前的暂停状态 */
+  private settingsOverlay: HTMLDivElement | null = null;
+  private settingsOpen = false;
+  private settingsPausedBefore = false;
+  /** 玩家是否已退出操控并由 AI 托管 */
+  private playerAiTakeover = false;
+  private aiTakeoverBadge: HTMLDivElement | null = null;
+  /** 观战模式：玩家所有车库坦克耗尽后，继续跟随存活单位观战 */
+  private spectatorActive = false;
+  private spectatorTargetKey: TankKey | null = null;
+  private spectatorBar: HTMLDivElement | null = null;
   /** 探测器音效状态跟踪：phase 变化 / 接触数 / 扫描节拍 / 蓄力锁定沿 */
   private readonly detectorAudioState: Record<
     string,
@@ -787,8 +943,12 @@ export class GameApp {
   private battleTrackId = '';
   /** 已写入 Audio 元素 src 的曲目 id（延迟加载：未与页面交互前不预下载数 MB 音频） */
   private battleTrackSrcId = '';
+  /** 是否已经交火：首次开火后才允许播放战斗音乐，避免开场/车库阶段与其它音频叠加 */
+  private battleEngaged = false;
 
   private rafId = 0;
+  /** 战斗循环异常只记录一次，避免控制台被刷屏 */
+  private tickErrorLogged = false;
   private lastTime = 0;
   private fps = 60;
   private uiAccum = 0;
@@ -798,6 +958,12 @@ export class GameApp {
   private renderQuality = 1;
   private qualityCooldown = 0;
   private readonly onWindowResize = (): void => this.resizeCanvas();
+  /** 战斗动画预渲染缓存：启动阶段一次性烘焙，运行期只做 drawImage */
+  private readonly chassisSpriteCache = new Map<string, HTMLCanvasElement>();
+  private readonly platformSpriteCache = new Map<string, HTMLCanvasElement>();
+  private readonly baseDeckSpriteCache = new Map<string, HTMLCanvasElement>();
+  private readonly baseTurretSpriteCache = new Map<string, HTMLCanvasElement>();
+  private readonly explosionSpriteCache = new Map<string, HTMLCanvasElement>();
   /** P2P 联机锁步控制器（单机模式为 null） */
   private online: OnlineBattle | null = null;
   /** 是否为联机模式：GameSim 以此开启确定性零散布 */
@@ -821,6 +987,7 @@ export class GameApp {
     this.onlineMode = Boolean(options.online);
     this.onlineOptions = options.online ?? null;
     this.onBusy = options.onBusy ?? null;
+    this.onBattleFinished = options.onBattleFinished ?? null;
     const need = <T extends HTMLElement>(id: string): T => {
       const el = document.getElementById(id);
       if (!el) throw new Error(`缺少整合版页面元素 #${id}`);
@@ -849,14 +1016,20 @@ export class GameApp {
     if (hintEl) {
       const detLabel = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '—';
       const visionLabel = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '—';
-      const baseHint = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 长按右键 / C 蓄力齐射 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
+      const baseHint = `WASD / 方向键 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · 长按右键 / C 蓄力齐射 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
       hintEl.textContent = `${baseHint} · 四角抢星升阶 · 车头恒朝屏幕上方 · 按住 Alt 显示鼠标 · R 重置 · P 暂停`;
     }
     this.debug = this.debugCheck.checked;
     this.texturedMapEnabled = this.texMapCheck.checked;
 
-    const initialBuild = options.blueprint
-      ? { blueprint: options.blueprint, notice: '' }
+    this.playerGarage = options.playerGarage;
+    this.previewMode = options.previewMode === true;
+    this.onGarageRespawnSelect = options.onGarageRespawnSelect ?? null;
+    this.playerName = normalizeNickname(options.playerName ?? '') || '玩家';
+    this.opponentName = normalizeNickname(options.opponentName ?? '') || '对手';
+    const initialBlueprint = options.playerGarage?.[0] ?? options.blueprint;
+    const initialBuild = initialBlueprint
+      ? { blueprint: initialBlueprint, notice: '' }
       : createInitialBlueprint();
     this.blueprint = initialBuild.blueprint;
     this.enemyBlueprint =
@@ -898,11 +1071,15 @@ export class GameApp {
     await yieldFrame();
     this.prepareMap(this.biome);
 
-    report(0.46, '正在绘制战场纹理…', '生成地形底图与小地图');
+    report(0.56, '正在预渲染战斗动画…', '缓存坦克 / 基地 / 爆炸序列帧');
+    await yieldFrame();
+    this.prewarmBattleSprites();
+
+    report(0.76, '正在绘制战场纹理…', '生成地形底图与小地图');
     await yieldFrame();
     this.applyMapVisuals();
 
-    report(0.76, '正在初始化战斗界面…', '绑定操控、HUD 与音频');
+    report(0.84, '正在初始化战斗界面…', '绑定操控、HUD 与音频');
     await yieldFrame();
     this.bindEvents();
     this.showBuildNotice(this.initialBuildNotice);
@@ -923,6 +1100,11 @@ export class GameApp {
             code: this.onlineOptions.code,
             role: this.onlineOptions.role,
             game: this,
+            localNick: this.onlineOptions.localNick ?? this.playerName,
+            onOpponentName: (nick) => {
+              this.opponentName = normalizeNickname(nick) || this.opponentName;
+              this.onlineOptions?.onOpponentName?.(this.opponentName);
+            },
             onStatus: this.onlineOptions.onStatus,
           });
           void this.online.start();
@@ -937,6 +1119,10 @@ export class GameApp {
     document.body.classList.add('ta-cursor-hidden');
     this.initialized = true;
     (window as unknown as { __gameApp?: GameApp }).__gameApp = this;
+    this.canvas.focus({ preventScroll: true });
+    if (document.hasFocus()) window.focus();
+    // 若页面是在后台标签页中加载的，等切回前台再启动模拟与音频，避免后台出声
+    if (document.hidden) this.setActive(false);
     report(1, '战场就绪', '正在进入战场');
   }
 
@@ -953,7 +1139,7 @@ export class GameApp {
     if (hintEl) {
       const detLabel = this.bindings.detector ? formatKeyCode(this.bindings.detector) : '—';
       const visionLabel = this.bindings.detectorVision ? formatKeyCode(this.bindings.detectorVision) : '—';
-      const baseHint = `WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
+      const baseHint = `WASD / 方向键 驾驶 · 鼠标瞄准 · 左键 / 空格 开火 · ${detLabel} 探测 · ${visionLabel} 探测视野`;
       hintEl.textContent = `${baseHint} · 四角抢星升阶 · 车头恒朝屏幕上方 · 按住 Alt 显示鼠标 · P2P 联机对战`;
     }
   }
@@ -1026,13 +1212,76 @@ export class GameApp {
     return this.sim.map.width;
   }
 
+  /** 联机对手离开：敌方由本地 AI 接管，停止锁步等待并继续本局 */
+  handleOnlinePeerLeft(): void {
+    if (!this.onlineMode) return;
+    this.sim.setEnemyAutopilot(true);
+    this.online = null;
+    this.paused = false;
+    this.showBuildNotice('对手已离开 · AI 接管对局');
+  }
+
   setOnlinePaused(paused: boolean): void {
+    if (this.paused === paused) return;
     this.paused = paused;
+    if (!paused) {
+      // 车库选择关闭后重新把输入焦点交还画布，并清掉选择期间的残留按键，
+      // 避免点击确认按钮后 WASD 仍被按钮 / iframe 焦点截获。
+      this.pressed.clear();
+      this.mouseDown = false;
+      this.chargeHeld = false;
+      this.touchIntent = null;
+      this.touchControls?.reset();
+      this.clearTouchInputs();
+      if (this.active) this.canvas.focus({ preventScroll: true });
+    }
+  }
+
+  /** 清空触屏各按键状态（车库切换 / 失焦 / 销毁时调用） */
+  private clearTouchInputs(): void {
+    this.touchFireHeld = false;
+    this.touchChargeHeld = false;
+    this.touchDetectorHeld = false;
+    this.touchVisionRequested = false;
+    this.touchTurretTurn = 0;
+    this.aimPointerId = null;
+  }
+
+  /**
+   * 战斗准备阶段（车库选择栏）替换本场车库：
+   * 不重建地图，直接把所选 6 台队列写入 GameSim 并部署第 1 台。
+   */
+  applyGarageSelection(lineup: UnitBlueprint[], startIndex = 0): void {
+    if (lineup.length === 0) return;
+    this.playerGarage = reorderLineupForStart(lineup, startIndex);
+    this.blueprint = this.playerGarage[0]!;
+    this.sim.setPlayerGarage(this.playerGarage);
+    this.rebuildWeaponSelects();
+    this.profileSelect.value = this.blueprint.profile;
+    this.afterUnitRebuilt();
+    this.pressed.clear();
+    this.mouseDown = false;
+    this.chargeHeld = false;
+    this.touchIntent = null;
+    this.touchControls?.reset();
+    this.clearTouchInputs();
+    if (this.active) this.canvas.focus({ preventScroll: true });
+    this.triggerDeployFx();
   }
 
   destroy(): void {
     this.active = false;
+    this.touchControls?.destroy();
+    this.touchControls = null;
+    this.touchIntent = null;
+    this.clearTouchInputs();
     document.body.classList.remove('ta-cursor-hidden');
+    this.settingsOverlay?.remove();
+    this.settingsOverlay = null;
+    this.aiTakeoverBadge?.remove();
+    this.aiTakeoverBadge = null;
+    this.spectatorBar?.remove();
+    this.spectatorBar = null;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -1042,12 +1291,14 @@ export class GameApp {
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     window.removeEventListener('pointerup', this.onWindowPointerUp);
     window.removeEventListener('pointercancel', this.onWindowPointerCancel);
     window.removeEventListener('pointerdown', this.onWindowPointerDown, true);
     this.audio?.chassis.dispose();
     this.audio?.weapon.dispose();
     this.audio?.turret.dispose();
+    this.audio?.charge.dispose();
     this.audio?.base.stopAll();
     this.audio?.outcome.dispose();
     this.audio?.wall.dispose();
@@ -1055,6 +1306,8 @@ export class GameApp {
     this.audio?.star.dispose();
     this.audio?.detector.dispose();
     this.audio?.mapMusic.dispose();
+    this.battleNoticeAudio?.dispose();
+    this.battleNoticeAudio = null;
     void this.online?.destroy();
     this.online = null;
     if (this.battleMusic) {
@@ -1070,6 +1323,8 @@ export class GameApp {
     this.active = active;
     this.pressed.clear();
     this.mouseDown = false;
+    this.touchIntent = null;
+    this.touchControls?.reset();
     if (active) {
       document.body.classList.add('ta-cursor-hidden');
       this.lastTime = performance.now();
@@ -1092,6 +1347,7 @@ export class GameApp {
         this.audio.chassis.stopAll(true);
         this.audio.weapon.stopAll(true);
         this.audio.turret.stopAll(true);
+        this.audio.charge.stopAll(true);
         this.audio.base.stopAll();
         this.audio.outcome.stopAll();
         this.audio.wall.stopAll();
@@ -1100,6 +1356,7 @@ export class GameApp {
         this.audio.detector.stopAll();
         this.audio.mapMusic.stop();
       }
+
       this.battleMusic?.pause();
     }
   }
@@ -1112,6 +1369,12 @@ export class GameApp {
   /** 当前地图可缩到的最小倍率（固定 0.41×） */
   getMinZoom(): number {
     return CAMERA_MIN_ZOOM;
+  }
+
+  /** 网页端默认视野：窄屏 / 手机竖屏拉远镜头，保证能看到足够战场范围 */
+  private defaultCameraZoom(): number {
+    if (this.viewW > 0 && this.viewH > this.viewW * 1.15) return 0.62;
+    return CAMERA_DEFAULT_ZOOM;
   }
 
   /** 调整目标视角倍率（按钮 / 滚轮）：steps > 0 放大、< 0 缩小，每步 1.09 倍；返回目标倍率 */
@@ -1131,9 +1394,9 @@ export class GameApp {
     return this.targetZoom;
   }
 
-  /** 平滑回到默认视野（1.0×） */
+  /** 平滑回到默认视野（桌面 1.0× / 手机竖屏 0.62×） */
   resetZoom(): void {
-    this.targetZoom = CAMERA_DEFAULT_ZOOM;
+    this.targetZoom = this.defaultCameraZoom();
     this.zoomIdle = 0;
     this.zoomHold = 0;
     this.zoomAutoReturn = false;
@@ -1322,10 +1585,13 @@ export class GameApp {
     this.sim = new GameSim({
       map: rawMap,
       playerBlueprint: this.blueprint,
+      ...(this.playerGarage && this.playerGarage.length > 0 ? { playerGarage: this.playerGarage } : {}),
       enemyBlueprint: this.enemyBlueprint,
       deterministic: this.onlineMode,
       ...(this.onlineMode || !this.teamOptions ? {} : { team: this.teamOptions }),
     });
+    // 主界面自动瞄准设置：单机 / 人机对战中由玩家本地 AI 辅助，联机保持确定性
+    if (!this.onlineMode) this.sim.setPlayerAutoAim(this.autoAimEnabled);
     // 有效地图 = 原地图 + 双方基地城墙体（底图渲染 / 碰撞 / 弹道统一口径）
     this.map = this.sim.map;
     this.mapBackdrop = null;
@@ -1343,7 +1609,8 @@ export class GameApp {
     this.profileSelect.value = this.blueprint.profile;
     this.afterUnitRebuilt();
     // 进入战场：双方停机坪播放「加入战斗」部署序列 + 顶部 ENGAGE 横幅
-    this.triggerDeployFx();
+    // 车库选择栏预览模式先不播放，等玩家确认车库后再部署
+    if (!this.previewMode) this.triggerDeployFx();
     this.syncBattleMusicForMap();
   }
 
@@ -1409,14 +1676,19 @@ export class GameApp {
   private afterUnitRebuilt(): void {
     this.finaleShown = false;
     this.finaleAt = 0;
-    // 切图 / 重置 / 换装后视角回到默认 1.0×
-    this.zoom = 1;
-    this.targetZoom = 1;
+    this.battleResultReported = false;
+    // 切图 / 重置 / 换装后视角回到默认视野（手机竖屏自动拉远）
+    const defaultZoom = this.defaultCameraZoom();
+    this.zoom = defaultZoom;
+    this.targetZoom = defaultZoom;
     this.zoomIdle = 0;
     this.zoomHold = 0;
     this.stopZoomAnimation();
     this.zoomAutoReturn = false;
     this.wheelAccum = 0;
+    this.touchTurretTurn = 0;
+    this.touchTurretAimAngle = null;
+    this.touchTurretAimActive = false;
     this.playerWasAlive = true;
     this.respawnCam = null;
     this.sparks = [];
@@ -1425,6 +1697,7 @@ export class GameApp {
     this.starAscensions = [];
     this.spawnSequences = [];
     this.spawnBanner = null;
+    this.battleNotices = [];
     this.baseFx.reset();
     this.explosions = [];
     this.scorches = [];
@@ -1454,6 +1727,7 @@ export class GameApp {
       this.audio.chassis.stopAll(true);
       for (const id of WEAPON_ORDER) this.audio.weapon.resetWeapon(id);
       this.audio.turret.stopAll(true);
+      this.audio.charge.stopAll(true);
       this.audio.base.stopAll();
       this.audio.outcome.stopAll();
       this.audio.wall.stopAll();
@@ -1463,6 +1737,15 @@ export class GameApp {
       if (this.audioUnlocked) this.setupTurretVoices();
     }
     this.resetDetectorAudioTracking();
+    this.syncTouchDetectorUi();
+  }
+
+  /** 同步触屏探测器按键：安装并可用时显示「探测 / 视野」，被击毁或换装后隐藏 */
+  private syncTouchDetectorUi(): void {
+    if (!this.touchControls) return;
+    const detector = this.sim.player.detector;
+    const installed = Boolean(detector && isDetectorOperational(detector.state));
+    this.touchControls.setDetectorState(installed, this.detectorVisionOpen && installed);
   }
 
   /* ───────────────────────── 事件绑定 ───────────────────────── */
@@ -1471,9 +1754,11 @@ export class GameApp {
     window.addEventListener('keydown', this.onKeyDown, true);
     window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     window.addEventListener('pointerup', this.onWindowPointerUp);
     window.addEventListener('pointercancel', this.onWindowPointerCancel);
     window.addEventListener('pointerdown', this.onWindowPointerDown, true);
+    this.canvas.tabIndex = 0;
 
     this.canvas.addEventListener('pointermove', (ev) => {
       const rect = this.canvas.getBoundingClientRect();
@@ -1483,9 +1768,15 @@ export class GameApp {
     });
     this.canvas.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 && ev.button !== 2) return;
+      this.canvas.focus({ preventScroll: true });
       this.blurActiveControl();
       if (ev.button === 0) this.mouseDown = true;
       else this.chargeHeld = true;
+      if (ev.pointerType === 'touch') {
+        this.aimPointerId = ev.pointerId;
+        // 手指在画布上重新瞄准时，退出炮塔按键的相对瞄准模式
+        this.touchTurretAimActive = false;
+      }
       this.pointerInside = true;
       const rect = this.canvas.getBoundingClientRect();
       this.mouseCss.x = ev.clientX - rect.left;
@@ -1493,6 +1784,14 @@ export class GameApp {
       this.ensureAudio();
       ev.preventDefault();
     });
+    // 触摸瞄准的手指抬起只结束自己的开火；虚拟摇杆 / 开火键由 TouchControls 独立维护
+    const releaseAim = (ev: PointerEvent): void => {
+      if (this.aimPointerId === null || ev.pointerId !== this.aimPointerId) return;
+      this.aimPointerId = null;
+      this.mouseDown = false;
+    };
+    this.canvas.addEventListener('pointerup', releaseAim);
+    this.canvas.addEventListener('pointercancel', releaseAim);
     this.canvas.addEventListener('pointerleave', () => {
       this.pointerInside = false;
     });
@@ -1507,15 +1806,11 @@ export class GameApp {
         if (!Number.isFinite(dy) || dy === 0) return;
         if (this.wheelAccum !== 0 && Math.sign(dy) !== Math.sign(this.wheelAccum)) this.wheelAccum = 0;
         this.wheelAccum = clamp(this.wheelAccum + dy, -CAMERA_WHEEL_THRESHOLD * 4, CAMERA_WHEEL_THRESHOLD * 4);
-        let steps = 0;
-        let dir = 0;
-        while (Math.abs(this.wheelAccum) >= CAMERA_WHEEL_THRESHOLD && steps < 4) {
-          dir = this.wheelAccum < 0 ? 1 : -1;
-          this.wheelAccum += dir * CAMERA_WHEEL_THRESHOLD;
-          steps += 1;
-        }
-        if (steps === 0) return;
-        this.adjustZoom(dir * steps);
+        // 每次滚轮事件最多缩放一档：触控板惯性 / 大 delta 事件不能一下甩到最大或最小
+        if (Math.abs(this.wheelAccum) < CAMERA_WHEEL_THRESHOLD) return;
+        const dir = this.wheelAccum < 0 ? 1 : -1;
+        this.wheelAccum = 0;
+        this.adjustZoom(dir);
       },
       { passive: false },
     );
@@ -1549,6 +1844,7 @@ export class GameApp {
         this.audio.chassis.stopAll(true);
         this.audio.weapon.stopAll(true);
         this.audio.turret.stopAll(true);
+        this.audio.charge.stopAll(true);
         this.audio.base.stopAll();
         this.audio.outcome.stopAll();
         this.audio.wall.stopAll();
@@ -1582,12 +1878,282 @@ export class GameApp {
       this.syncBattleMusicForMap();
       this.blurActiveControl();
     });
+
+    // 手机 / 平板：创建虚拟摇杆与战斗按键，否则进入战斗后无法移动。
+    // 玩家可在主界面设置中选择「自动 / 触屏 / 桌面」；自动模式同时检查 pointer 与 maxTouchPoints。
+    if (this.useTouchControls()) {
+      this.touchControls = new TouchControls(document.body, {
+        onIntent: (intent) => {
+          this.touchIntent = intent;
+        },
+        onFire: (held) => {
+          this.touchFireHeld = held;
+          if (held) this.ensureAudio();
+        },
+        onCharge: (held) => {
+          this.touchChargeHeld = held;
+          if (held) this.ensureAudio();
+        },
+        onDetector: (held) => {
+          this.touchDetectorHeld = held;
+          if (held) this.ensureAudio();
+        },
+        onDetectorVision: () => {
+          this.touchVisionRequested = true;
+          this.ensureAudio();
+        },
+        onTurretTurn: (direction) => {
+          this.touchTurretTurn = direction;
+          if (direction !== 0) this.ensureAudio();
+        },
+      });
+      this.syncTouchDetectorUi();
+    }
+
+    this.buildGameSettingsUi();
+  }
+
+  /** 主界面「移动端适配」：auto 自动检测 / touch 强制触屏 / desktop 强制桌面 */
+  private useTouchControls(): boolean {
+    const mode = this.controlSettings.mobileMode;
+    if (mode === 'touch') return true;
+    if (mode === 'desktop') return false;
+    const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return coarsePointer || navigator.maxTouchPoints > 0;
   }
 
   /** 面板控件操作后移除焦点，避免后续 WASD / 空格 被表单控件截获 */
   private blurActiveControl(): void {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body) active.blur();
+  }
+
+  /** 创建对局内 ESC 设置浮层（只在首次进入时创建，所有 GameApp 入口通用） */
+  private buildGameSettingsUi(): void {
+    if (this.settingsOverlay) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'game-settings-overlay';
+    overlay.hidden = true;
+    overlay.innerHTML = `
+      <div class="game-settings-panel" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+        <div class="gs-header">
+          <div><div class="gs-kicker">BATTLE SETTINGS</div><h2 id="gs-title">对局设置</h2></div>
+          <button type="button" class="gs-close" data-gs-close aria-label="关闭设置">×</button>
+        </div>
+        <div class="gs-body">
+          <div class="gs-meta"><span>战场</span><strong data-gs-map></strong></div>
+          <label class="gs-toggle">
+            <span><b>音效</b><small>引擎 / 武器 / 战斗音乐</small></span>
+            <input type="checkbox" data-gs-sound />
+          </label>
+          <label class="gs-toggle">
+            <span><b>自动瞄准</b><small>复用 AI 目标选择与提前量，玩家仍可驾驶 / 开火</small></span>
+            <input type="checkbox" data-gs-autoaim />
+          </label>
+          <p class="gs-note">按 <b>Esc</b> 可随时打开设置。退出会返回主界面；联机对局会由对手端 AI 接管你的坦克。</p>
+        </div>
+        <div class="gs-actions">
+          <button type="button" class="gs-btn gs-btn-primary" data-gs-resume>继续对局</button>
+          <button type="button" class="gs-btn gs-btn-danger" data-gs-exit>退出游戏（返回主界面）</button>
+        </div>
+      </div>`;
+    document.body.append(overlay);
+    this.settingsOverlay = overlay;
+
+    const badge = document.createElement('div');
+    badge.className = 'game-ai-takeover-badge';
+    badge.hidden = true;
+    badge.textContent = 'AI 接管中 · 按 Esc 可重新接管';
+    document.body.append(badge);
+    this.aiTakeoverBadge = badge;
+
+    const spectatorBar = document.createElement('div');
+    spectatorBar.className = 'game-spectator-bar';
+    spectatorBar.hidden = true;
+    spectatorBar.innerHTML =
+      '<span class="game-spectator-label">观战中</span>' +
+      '<span class="game-spectator-target" data-spectator-target>战场推进中</span>' +
+      '<button type="button" data-spectator-prev>上一视角</button>' +
+      '<button type="button" data-spectator-next>下一视角</button>';
+    document.body.append(spectatorBar);
+    this.spectatorBar = spectatorBar;
+    spectatorBar.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement;
+      if (target.closest('[data-spectator-prev]')) this.cycleSpectatorTarget(-1);
+      else if (target.closest('[data-spectator-next]')) this.cycleSpectatorTarget(1);
+    });
+
+    overlay.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement;
+      if (target === overlay || target.closest('[data-gs-close]')) {
+        this.closeGameSettings();
+        return;
+      }
+      if (target.closest('[data-gs-resume]')) {
+        if (this.playerAiTakeover) this.resumePlayerControl();
+        else this.closeGameSettings();
+        return;
+      }
+      if (target.closest('[data-gs-exit]')) this.exitGameToMainMenu();
+    });
+    overlay.querySelector<HTMLInputElement>('[data-gs-sound]')?.addEventListener('change', (ev) => {
+      const checked = (ev.target as HTMLInputElement).checked;
+      this.soundCheck.checked = checked;
+      this.soundCheck.dispatchEvent(new Event('change'));
+    });
+    overlay.querySelector<HTMLInputElement>('[data-gs-autoaim]')?.addEventListener('change', (ev) => {
+      const checked = (ev.target as HTMLInputElement).checked;
+      this.autoAimEnabled = checked;
+      this.sim.setPlayerAutoAim(checked);
+      savePlayerControls({ ...this.controlSettings, autoAim: checked });
+      this.refreshGameSettingsUi();
+    });
+  }
+
+  private refreshGameSettingsUi(): void {
+    const overlay = this.settingsOverlay;
+    if (!overlay) return;
+    const mapEl = overlay.querySelector<HTMLElement>('[data-gs-map]');
+    if (mapEl) mapEl.textContent = getMapMeta(this.biome).name;
+    const sound = overlay.querySelector<HTMLInputElement>('[data-gs-sound]');
+    if (sound) sound.checked = this.soundCheck.checked;
+    const autoAim = overlay.querySelector<HTMLInputElement>('[data-gs-autoaim]');
+    if (autoAim) {
+      autoAim.checked = this.autoAimEnabled || this.playerAiTakeover;
+      autoAim.disabled = this.playerAiTakeover || this.onlineMode;
+    }
+    const resume = overlay.querySelector<HTMLButtonElement>('[data-gs-resume]');
+    if (resume) resume.textContent = this.playerAiTakeover ? '重新接管坦克' : '继续对局';
+    const exit = overlay.querySelector<HTMLButtonElement>('[data-gs-exit]');
+    if (exit) exit.hidden = this.playerAiTakeover;
+    this.syncAiTakeoverBadge();
+  }
+
+  private openGameSettings(): void {
+    if (!this.settingsOverlay || this.settingsOpen) return;
+    this.settingsOpen = true;
+    this.settingsPausedBefore = this.paused;
+    this.paused = true;
+    this.pressed.clear();
+    this.mouseDown = false;
+    this.chargeHeld = false;
+    this.refreshGameSettingsUi();
+    this.settingsOverlay.hidden = false;
+    // 按 Esc 打开设置时明确呼出系统鼠标指针，便于点击设置项
+    this.setAltCursor(true);
+    this.settingsOverlay.querySelector<HTMLButtonElement>('[data-gs-resume]')?.focus();
+  }
+
+  private closeGameSettings(): void {
+    if (!this.settingsOpen) return;
+    this.settingsOpen = false;
+    if (this.settingsOverlay) this.settingsOverlay.hidden = true;
+    this.paused = this.settingsPausedBefore;
+    this.setAltCursor(false);
+    this.canvas.focus({ preventScroll: true });
+    this.refreshGameSettingsUi();
+  }
+
+  private toggleGameSettings(): void {
+    if (this.settingsOpen) this.closeGameSettings();
+    else this.openGameSettings();
+  }
+
+  /** 退出游戏：直接回主界面；联机对局由对端 AI 接管本机坦克 */
+  private exitGameToMainMenu(): void {
+    // 先让对端收到 bye，避免它停留在等待输入状态
+    void this.online?.destroy();
+    this.online = null;
+    if (window.parent !== window) {
+      const target = window.location.origin === 'null' ? '*' : window.location.origin;
+      window.parent.postMessage({ type: 'ta-battle-exit' }, target);
+      return;
+    }
+    const local = document.body.dataset.local === '1' || new URLSearchParams(window.location.search).get('local') === '1';
+    window.location.href = local ? './local.html' : './menu.html';
+  }
+
+  /** 玩家所有车库坦克耗尽后进入观战：镜头跟随仍在场的友军 / 敌方单位 */
+  private maybeEnterSpectator(): void {
+    if (this.spectatorActive || this.sim.player.alive || !this.sim.playerEliminated) return;
+    this.spectatorActive = true;
+    this.spectatorTargetKey = null;
+    this.respawnCam = null;
+    this.playerWasAlive = false;
+    this.paused = false;
+    this.viewAngle = 0;
+    this.detectorVisionOpen = false;
+    if (this.spectatorBar) this.spectatorBar.hidden = false;
+    this.updateSpectatorTarget();
+    this.showBuildNotice('观战模式 · 所有可用坦克已耗尽');
+  }
+
+  private exitSpectator(): void {
+    this.spectatorActive = false;
+    this.spectatorTargetKey = null;
+    if (this.spectatorBar) this.spectatorBar.hidden = true;
+  }
+
+  /** 观战目标：优先当前目标，否则取任意存活友军 / 敌方单位 */
+  private spectatorFocus(): { x: number; y: number } {
+    const candidates = this.sim.units.filter((unit) => unit.tank.alive && !unit.isPlayer);
+    let target = candidates.find((unit) => unit.key === this.spectatorTargetKey);
+    if (!target && candidates.length > 0) {
+      target = candidates[0];
+      this.spectatorTargetKey = target.key;
+      this.updateSpectatorTarget();
+    }
+    return target ? { x: target.sim.x, y: target.sim.y } : this.sim.baseBattle.getSpawn('player');
+  }
+
+  private updateSpectatorTarget(): void {
+    if (!this.spectatorBar) return;
+    const target = this.sim.units.find((unit) => unit.key === this.spectatorTargetKey && unit.tank.alive);
+    const label = this.spectatorBar.querySelector<HTMLElement>('[data-spectator-target]');
+    if (label) {
+      label.textContent = target
+        ? `${target.side === 'player' ? '友军' : '敌方'}坦克`
+        : '战场推进中';
+    }
+  }
+
+  private cycleSpectatorTarget(direction: number): void {
+    const candidates = this.sim.units.filter((unit) => unit.tank.alive && !unit.isPlayer);
+    if (candidates.length === 0) return;
+    const current = candidates.findIndex((unit) => unit.key === this.spectatorTargetKey);
+    const next = (Math.max(0, current) + direction + candidates.length) % candidates.length;
+    this.spectatorTargetKey = candidates[next]?.key ?? null;
+    this.updateSpectatorTarget();
+  }
+
+  /** 退出游戏：不结束对局，把本机玩家交给 AI，继续观战；按 Esc 可重新接管 */
+  private enterAiTakeover(): void {
+    this.sim.setPlayerAutopilot(true);
+    this.playerAiTakeover = true;
+    this.settingsOpen = false;
+    if (this.settingsOverlay) this.settingsOverlay.hidden = true;
+    this.paused = false;
+    this.pressed.clear();
+    this.mouseDown = false;
+    this.chargeHeld = false;
+    this.setAltCursor(false);
+    this.syncAiTakeoverBadge();
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  private resumePlayerControl(): void {
+    this.sim.setPlayerAutopilot(false);
+    this.playerAiTakeover = false;
+    this.settingsOpen = false;
+    if (this.settingsOverlay) this.settingsOverlay.hidden = true;
+    this.paused = false;
+    this.setAltCursor(false);
+    this.syncAiTakeoverBadge();
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  private syncAiTakeoverBadge(): void {
+    if (this.aiTakeoverBadge) this.aiTakeoverBadge.hidden = !this.playerAiTakeover;
   }
 
   private readonly onWindowPointerDown = (): void => {
@@ -1597,12 +2163,21 @@ export class GameApp {
 
   private readonly onWindowPointerUp = (ev: PointerEvent): void => {
     if (!this.active) return;
-    if (ev.button === 0) this.mouseDown = false;
-    if (ev.button === 2) this.chargeHeld = false;
+    // 鼠标只处理自己的按键；触摸瞄准只清对应触点，避免抬起摇杆手指时打断开火键
+    if (ev.pointerType === 'mouse') {
+      if (ev.button === 0) this.mouseDown = false;
+      if (ev.button === 2) this.chargeHeld = false;
+      return;
+    }
+    if (this.aimPointerId !== null && ev.pointerId === this.aimPointerId) {
+      this.aimPointerId = null;
+      this.mouseDown = false;
+    }
   };
 
   private readonly onWindowPointerCancel = (): void => {
     if (!this.active) return;
+    this.aimPointerId = null;
     this.mouseDown = false;
     this.chargeHeld = false;
   };
@@ -1618,7 +2193,14 @@ export class GameApp {
     this.pressed.clear();
     this.mouseDown = false;
     this.chargeHeld = false;
+    this.touchControls?.reset();
+    this.clearTouchInputs();
     this.setAltCursor(false);
+  };
+
+  /** 标签页切到后台 / 回到前台：暂停模拟、键盘与音频，避免多个标签页同时发声 */
+  private readonly onVisibilityChange = (): void => {
+    this.setActive(!document.hidden);
   };
 
   private readonly onKeyDown = (ev: KeyboardEvent): void => {
@@ -1628,13 +2210,28 @@ export class GameApp {
       ev.preventDefault();
       return;
     }
+    const code = resolveKeyboardCode(ev);
+    if (!code) return;
+    if (code === 'Escape') {
+      ev.preventDefault();
+      this.toggleGameSettings();
+      return;
+    }
+    if (this.settingsOpen) return;
+    if (this.spectatorActive) {
+      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Tab') {
+        ev.preventDefault();
+        this.cycleSpectatorTarget(code === 'ArrowLeft' ? -1 : 1);
+        return;
+      }
+    }
     if (isEditableTarget(ev.target)) return;
-    if (ev.code === 'Space' || ev.code.startsWith('Arrow')) ev.preventDefault();
-    this.pressed.add(ev.code);
+    if (code === 'Space' || code.startsWith('Arrow')) ev.preventDefault();
+    this.pressed.add(code);
     this.ensureAudio();
     if (ev.repeat) return;
-    if (ev.code === 'KeyR') void this.resetBattleWithFeedback();
-    else if (ev.code === 'KeyP') this.togglePause();
+    if (code === 'KeyR') void this.resetBattleWithFeedback();
+    else if (code === 'KeyP') this.togglePause();
   };
 
   private readonly onKeyUp = (ev: KeyboardEvent): void => {
@@ -1644,12 +2241,21 @@ export class GameApp {
       ev.preventDefault();
       return;
     }
-    this.pressed.delete(ev.code);
+    const code = resolveKeyboardCode(ev);
+    if (code) this.pressed.delete(code);
   };
 
   private resetBattle(): void {
     if (this.online) return;
+    this.exitSpectator();
     this.sim.reset();
+    this.battleEngaged = false;
+    if (this.battleMusic) {
+      this.battleMusic.pause();
+      this.battleMusic.currentTime = 0;
+    }
+    // 重置后回到“未交火”状态：恢复地图环境音，等下一次开火再切战斗音乐
+    this.syncMapMusic();
     // 探测视野是战斗中的临时查看状态，重开时自动关闭
     this.detectorVisionOpen = false;
     this.detectorVisionKeyHeld = false;
@@ -1696,6 +2302,7 @@ export class GameApp {
       audio.chassis.unlock(),
       audio.weapon.unlock(),
       audio.turret.unlock(),
+      audio.charge.unlock(),
       audio.base.unlock(),
       audio.outcome.unlock(),
       audio.wall.unlock(),
@@ -1721,43 +2328,52 @@ export class GameApp {
         chassis: new ChassisAudioEngine(),
         weapon: new WeaponAudioPlayer(),
         turret: new TurretAudioPlayer(),
+        charge: new ChargeAudioPlayer(),
         base: new BaseDefenseAudioPlayer(),
         outcome: new OutcomeAudioPlayer(),
         wall: new WallAudioPlayer(),
         tankCombat: new TankCombatAudioPlayer(),
         star: new StarAudioPlayer(),
         detector: new DetectorAudioPlayer(),
-        mapMusic: new MapMusicPlayer({ volume: 0.42 }),
+        mapMusic: new MapMusicPlayer({ volume: 0.28 }),
       };
     }
     return this.audio;
   }
 
+  /**
+   * 各播放器都拥有独立的 AudioContext，浏览器最终会把它们直接相加输出；
+   * 底盘 / 武器 / 音乐同时发声时若接近满刻度，会削波成刺耳的破音。
+   * 这里统一留出明显的混音余量，保证多路叠加仍有足够动态空间。
+   */
   private applyMasterVolumes(): void {
     if (!this.audio) return;
     const volume = this.soundEnabled ? 1 : 0;
-    this.audio.chassis.setMasterVolume(0.8 * volume);
-    this.audio.weapon.setMasterVolume(0.85 * volume);
-    this.audio.turret.setMasterVolume(0.85 * volume);
-    this.audio.base.setMasterVolume(0.85 * volume);
-    this.audio.outcome.setMasterVolume(OUTCOME_GAME_MIX.masterVolume * volume);
-    this.audio.wall.setMasterVolume(0.85 * volume);
-    this.audio.tankCombat.setMasterVolume(0.85 * volume);
-    this.audio.star.setMasterVolume(0.82 * volume);
-    this.audio.detector.setMasterVolume(0.78 * volume);
-    this.audio.mapMusic.setVolume(0.42 * volume);
-    if (this.battleMusic) this.battleMusic.volume = clamp(0.5 * volume, 0, 1);
+    this.audio.chassis.setMasterVolume(0.48 * volume);
+    this.audio.weapon.setMasterVolume(0.62 * volume);
+    this.audio.turret.setMasterVolume(0.55 * volume);
+    this.audio.charge.setMasterVolume(0.52 * volume);
+    this.audio.base.setMasterVolume(0.45 * volume);
+    this.audio.outcome.setMasterVolume(OUTCOME_GAME_MIX.masterVolume * 0.7 * volume);
+    this.audio.wall.setMasterVolume(0.6 * volume);
+    this.audio.tankCombat.setMasterVolume(0.62 * volume);
+    this.audio.star.setMasterVolume(0.5 * volume);
+    this.audio.detector.setMasterVolume(0.45 * volume);
+    this.audio.mapMusic.setVolume(0.28 * volume);
+    if (this.battleMusic) this.battleMusic.volume = clamp(0.3 * volume, 0, 1);
   }
 
   /** 同步地图环境音乐：音效开启且已解锁且未选战斗音乐时播放当前地图曲目（切图自动淡入淡出） */
   private syncMapMusic(): void {
     const audio = this.audio;
     if (!audio || !this.audioUnlocked) return;
-    if (!this.soundEnabled || this.battleTrackId) {
-      audio.mapMusic.stop();
+    // 交火前继续播放地图环境音；首次交火后才让战斗音乐接管
+    if (!this.soundEnabled || (this.battleTrackId && this.battleEngaged)) {
+      // 交火瞬间让环境音乐快速淡出，避免和战斗音乐交叉重叠成“杂音”
+      audio.mapMusic.stop(this.battleEngaged ? 0.06 : 0.25);
       return;
     }
-    audio.mapMusic.setVolume(0.42);
+    audio.mapMusic.setVolume(0.28);
     void audio.mapMusic.play(this.biome).catch(() => {
       // 环境音乐加载失败不影响游戏运行
     });
@@ -1770,7 +2386,7 @@ export class GameApp {
       const el = new Audio();
       el.loop = true;
       el.preload = 'auto';
-      el.volume = this.soundEnabled ? 0.5 : 0;
+      el.volume = this.soundEnabled ? 0.34 : 0;
       this.battleMusic = el;
     }
     if (this.battleTrackSrcId !== this.battleTrackId) {
@@ -1793,8 +2409,8 @@ export class GameApp {
       return;
     }
     this.battleTrackId = id;
-    // 首次进入战场时用户尚未交互：只记录曲目，等音频解锁后再加载资源并播放
-    if (!this.audioUnlocked || !this.soundEnabled) {
+    // 首次进入战场 / 车库阶段尚未交火：只记录曲目，等第一次开火后再播放
+    if (!this.audioUnlocked || !this.soundEnabled || !this.battleEngaged) {
       this.syncMapMusic();
       return;
     }
@@ -1807,7 +2423,7 @@ export class GameApp {
     this.syncMapMusic();
   }
 
-  /** 同步战斗音乐：音效开启且已解锁时，若已选曲目则播放 */
+  /** 同步战斗音乐：首次交火后才启动，避免开场阶段与加载 / 车库 / 环境音叠加 */
   private syncBattleMusic(): void {
     if (!this.audioUnlocked) return;
     if (!this.soundEnabled) {
@@ -1815,9 +2431,22 @@ export class GameApp {
       return;
     }
     if (!this.battleTrackId) return;
+    if (!this.battleEngaged) {
+      this.battleMusic?.pause();
+      return;
+    }
     this.ensureBattleMusicSource();
     this.applyMasterVolumes();
+    this.syncMapMusic();
     void this.battleMusic?.play().catch(() => {});
+  }
+
+  /** 首次开火（玩家 / 敌方 / 基地炮塔）时标记交火，并启动战斗音乐 */
+  private markBattleEngaged(): void {
+    if (this.battleEngaged) return;
+    this.battleEngaged = true;
+    this.syncMapMusic();
+    this.syncBattleMusic();
   }
 
   private voiceKey(slotIndex: number): string {
@@ -1853,6 +2482,10 @@ export class GameApp {
 
     if (this.paused || !player.alive || this.sim.baseBattle.isOver) {
       audio.chassis.setDrive(chassisId, false, { running: false });
+      audio.charge.stopAll(true);
+      this.chargeAudioWeapon = null;
+      this.chargeAudioReady = false;
+      this.chargeAudioCooling = false;
       for (const turret of player.turrets) {
         if (turret.weapon) audio.weapon.setTriggerHeld(turret.weapon.id, false);
         if (turret.turretSpec) audio.turret.setTargetOmega(this.voiceKey(turret.slotIndex), 0);
@@ -1870,7 +2503,12 @@ export class GameApp {
       coreSpec: player.blueprint.coreSpec,
       armorLevel: player.armorLevel,
     };
-    audio.chassis.setDrive(chassisId, true, motion);
+    // 静止时不保持引擎怠速循环：进入对局 / 停下后不再持续播放低频底噪。
+    const chassisAudible =
+      Math.abs(motion.throttle) > 0.01 ||
+      Math.abs(motion.speed) > 0.02 ||
+      Math.abs(motion.turn) > 0.02;
+    audio.chassis.setDrive(chassisId, chassisAudible, motion);
     if (shiftStarted) {
       // 反向换挡：动力源卸扭下沉 → 传动接合回弹（与顿挫物理/视觉同一拍）
       audio.chassis.trigger(chassisId, 'shift', reverseShift?.command ?? 1, motion);
@@ -1885,6 +2523,35 @@ export class GameApp {
         audio.weapon.setTriggerHeld(turret.weapon.id, fireHeld);
       }
     }
+    this.updateChargeAudio(player);
+  }
+
+  /** 平台蓄力音效：开始 / 随进度变调 / 满蓄提示 / 冷却结束泄压 */
+  private updateChargeAudio(player: TankRuntime): void {
+    const audio = this.audio;
+    if (!audio) return;
+    const weaponTurret = player.turrets.find((t) => t.weapon && getTurretChargeSpec(t.weaponId));
+    const progress = player.chargeDuration > 0 ? clamp(player.charge / player.chargeDuration, 0, 1) : 0;
+    if (player.chargeActive && weaponTurret?.weapon) {
+      if (this.chargeAudioWeapon !== weaponTurret.weapon.id) {
+        audio.charge.startCharge('player-charge', weaponTurret.weapon.id);
+        this.chargeAudioWeapon = weaponTurret.weapon.id;
+        this.chargeAudioReady = false;
+      }
+      audio.charge.updateCharge('player-charge', progress);
+      if (progress >= 1 - 1e-6 && !this.chargeAudioReady) {
+        audio.charge.playReady('player-charge', weaponTurret.weapon.id);
+        this.chargeAudioReady = true;
+      }
+    } else if (this.chargeAudioWeapon) {
+      audio.charge.stopCharge('player-charge', true);
+      this.chargeAudioWeapon = null;
+      this.chargeAudioReady = false;
+    }
+    if (this.chargeAudioCooling && player.chargeCooldown <= 0 && player.chargeAmmo > 0) {
+      audio.charge.playRecharged('player-charge');
+    }
+    this.chargeAudioCooling = player.chargeCooldown > 0;
   }
 
   private detectorAudioStateOf(key: TankKey): { phase: DetectorPhase; contactCount: number; lastScanAt: number; locked: boolean } {
@@ -1964,6 +2631,20 @@ export class GameApp {
 
   private readonly tick = (now: number): void => {
     if (!this.active) return;
+    try {
+      this.tickFrame(now);
+    } catch (error) {
+      // 单帧异常（如某个浏览器专属绘制/音频 API 失败）不应终止整场战斗循环，
+      // 否则贴图会永久停在最后一帧；记录一次后继续尝试下一帧。
+      if (!this.tickErrorLogged) {
+        this.tickErrorLogged = true;
+        console.error('[GameApp] 战斗循环异常，已跳过本帧以保持画面响应', error);
+      }
+    }
+    if (this.active) this.rafId = requestAnimationFrame(this.tick);
+  };
+
+  private readonly tickFrame = (now: number): void => {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
     const dt = clamp(rawDt, 0, 0.05);
@@ -1971,19 +2652,21 @@ export class GameApp {
     // 帧率不足时自动降低渲染分辨率（画布尺寸由 ResizeObserver 维护，不再每帧读取布局）
     this.adaptRenderQuality(dt);
 
-    const intent = resolveChassisIntent(this.pressed, this.bindings, 'wasd');
+    const intent = this.touchIntent ?? resolveChassisIntent(this.pressed, this.bindings, this.controlSettings.hullMode);
     this.lastIntent = intent;
-    const fireHeld = this.mouseDown || this.pressed.has(this.bindings.fire);
-    // 蓄力键：右键（鼠标）或 C（键盘），与普通开火键相互独立
-    const chargeHeld = this.chargeHeld || this.pressed.has('KeyC');
+    const fireHeld = this.mouseDown || this.touchFireHeld || this.pressed.has(this.bindings.fire);
+    // 蓄力键：右键（鼠标）/ C（键盘）/ 触屏蓄力键，与普通开火键相互独立
+    const chargeHeld = this.chargeHeld || this.touchChargeHeld || this.pressed.has('KeyC');
     // 探测器键统一走操控方案绑定（默认 F，可在操控展示台改键）；留空表示未绑定
     const detectorKey = this.bindings.detector;
-    const detectorHeld = detectorKey !== '' && this.pressed.has(detectorKey);
+    const detectorHeld = (detectorKey !== '' && this.pressed.has(detectorKey)) || this.touchDetectorHeld;
     // 探测视野键（默认 V）：按一下打开 / 再按一下关闭；无探测器或阵亡时自动关闭
     const detectorVisionKey = this.bindings.detectorVision;
     const detectorVisionHeld = detectorVisionKey !== '' && this.pressed.has(detectorVisionKey);
+    const touchVisionRequested = this.touchVisionRequested;
+    this.touchVisionRequested = false;
     const detectorVisionWasOpen = this.detectorVisionOpen;
-    if (detectorVisionHeld && !this.detectorVisionKeyHeld && !this.paused) {
+    if (((detectorVisionHeld && !this.detectorVisionKeyHeld) || touchVisionRequested) && !this.paused) {
       if (this.sim.player.alive && this.sim.player.detector) {
         this.detectorVisionOpen = !this.detectorVisionOpen;
       }
@@ -2004,8 +2687,24 @@ export class GameApp {
     }
 
     if (!this.paused) {
+      // 触屏炮塔转向：按住双箭头键时维护一个相对瞄准角，再用远点驱动炮塔方向机
+      if (this.touchTurretTurn !== 0 && this.sim.player.alive) {
+        if (this.touchTurretAimAngle === null) {
+          this.touchTurretAimAngle = this.sim.playerSim.turrets[0]?.angle ?? this.sim.playerSim.hullAngle;
+        }
+        this.touchTurretAimAngle += this.touchTurretTurn * TOUCH_TURRET_TURN_SPEED * dt;
+        this.touchTurretAimActive = true;
+      }
       this.refreshMouseWorld();
-      const mouseAim = this.pointerInside ? { x: this.mouseWorld.x, y: this.mouseWorld.y } : null;
+      let mouseAim = this.pointerInside ? { x: this.mouseWorld.x, y: this.mouseWorld.y } : null;
+      if (this.touchTurretAimActive && this.touchTurretAimAngle !== null) {
+        const ps = this.sim.playerSim;
+        const reach = 12;
+        mouseAim = {
+          x: ps.x + Math.cos(this.touchTurretAimAngle) * reach,
+          y: ps.y + Math.sin(this.touchTurretAimAngle) * reach,
+        };
+      }
       if (this.online) {
         this.online.tick(dt, {
           intent,
@@ -2028,6 +2727,8 @@ export class GameApp {
         this.stepEffects(dt);
       }
     }
+    // 玩家车库耗尽后进入观战，继续观看剩余的友军 / 敌方 AI 对战
+    this.maybeEnterSpectator();
     // 镜头与视角缩放（暂停时也允许平滑缩放 / 回到默认视野）
     this.updateCamera(dt, intent, fireHeld, detectorHeld);
     // 视角逐档旋转后重新换算鼠标世界坐标，保证准星始终贴住鼠标并随地图一起旋转
@@ -2043,11 +2744,10 @@ export class GameApp {
     this.uiAccum += dt;
     if (this.uiAccum >= 0.25) {
       this.uiAccum = 0;
+      this.syncTouchDetectorUi();
       // 调试读数面板默认隐藏：不可见时跳过整段长文本构建，省下每帧 GC 压力
       if (this.readoutEl.offsetParent !== null) this.updateReadout();
     }
-
-    this.rafId = requestAnimationFrame(this.tick);
   };
 
   /** 帧率过低时逐档降低渲染倍率（最低 0.75×），恢复流畅后逐档回到 1× */
@@ -2068,7 +2768,12 @@ export class GameApp {
     const rect = this.canvas.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect.width));
     const h = Math.max(240, Math.floor(rect.height));
-    const baseDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const handleTouch = (): boolean =>
+      (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+      navigator.maxTouchPoints > 0;
+    // 移动设备像素密度虽高，但 GPU 填充率有限：上限压到 1.75，兼顾清晰度与帧率
+    const dprCap = handleTouch() ? 1.75 : 2;
+    const baseDpr = Math.min(dprCap, Math.max(1, window.devicePixelRatio || 1));
     const dpr = Math.max(0.75, baseDpr * this.renderQuality);
     if (!force && w === this.viewW && h === this.viewH && Math.abs(dpr - this.dpr) < 1e-3) return;
     this.dpr = dpr;
@@ -2082,6 +2787,109 @@ export class GameApp {
     }
     // 小地图与大地图同步（视野尺寸随缩放变化）
     this.syncMinimapViewport();
+  }
+
+  /**
+   * 预渲染高频战斗动画精灵：坦克底盘 / 基地 / 爆炸序列在加载阶段一次性烘焙，
+   * 交火时只做 drawImage，避免每帧重复执行数百条 Canvas 路径。
+   */
+  private prewarmBattleSprites(): void {
+    const wheelFrames = 12;
+    for (const unit of this.sim.units) {
+      const tank = unit.tank;
+      // 探测器直接烘进车体贴图：随车体固定，不再出现“探测器单独飞出/随瞄准线摆动”
+      const detectorKinds: Array<'' | DetectorKind> = tank.detector ? ['', tank.detector.kind] : [''];
+      for (const detectorKind of detectorKinds) {
+        const key = this.chassisSpriteKey(tank, detectorKind);
+        if (this.chassisSpriteCache.has(`${key}|0`)) continue;
+        for (let frame = 0; frame < wheelFrames; frame += 1) {
+          const sprite = renderChassisCanvas(tank.model.id, {
+            pixelSize: CHASSIS_MASTER_SIZE * 2,
+            armorLevel: tank.armorLevel,
+            coreSpec: tank.blueprint.coreSpec,
+            mountType: tank.blueprint.mountType,
+            wheelRotation: (frame / wheelFrames) * Math.PI * 2,
+            includePlatform: false,
+          });
+          if (detectorKind) {
+            const spriteCtx = sprite.getContext('2d');
+            if (spriteCtx) {
+              paintDetectorOnPlatform(spriteCtx, tank.model.id, detectorKind, {
+                centerX: CHASSIS_MASTER_SIZE,
+                centerY: CHASSIS_MASTER_SIZE,
+                scale: 2,
+                rotation: 0,
+                platformRotation: 0,
+                glow: 0.8,
+              });
+            }
+          }
+          this.chassisSpriteCache.set(`${key}|${frame}`, sprite);
+        }
+      }
+      const platformKey = `${tank.model.id}|${tank.blueprint.mountType ?? 'universal'}`;
+      if (!this.platformSpriteCache.has(platformKey)) {
+        this.platformSpriteCache.set(
+          platformKey,
+          renderTurretPlatformCanvas(tank.model.id, {
+            pixelSize: CHASSIS_MASTER_SIZE * 2,
+            mountType: tank.blueprint.mountType,
+            platformRotation: 0,
+          }),
+        );
+      }
+    }
+
+    for (const side of BASE_SIDES) {
+      for (let level = 0; level <= 4; level += 1) {
+        this.baseDeckSpriteCache.set(
+          `${side}|${level}`,
+          renderBaseCanvas(side, {
+            pixelSize: BASE_ART_MASTER_SIZE * 2,
+            layer: 'deck',
+            damageLevel: level as 0 | 1 | 2 | 3 | 4,
+            glowPulse: 0.5,
+          }),
+        );
+        if (level < 4) {
+          this.baseTurretSpriteCache.set(
+            `${side}|${level}`,
+            renderBaseCanvas(side, {
+              pixelSize: BASE_ART_MASTER_SIZE * 2,
+              layer: 'turret',
+              damageLevel: level as 0 | 1 | 2 | 3 | 4,
+              shadow: false,
+            }),
+          );
+        }
+      }
+    }
+
+    for (const side of ['player', 'enemy'] as const) {
+      for (let frame = 0; frame < EXPLOSION_ART_TOTAL_FRAMES; frame += 1) {
+        this.explosionSpriteCache.set(
+          `${side}|${frame}`,
+          renderExplosionCanvas({ frame, side, pixelSize: 256 }),
+        );
+      }
+    }
+  }
+
+  private chassisSpriteKey(tank: TankRuntime, detectorKind = ''): string {
+    return [
+      tank.model.id,
+      tank.armorLevel,
+      tank.blueprint.coreSpec ?? 0,
+      tank.blueprint.mountType ?? 'universal',
+      tank.cellsPerMaster.toFixed(4),
+      detectorKind,
+    ].join('|');
+  }
+
+  private wheelFrameIndex(rotation: number): number {
+    const tau = Math.PI * 2;
+    const normalized = ((rotation % tau) + tau) % tau;
+    return Math.min(11, Math.floor((normalized / tau) * 12));
   }
 
   /** 小地图视野与大地图同步：随滚轮缩放一起变化 */
@@ -2131,21 +2939,29 @@ export class GameApp {
   private updateCamera(dt: number, intent: ChassisIntent, fireHeld: boolean, detectorHeld: boolean): void {
     const ps = this.sim.playerSim;
     const playerDead = !this.sim.player.alive;
+    if (this.spectatorActive) this.respawnCam = null;
     // 阵亡瞬间启动直升机运镜；运镜期间相机完全由轨迹驱动，不跑普通跟随 / 缩放逻辑
-    if (this.playerWasAlive && playerDead) this.beginRespawnCamera();
+    if (!this.spectatorActive && this.playerWasAlive && playerDead) this.beginRespawnCamera();
     this.playerWasAlive = this.sim.player.alive;
     if (this.respawnCam) {
       this.stepRespawnCamera(dt);
       return;
     }
     // 读秒阶段（运镜结束后）：焦点稳定在基地停机坪；复活后焦点自然回到坦克
-    const focus = playerDead ? this.sim.baseBattle.getSpawn('player') : ps;
+    const focus = this.spectatorActive
+      ? this.spectatorFocus()
+      : playerDead
+        ? this.sim.baseBattle.getSpawn('player')
+        : ps;
     this.zoomHold = Math.max(0, this.zoomHold - dt);
+    const defaultZoom = this.defaultCameraZoom();
     const busy =
       intent.drive !== 0 ||
       intent.turn !== 0 ||
       fireHeld ||
       this.chargeHeld ||
+      this.touchChargeHeld ||
+      this.touchTurretTurn !== 0 ||
       detectorHeld ||
       Math.abs(ps.hullV) > 0.08 ||
       Math.abs(ps.hullOmega) > 0.03 ||
@@ -2160,12 +2976,12 @@ export class GameApp {
       this.zoomIdle = 0;
     } else if (this.zoomHold > 0) {
       this.zoomIdle = 0;
-    } else if (this.targetZoom > CAMERA_DEFAULT_ZOOM + 1e-4) {
-      // 只有放大超过默认视野时才自动回正；主动缩小看更远视野（< 1.0×）不回弹
+    } else if (this.targetZoom > defaultZoom + 1e-4) {
+      // 只有放大超过默认视野时才自动回正；主动缩小看更远视野不回弹
       this.zoomIdle += dt;
       if (this.zoomIdle >= CAMERA_AUTO_RETURN_DELAY) {
         this.zoomAutoReturn = true;
-        this.targetZoom = CAMERA_DEFAULT_ZOOM;
+        this.targetZoom = defaultZoom;
       }
     }
 
@@ -2187,8 +3003,8 @@ export class GameApp {
         this.zoomAnimating = false;
       }
     }
-    if (this.zoomAutoReturn && this.zoom <= CAMERA_DEFAULT_ZOOM + 0.0015) {
-      this.zoom = CAMERA_DEFAULT_ZOOM;
+    if (this.zoomAutoReturn && this.zoom <= defaultZoom + 0.0015) {
+      this.zoom = defaultZoom;
       this.zoomAutoReturn = false;
     }
     // 小地图与大地图共用同一缩放倍率
@@ -2201,20 +3017,32 @@ export class GameApp {
     this.cam.y = focus.y - viewCellsH / 2;
 
     // 视角方向：世界层旋转，让玩家车头始终指向屏幕上方；按 5° 档位逐档追赶，制造机械顿挫
-    if (!playerDead) {
+    if (!playerDead && !this.spectatorActive) {
       const targetViewAngle = this.viewAngleTarget();
       const angleDelta = Math.atan2(
         Math.sin(targetViewAngle - this.viewAngle),
         Math.cos(targetViewAngle - this.viewAngle),
       );
-      this.viewAngleHold = Math.max(0, this.viewAngleHold - dt);
-      if (Math.abs(angleDelta) <= 1e-4) {
-        this.viewAngle = targetViewAngle;
-        this.viewAngleHold = 0;
-      } else if (this.viewAngleHold <= 0) {
-        const step = Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), VIEW_ANGLE_STEP);
-        this.viewAngle += step;
-        this.viewAngleHold = VIEW_ANGLE_HOLD;
+      if (this.touchControls) {
+        // 触屏端单独走「平滑限速跟随」：不做 5° 瞬间跳档，并把角速度压到桌面端的约 60%
+        if (Math.abs(angleDelta) <= 1e-4) {
+          this.viewAngle = targetViewAngle;
+        } else {
+          const maxStep = TOUCH_VIEW_ANGLE_SPEED * dt;
+          const follow = 1 - Math.exp(-dt * 9);
+          const wanted = angleDelta * follow;
+          this.viewAngle += Math.min(Math.max(wanted, -maxStep), maxStep);
+        }
+      } else {
+        this.viewAngleHold = Math.max(0, this.viewAngleHold - dt);
+        if (Math.abs(angleDelta) <= 1e-4) {
+          this.viewAngle = targetViewAngle;
+          this.viewAngleHold = 0;
+        } else if (this.viewAngleHold <= 0) {
+          const step = Math.sign(angleDelta) * Math.min(Math.abs(angleDelta), VIEW_ANGLE_STEP);
+          this.viewAngle += step;
+          this.viewAngleHold = VIEW_ANGLE_HOLD;
+        }
       }
     }
   }
@@ -2329,6 +3157,10 @@ export class GameApp {
 
   private handleEvents(events: SimEvent[]): void {
     for (const ev of events) {
+      // 第一次开火（玩家 / 敌方 / 基地炮塔）才算交火，战斗音乐从这时开始播
+      if (ev.type === 'shot' || ev.type === 'chargeRelease' || ev.type === 'baseShot') {
+        this.markBattleEngaged();
+      }
       switch (ev.type) {
         case 'shot':
           this.sparks.push({ x: ev.x, y: ev.y, age: 0, life: 0.09, color: '#fef08a', size: 5 });
@@ -2357,6 +3189,9 @@ export class GameApp {
             // 齐射释放：保留轻量金色火星与短促镜头冲击（真实炮口火光由 chargeArt 负责）
             this.sparks.push({ x: ev.x, y: ev.y, age: 0, life: 0.16, color: '#fbbf24', size: 9 });
             this.addCamShake(0.06 + Math.min(0.1, ev.shots * 0.015), 0.16);
+            if (this.audio && this.audioUnlocked && this.soundEnabled) {
+              this.audio.charge.playRelease('player-charge', ev.weaponId, ev.shots, 0.9);
+            }
           }
           break;
         }
@@ -2553,7 +3388,7 @@ export class GameApp {
             centerX: turretPlacement.center.x,
             centerY: turretPlacement.center.y,
           });
-          if (this.sideOf(ev.target) === 'enemy') {
+          if (ev.byPlayer) {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyedNow));
           }
           if (ev.damage > 0) {
@@ -2614,8 +3449,8 @@ export class GameApp {
           const attackerSim = this.sideOf(ev.target) === 'enemy' ? this.sim.playerSim : this.sim.enemySim;
           const incomingAngle = Math.atan2(ev.y - attackerSim.y, ev.x - attackerSim.x);
           this.spawnHitFeedback(hitImpactKindFor(ev.penetrated, ev.blocked), ev.x, ev.y, incomingAngle, ev.target, penetrated);
-          if (this.sideOf(ev.target) === 'enemy') {
-            // 玩家炮弹命中敌方坦克：准星处弹出命中标记（击毁 > 击穿 > 未击穿）
+          if (ev.byPlayer) {
+            // 仅玩家自己的炮弹命中敌方坦克时，准星才弹出命中标记（队友 AI 不触发）
             this.spawnHitMarker(hitMarkerKindFor(penetrated, ev.hpAfter <= 0));
           }
           if (penetrated) {
@@ -2723,7 +3558,7 @@ export class GameApp {
             age: 0,
             life: hitImpactLife(detImpactKind),
           });
-          if (this.sideOf(ev.target) === 'enemy') {
+          if (ev.byPlayer) {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyed));
           }
           if (ev.damage > 0) {
@@ -2793,29 +3628,77 @@ export class GameApp {
           }
           break;
         }
-        case 'respawn':
-          // 复活美术：停机坪 8 帧复活序列 + （玩家）顶部 REDEPLOY 横幅
-          this.spawnSequences.push({
-            kind: 'respawn',
-            side: this.sideOf(ev.owner),
-            x: ev.x,
-            y: ev.y,
-            age: 0,
-            life: SPAWN_FEEDBACK.respawnSequenceLife,
-          });
-          if (this.sideOf(ev.owner) === 'player') {
-            this.spawnBanner = { kind: 'respawn', age: 0, life: SPAWN_FEEDBACK.respawnBannerLife };
+        case 'garageChoiceRequired': {
+          // 玩家阵亡后暂停战场，交给页面弹出「选择下一台车库坦克」界面。
+          this.paused = true;
+          const choose = (index: number): void => {
+            this.sim.choosePlayerGarageTank(index);
+            this.paused = false;
+          };
+          if (this.onGarageRespawnSelect) {
+            this.onGarageRespawnSelect({ available: ev.available, total: ev.total }, choose);
+          } else {
+            choose(0);
           }
-          this.floats.push({
-            x: ev.x,
-            y: ev.y - 1.5,
-            text: this.sideOf(ev.owner) === 'player' ? '玩家已重生' : '敌方已重生',
-            color: '#34d399',
-            age: 0,
-            life: 1.1,
-            big: false,
-          });
           break;
+        }
+        case 'respawn': {
+          // 复活 / 车库补车：只有本人播放停机坪复活序列；
+          // 联机对手与人机 AI 一律只在右上角显示提醒卡 + 音效，不绘制复活序列。
+          const garageDeploy = ev.garageIndex !== undefined;
+          const selfRespawn = ev.owner === 'player';
+          const isAllyRespawn = !selfRespawn && this.sideOf(ev.owner) === 'player';
+          const noticeOnly = !selfRespawn;
+          if (selfRespawn) {
+            this.spawnSequences.push({
+              kind: 'respawn',
+              side: this.sideOf(ev.owner),
+              x: ev.x,
+              y: ev.y,
+              age: 0,
+              life: SPAWN_FEEDBACK.respawnSequenceLife,
+            });
+            this.spawnBanner = { kind: 'respawn', age: 0, life: SPAWN_FEEDBACK.respawnBannerLife };
+            if (garageDeploy) {
+              this.blueprint = this.sim.player.blueprint;
+              this.setupTurretVoices();
+            }
+          }
+          if (noticeOnly) {
+            const noticeLabel = isAllyRespawn ? '队友' : '对手';
+            const title = garageDeploy
+              ? `${noticeLabel}车库补车 ${(ev.garageIndex ?? 0) + 1}/${ev.garageTotal ?? 6}`
+              : `${noticeLabel}已复活`;
+            const detail = garageDeploy
+              ? ev.blueprintName ?? '车库补车完成'
+              : isAllyRespawn
+                ? '友方补给完成 · 重新进入战场'
+                : '敌方信号恢复 · 重新进入战场';
+            if (this.battleNotices.length >= 3) this.battleNotices.shift();
+            this.battleNotices.push({
+              kind: isAllyRespawn ? 'ally' : 'enemy',
+              title,
+              detail,
+              age: 0,
+              life: BATTLE_NOTICE_ART.life,
+              seed: ev.x * 17 + ev.y * 31,
+            });
+            this.playBattleNoticeAudio(isAllyRespawn ? 'ally' : 'enemy');
+          } else {
+            this.floats.push({
+              x: ev.x,
+              y: ev.y - 1.5,
+              text: garageDeploy
+                ? `车库补车 ${(ev.garageIndex ?? 0) + 1}/${ev.garageTotal ?? 6} · ${ev.blueprintName ?? ''}`
+                : '玩家已重生',
+              color: garageDeploy ? '#7dd3fc' : '#34d399',
+              age: 0,
+              life: garageDeploy ? 1.8 : 1.1,
+              big: false,
+            });
+          }
+          break;
+        }
         case 'lethal':
           this.floats.push({
             x: ev.x,
@@ -2976,7 +3859,7 @@ export class GameApp {
               big: true,
             });
           }
-          if (this.sideOf(ev.target) === 'enemy') {
+          if (ev.byPlayer) {
             this.spawnHitMarker(hitMarkerKindFor(ev.damage > 0, ev.destroyedNow));
           }
           if (ev.damage > 0) {
@@ -3045,6 +3928,15 @@ export class GameApp {
           break;
         }
         case 'victory': {
+          // 真实对局结束：上报一次本局结果（主界面生涯数据据此累计并持久化）
+          if (!this.battleResultReported) {
+            this.battleResultReported = true;
+            this.onBattleFinished?.({
+              winner: ev.winner === 'player' ? 'player' : ev.winner === 'enemy' ? 'enemy' : null,
+              kills: this.sim.stats.kills,
+              online: this.onlineMode,
+            });
+          }
           this.floats.push({
             x: this.sim.playerSim.x,
             y: this.sim.playerSim.y - 2.4,
@@ -3057,6 +3949,9 @@ export class GameApp {
           // 玩家胜利：等基地爆炸的主爆轰炸开后，延迟进入 D 大调终局号角
           if (ev.winner === 'player' && this.audio && this.audioUnlocked && this.soundEnabled) {
             this.audio.outcome.play('victory', {}, OUTCOME_GAME_MIX.victoryGain, OUTCOME_VICTORY_DELAY_SEC);
+          } else if (ev.winner === null && this.audio && this.audioUnlocked && this.soundEnabled) {
+            // 平局（双毁 / 超时）：延迟进入 A 小调中性号角，与琥珀终局界面同步
+            this.audio.outcome.play('draw', {}, OUTCOME_GAME_MIX.drawGain, OUTCOME_DRAW_DELAY_SEC);
           }
           break;
         }
@@ -3080,7 +3975,9 @@ export class GameApp {
     this.hitImpacts.push({ kind, x, y, rotation, age: 0, life: hitImpactLife(kind) });
     if (victim) {
       this.tankHitFlash[victim] = HIT_FEEDBACK.tankFlashLife;
-      this.addCamShake(hitShakeAmplitude(penetrated) * (victim === 'player' ? 1 : 0.55));
+      // 只有玩家本人受击才震屏；队友受击不能把本机镜头/准星反馈一起带动
+      if (victim === 'player') this.addCamShake(hitShakeAmplitude(penetrated));
+      else if (this.sideOf(victim) === 'enemy') this.addCamShake(hitShakeAmplitude(penetrated) * 0.55);
     }
     if (victim === 'player') {
       const me = this.sim.playerSim;
@@ -3186,6 +4083,8 @@ export class GameApp {
       this.spawnBanner.age += dt;
       if (this.spawnBanner.age >= this.spawnBanner.life) this.spawnBanner = null;
     }
+    for (const notice of this.battleNotices) notice.age += dt;
+    this.battleNotices = this.battleNotices.filter((notice) => notice.age < notice.life);
     for (const unit of this.sim.units) {
       const remain = this.tankHitFlash[unit.key] ?? 0;
       if (remain > 0) this.tankHitFlash[unit.key] = Math.max(0, remain - dt);
@@ -3364,6 +4263,9 @@ export class GameApp {
     // 双方基地（平台 + 核心 + 三座防御炮塔）与基地血条
     this.drawBases(ctx);
 
+    // 玩家专属射击辅助线（仅本机渲染；敌方客户端看不到）
+    this.drawPlayerFireGuide(ctx);
+
     // 地图四角星位刷出的星（世界层，压在坦克与特效之下；美术：src/starArt）
     this.drawStarPickups(ctx);
 
@@ -3443,13 +4345,24 @@ export class GameApp {
 
     // 坦克核心殉爆序列帧（8 帧 / 0.95 s，冲击波环满半径 = 玩法爆炸半径）
     for (const e of this.explosions) {
-      paintExplosion(ctx, {
-        centerX: e.x * CELL,
-        centerY: e.y * CELL,
-        scale: explosionArtScaleForRadius(e.radius, CELL),
-        side: e.side,
-        progress: clamp(e.age / e.life, 0, 1),
-      });
+      const progress = clamp(e.age / e.life, 0, 1);
+      const frameIndex = explosionFrameAt(progress);
+      const sprite = this.explosionSpriteCache.get(`${e.side}|${frameIndex}`);
+      if (sprite) {
+        const spriteSize = 128 * explosionArtScaleForRadius(e.radius, CELL);
+        ctx.save();
+        ctx.translate(e.x * CELL, e.y * CELL);
+        ctx.drawImage(sprite, -spriteSize / 2, -spriteSize / 2, spriteSize, spriteSize);
+        ctx.restore();
+      } else {
+        paintExplosion(ctx, {
+          centerX: e.x * CELL,
+          centerY: e.y * CELL,
+          scale: explosionArtScaleForRadius(e.radius, CELL),
+          side: e.side,
+          progress,
+        });
+      }
     }
 
 
@@ -3591,6 +4504,8 @@ export class GameApp {
     this.drawStarHud(ctx);
     // 顶部横幅：加入战斗（ENGAGE）/ 复活（REDEPLOY）
     this.drawSpawnBanner(ctx, viewW);
+    // 右上角：非本人复活 / 补车提醒卡
+    this.drawBattleNotices(ctx, viewW);
     const battle = this.sim.baseBattle;
     if (battle.isOver) {
       if (!this.finaleShown) {
@@ -3602,7 +4517,8 @@ export class GameApp {
       const introA = clamp((elapsed - 0.6) / 0.5, 0, 1);
       const t = Math.max(0, elapsed - 0.6);
       if (battle.winner === 'player') this.drawVictoryFinale(ctx, viewW, viewH, t, introA);
-      else this.drawDefeatFinale(ctx, viewW, viewH, introA);
+      else if (battle.winner === 'enemy') this.drawDefeatFinale(ctx, viewW, viewH, introA);
+      else this.drawDrawFinale(ctx, viewW, viewH, t, introA);
     } else if (this.paused) {
       ctx.fillStyle = 'rgba(7, 12, 23, 0.55)';
       ctx.fillRect(0, 0, viewW, viewH);
@@ -3626,6 +4542,19 @@ export class GameApp {
       ctx.fillText('核心殉爆 · 基地停机坪读秒中', viewW / 2, 31);
       ctx.textAlign = 'left';
     }
+    this.drawAttributionWatermark(ctx, viewW, viewH);
+  }
+
+  /** 屏幕右下角公开作者水印（低对比度、非交互，不遮挡战斗信息） */
+  private drawAttributionWatermark(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    ctx.save();
+    ctx.globalAlpha = 0.58;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 10px Consolas, "Microsoft YaHei", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(ATTRIBUTION.watermark, w - 12, h - 10);
+    ctx.restore();
   }
 
   /** 屏幕空间：胜利终局结算（终局美术：胜利光辉 + 绶带 + 徽记 + 星屑粒子） */
@@ -3787,6 +4716,146 @@ export class GameApp {
     ctx.restore();
   }
 
+  /** 屏幕空间：平局终局结算（平局美术：琥珀光辉 + DRAW 绶带 + 平局徽记 + 中性星屑） */
+  private drawDrawFinale(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    t: number,
+    introA: number,
+  ): void {
+    const baseA = smooth01(introA);
+    if (baseA <= 0) return;
+    const art = getDrawArt();
+    const pal = FINALE_ART_PALETTE;
+    const cx = w / 2;
+    const k = Math.min(w / 1020, h / 640);
+    const cy = h * 0.44;
+
+    ctx.save();
+    // 暗场 + 琥珀 / 中性钢蓝径向光晕
+    ctx.globalAlpha = baseA;
+    ctx.fillStyle = 'rgba(4, 9, 18, 0.76)';
+    ctx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(w, h) * 0.62);
+    glow.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
+    glow.addColorStop(0.45, 'rgba(148, 163, 184, 0.08)');
+    glow.addColorStop(1, 'rgba(7, 16, 30, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    // 底层：平局光辉（淡入 + 呼吸缩放 + 缓慢旋转）
+    const raysIn = smooth01(t / 0.55);
+    if (raysIn > 0) {
+      const breathe = 1 + 0.015 * Math.sin(t * 1.7);
+      const sc = 0.6 * k * breathe * (0.88 + 0.12 * raysIn);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.02 + t * 0.055);
+      ctx.globalAlpha = baseA * raysIn * 0.95;
+      ctx.drawImage(art.rays, -512 * sc, -512 * sc, 1024 * sc, 1024 * sc);
+      ctx.restore();
+    }
+
+    // 中层：DRAW 绶带（上滑淡入）
+    const bannerT = clamp((t - 0.48) / 0.52, 0, 1);
+    if (bannerT > 0) {
+      const be = easeOutCubic01(bannerT);
+      const bs = 0.7 * k;
+      const by = cy + 166 * k + (1 - be) * 36 * k;
+      ctx.save();
+      ctx.globalAlpha = baseA * smooth01(bannerT);
+      ctx.drawImage(art.banner, cx - 512 * bs, by - 160 * bs, 1024 * bs, 320 * bs);
+      ctx.restore();
+    }
+
+    // 顶层：平局徽记（回弹缩放入场 + 轻微浮动）
+    const emblemT = clamp((t - 0.12) / 0.52, 0, 1);
+    if (emblemT > 0) {
+      const eb = easeOutBack01(emblemT);
+      const es = 0.68 * k * (0.42 + 0.58 * eb);
+      const settled = smooth01((t - 0.72) / 0.6);
+      const ey = cy - 76 * k + Math.sin(t * 1.8) * 4.5 * settled;
+      ctx.save();
+      ctx.globalAlpha = baseA * smooth01(emblemT * 1.7);
+      ctx.drawImage(art.emblem, cx - 256 * es, ey - 256 * es, 512 * es, 512 * es);
+      ctx.restore();
+
+      // 徽记外圈旋转的四段琥珀弧 + 菱形刻度
+      const orbitA = smooth01((t - 0.72) / 0.5);
+      if (orbitA > 0) {
+        ctx.save();
+        ctx.translate(cx, ey);
+        ctx.rotate(-t * 0.22);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 4; i += 1) {
+          const a0 = (i * Math.PI) / 2 + 0.22;
+          const a1 = a0 + 0.62;
+          ctx.beginPath();
+          ctx.arc(0, 0, 188 * k, a0, a1);
+          ctx.globalAlpha = baseA * 0.55 * orbitA;
+          ctx.strokeStyle = pal.amberLight;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          const dx = Math.cos(a1) * 188 * k;
+          const dy = Math.sin(a1) * 188 * k;
+          ctx.beginPath();
+          ctx.moveTo(dx, dy - 4.2);
+          ctx.lineTo(dx + 4.2, dy);
+          ctx.lineTo(dx, dy + 4.2);
+          ctx.lineTo(dx - 4.2, dy);
+          ctx.closePath();
+          ctx.fillStyle = pal.amberHot;
+          ctx.globalAlpha = baseA * 0.9 * orbitA;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 中性星屑：琥珀 / 钢蓝围绕徽记向外飘散
+    const pColors = [pal.amberLight, pal.amber, pal.slateLight, pal.slate, pal.fireWhite];
+    for (let i = 0; i < 36; i += 1) {
+      const delay = 0.12 + (((i * 7) % 13) / 13) * 0.85;
+      const pt = clamp((t - delay) / 1.15, 0, 1);
+      if (pt <= 0) continue;
+      const ang = (i * 2.399963) % (Math.PI * 2);
+      const radius = (140 + ((i * 53) % 210)) * k * (0.25 + 0.75 * easeOutCubic01(pt));
+      const px = cx + Math.cos(ang) * radius * 1.24;
+      const py = cy - 10 * k + Math.sin(ang) * radius * 0.68 + pt * pt * 18 * k;
+      const size = (2 + (i % 4)) * k * (1 - pt * 0.55);
+      ctx.save();
+      ctx.globalAlpha = baseA * (1 - pt) * 0.85;
+      ctx.fillStyle = pColors[i % pColors.length];
+      if (i % 6 === 0) {
+        ctx.translate(px, py);
+        ctx.rotate(t * 0.9 + i);
+        ctx.fillRect(-size, -size * 0.32, size * 2, size * 0.64);
+      } else if (i % 3 === 0) {
+        ctx.translate(px, py);
+        ctx.rotate(Math.PI / 4 + t * 0.6 + i);
+        ctx.fillRect(-size * 0.72, -size * 0.72, size * 1.44, size * 1.44);
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 底部操作提示
+    const hintA = baseA * smooth01((t - 1.0) / 0.5);
+    if (hintA > 0) {
+      ctx.globalAlpha = hintA;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 14px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('按 R 重置战场 · 顶栏可返回主菜单', cx, h - 26);
+    }
+    ctx.restore();
+  }
+
   /** 把当前战场状态投影成小地图帧数据：玩家 / 敌方、双方基地、当前镜头视野（不含炮弹） */
   private updateMinimap(dt: number): void {
     const sim = this.sim;
@@ -3858,27 +4927,47 @@ export class GameApp {
       const forward = Math.atan2(other.center.y - placement.center.y, other.center.x - placement.center.x);
       const level = baseDamageLevel(state.hp, state.maxHp, state.alive);
 
-      paintBaseDeck(ctx, side, {
-        centerX: placement.center.x * CELL,
-        centerY: placement.center.y * CELL,
-        scale: artScale,
-        rotation: forward,
-        damageLevel: level,
-        glowPulse,
-      });
+      const deckSprite = this.baseDeckSpriteCache.get(`${side}|${level}`);
+      if (deckSprite) {
+        const deckSize = BASE_ART_MASTER_SIZE * artScale;
+        ctx.save();
+        ctx.translate(placement.center.x * CELL, placement.center.y * CELL);
+        ctx.rotate(forward);
+        ctx.drawImage(deckSprite, -deckSize / 2, -deckSize / 2, deckSize, deckSize);
+        ctx.restore();
+      } else {
+        paintBaseDeck(ctx, side, {
+          centerX: placement.center.x * CELL,
+          centerY: placement.center.y * CELL,
+          scale: artScale,
+          rotation: forward,
+          damageLevel: level,
+          glowPulse,
+        });
+      }
 
       for (const mount of placement.turrets) {
         const ts = state.turrets[mount.index];
         if (!ts) continue;
         const turretAlive = state.alive && ts.alive;
-        paintBaseTurret(ctx, side, {
-          centerX: mount.position.x * CELL,
-          centerY: mount.position.y * CELL,
-          scale: artScale * mount.artScale,
-          rotation: ts.angle,
-          damageLevel: turretAlive ? level : 4,
-          recoil: turretAlive ? (this.baseTurretRecoil[side]?.[mount.index] ?? 0) : 0,
-        });
+        const turretSprite = turretAlive ? this.baseTurretSpriteCache.get(`${side}|${level}`) : null;
+        if (turretSprite) {
+          const turretSize = BASE_ART_MASTER_SIZE * artScale * mount.artScale;
+          ctx.save();
+          ctx.translate(mount.position.x * CELL, mount.position.y * CELL);
+          ctx.rotate(ts.angle);
+          ctx.drawImage(turretSprite, -turretSize / 2, -turretSize / 2, turretSize, turretSize);
+          ctx.restore();
+        } else {
+          paintBaseTurret(ctx, side, {
+            centerX: mount.position.x * CELL,
+            centerY: mount.position.y * CELL,
+            scale: artScale * mount.artScale,
+            rotation: ts.angle,
+            damageLevel: turretAlive ? level : 4,
+            recoil: turretAlive ? (this.baseTurretRecoil[side]?.[mount.index] ?? 0) : 0,
+          });
+        }
         if (turretAlive) {
           this.drawTurretHealthBar(ctx, side, mount.position.x * CELL, mount.position.y * CELL, ts.hp, ts.maxHp, mount.artScale);
         }
@@ -3951,14 +5040,28 @@ export class GameApp {
     ctx.restore();
   }
 
-  /** 屏幕空间：顶部双方基地耐久 HUD */
-  private drawBaseHud(ctx: CanvasRenderingContext2D): void {    const battle = this.sim.baseBattle;
+  /** HUD 昵称截断：按显示字符数截断，避免长昵称挤压血条 / 星阶 */
+  private hudName(name: string, max: number): string {
+    const chars = Array.from(name);
+    return chars.length > max ? `${chars.slice(0, max).join('')}…` : name;
+  }
+
+  /** 屏幕空间：顶部双方基地耐久 HUD（昵称战术铭牌 + 耐久条 + 状态读数） */
+  private drawBaseHud(ctx: CanvasRenderingContext2D): void {
+    const battle = this.sim.baseBattle;
     if (!battle.active) return;
     const { viewW } = this;
     const margin = 14;
-    const barW = Math.min(250, Math.max(140, viewW * 0.27));
-    const barH = 9;
-    const top = 12;
+    const compact = viewW < 720;
+    const barW = compact
+      ? Math.max(120, (viewW - margin * 2 - 8) / 2)
+      : Math.min(250, Math.max(140, viewW * 0.27));
+    const plateH = compact ? 20 : 24;
+    const barH = compact ? 6 : 8;
+    const top = 10;
+    const gap = 4;
+    const barY = top + plateH + gap;
+    const panelH = plateH + gap + barH + (compact ? 8 : 10);
     const sides: Array<{ side: BaseSide; align: 'left' | 'right' }> = [
       { side: 'player', align: 'left' },
       { side: 'enemy', align: 'right' },
@@ -3969,29 +5072,64 @@ export class GameApp {
       const color = side === 'player' ? '#38bdf8' : '#fb7185';
       const x = align === 'left' ? margin : viewW - margin - barW;
       const ratio = state.alive && state.maxHp > 0 ? clamp(state.hp / state.maxHp, 0, 1) : 0;
-      ctx.fillStyle = 'rgba(7, 13, 25, 0.78)';
-      ctx.fillRect(x - 6, top - 4, barW + 12, barH + 26);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x - 6.5, top - 4.5, barW + 13, barH + 27);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.fillRect(x, top + 13, barW, barH);
-      ctx.fillStyle = color;
-      ctx.fillRect(x, top + 13, barW * ratio, barH);
-      // 基地受击 HUD 血条闪白（与场上血条同源）
+      const hpNow = state.alive ? Math.ceil(state.hp) : 0;
+      const displayName = this.hudName(side === 'player' ? this.playerName : this.opponentName, compact ? 6 : 12);
       const flash = this.baseFx.barFlash(side);
+
+      // 背后薄面板：把昵称铭牌与耐久条收进同一战术终端
+      ctx.fillStyle = 'rgba(7, 13, 25, 0.78)';
+      ctx.fillRect(x - 6, top - 4, barW + 12, panelH);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 6.5, top - 4.5, barW + 13, panelH + 1);
+
+      paintNicknamePlate(ctx, {
+        x,
+        y: top,
+        width: barW,
+        height: plateH,
+        nickname: displayName,
+        side,
+        align,
+        time: this.sim.simTime,
+        seed: side === 'player' ? 0.7 : 3.6,
+        meta: compact ? `${hpNow}/${state.maxHp}` : `${side === 'player' ? '我方' : '敌方'} ${hpNow}/${state.maxHp}`,
+        compact,
+        flash: flash * 0.8,
+      });
+
+      // 基地耐久条（受击闪白沿用同一数据源）
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(x, barY, barW, barH);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, barY, barW * ratio, barH);
       if (flash > 0 && ratio > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${(flash * 0.68).toFixed(3)})`;
-        ctx.fillRect(x, top + 13, barW * ratio, barH);
+        ctx.fillRect(x, barY, barW * ratio, barH);
       }
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = 'bold 11px Consolas, "Cascadia Code", monospace';
-      ctx.textAlign = align === 'left' ? 'left' : 'right';
-      ctx.textBaseline = 'top';
-      const title = side === 'player' ? '我方基地' : '敌方基地';
-      const aliveTurrets = state.alive ? state.turrets.filter((t) => t.alive).length : 0;
-      const turretText = state.alive ? ` · 炮塔 ${aliveTurrets}/${state.turrets.length} 座` : ' · 已毁';
-      ctx.fillText(`${title} ${state.alive ? Math.ceil(state.hp) : 0}/${state.maxHp}${turretText}`, align === 'left' ? x : x + barW, top - 1);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 0.5, barY - 0.5, barW + 1, barH + 1);
+
+      // 基地名与炮塔状态做成耐久条旁的微型读数，避免挤占昵称铭牌
+      if (!compact) {
+        const aliveTurrets = state.alive ? state.turrets.filter((t) => t.alive).length : 0;
+        const info = `${side === 'player' ? '我方基地' : '敌方基地'} · 炮塔 ${aliveTurrets}/${state.turrets.length}`;
+        ctx.font = '8px Consolas, "Cascadia Code", "Microsoft YaHei", monospace';
+        const infoWidth = ctx.measureText(info).width;
+        const infoX = align === 'left' ? x + barW + 8 : x - 8;
+        ctx.fillStyle = 'rgba(7, 13, 25, 0.66)';
+        ctx.fillRect(
+          align === 'left' ? infoX - 3 : infoX - infoWidth - 3,
+          barY - 1,
+          infoWidth + 6,
+          barH + 2,
+        );
+        ctx.fillStyle = side === 'player' ? 'rgba(125, 211, 252, 0.78)' : 'rgba(253, 164, 175, 0.78)';
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(info, infoX, barY + barH / 2);
+      }
     }
     ctx.restore();
   }
@@ -4028,10 +5166,23 @@ export class GameApp {
       const color = this.sideOf(key) === 'player' ? '#7dd3fc' : '#fda4af';
       ctx.textAlign = align;
       ctx.fillStyle = color;
-      ctx.fillText(this.sideOf(key) === 'player' ? '我方星阶' : '敌方星阶', x, y);
+      const sideLabel =
+        viewW < 720
+          ? this.sideOf(key) === 'player'
+            ? '我方星阶'
+            : '敌方星阶'
+          : this.sideOf(key) === 'player'
+            ? `${this.hudName(this.playerName, 12)} · 我方星阶`
+            : `${this.hudName(this.opponentName, 12)} · 敌方星阶`;
+      ctx.save();
+      ctx.shadowColor = this.sideOf(key) === 'player' ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 113, 133, 0.65)';
+      ctx.shadowBlur = 7;
+      ctx.fillText(sideLabel, x, y);
+      ctx.restore();
 
       const dir = align === 'left' ? 1 : -1;
-      const firstX = align === 'left' ? x + 68 : x - 68;
+      const labelGap = Math.max(68, ctx.measureText(sideLabel).width + 12);
+      const firstX = align === 'left' ? x + labelGap : x - labelGap;
       for (let i = 0; i < STAR_MAX_LEVEL; i += 1) {
         const cx = firstX + dir * i * 20;
         const filled = i < tank.starLevel;
@@ -4115,6 +5266,49 @@ export class GameApp {
     });
   }
 
+  /** 玩家专属射击辅助线：从主炮炮口沿炮塔实际朝向延伸，只在本机渲染，不参与联机同步 */
+  private drawPlayerFireGuide(ctx: CanvasRenderingContext2D): void {
+    if (!this.sim.player.alive || this.playerAiTakeover) return;
+    const player = this.sim.player;
+    const turret = player.turrets.find((t) => t.weapon) ?? player.turrets[0];
+    if (!turret) return;
+    const angle = this.sim.weaponFiringAngle('player', turret.slotIndex);
+    const pivot = turretPivotWorld(player, this.sim.playerSim, turret.slotIndex);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const maxLen = 18;
+    const farX = pivot.x + dx * maxLen;
+    const farY = pivot.y + dy * maxLen;
+    const hit = raycastBulletWallHit(this.map, pivot.x, pivot.y, farX, farY, 'player');
+    const endX = hit ? hit.x : farX;
+    const endY = hit ? hit.y : farY;
+    const sx = pivot.x * CELL;
+    const sy = pivot.y * CELL;
+    const ex = endX * CELL;
+    const ey = endY * CELL;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.setLineDash([5, 7]);
+    ctx.lineDashOffset = -this.sim.simTime * 46;
+    // 外层柔光 + 内层亮线：保证沙地 / 雪地 / 夜间地图都能看清
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.62)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private drawTank(ctx: CanvasRenderingContext2D, key: TankKey): void {
     const tank: TankRuntime = this.unitOf(key).tank;
     if (!tank.alive) return;
@@ -4166,49 +5360,58 @@ export class GameApp {
       }
     }
 
-    paintChassis(ctx, tank.model.id, {
-      centerX: sim.x * CELL,
-      centerY: sim.y * CELL,
-      scale: pxPerMaster,
-      rotation: sim.hullAngle,
-      coreSpec: tank.blueprint.coreSpec,
-      armorLevel: tank.armorLevel,
-      wheelRotation,
-      mountType: tank.blueprint.mountType,
-      includePlatform: false,
-    });
+    const liveDetector = tank.detector;
+    const liveDetectorKind =
+      liveDetector && isDetectorOperational(liveDetector.state) ? liveDetector.kind : '';
+    const chassisSprite = this.chassisSpriteCache.get(
+      `${this.chassisSpriteKey(tank, liveDetectorKind)}|${this.wheelFrameIndex(wheelRotation)}`,
+    );
+    if (chassisSprite) {
+      const spriteSize = CHASSIS_MASTER_SIZE * pxPerMaster;
+      ctx.save();
+      ctx.translate(sim.x * CELL, sim.y * CELL);
+      ctx.rotate(sim.hullAngle);
+      ctx.drawImage(chassisSprite, -spriteSize / 2, -spriteSize / 2, spriteSize, spriteSize);
+      ctx.restore();
+    } else {
+      paintChassis(ctx, tank.model.id, {
+        centerX: sim.x * CELL,
+        centerY: sim.y * CELL,
+        scale: pxPerMaster,
+        rotation: sim.hullAngle,
+        coreSpec: tank.blueprint.coreSpec,
+        armorLevel: tank.armorLevel,
+        wheelRotation,
+        mountType: tank.blueprint.mountType,
+        includePlatform: false,
+      });
+    }
     // 全部炮塔共用的转动平台独立图层：平台相对车体的转角 = 平台世界朝向 − 车体航向
     // （同一底盘所有炮塔共用一个平台转角，全部炮塔安装座随平台绕平台回转中心整体回转）
     const platformAngle = sim.turrets[0]?.angle ?? sim.hullAngle;
     const platformRotation = platformAngle - sim.hullAngle;
-    paintTurretPlatform(ctx, tank.model.id, {
-      centerX: sim.x * CELL,
-      centerY: sim.y * CELL,
-      scale: pxPerMaster,
-      rotation: sim.hullAngle,
-      platformRotation,
-      mountType: tank.blueprint.mountType,
-    });
-    // 转盘探测器：固定在转盘正前方盘缘卡座，随平台回转；被打掉后从转盘脱落不再绘制
-    const det = tank.detector;
-    if (det && isDetectorOperational(det.state)) {
-      // 本体状态灯随探测阶段变化：探测中高频强光、冷却低亮、待机柔和呼吸
-      const detPhase = det.frame?.phase ?? det.state.phase;
-      const glowBase = detPhase === 'active' ? 0.95 : detPhase === 'cooldown' ? 0.24 : 0.52;
-      const glowAmp = detPhase === 'active' ? 0.16 : 0.08;
-      const glowFreq = detPhase === 'active' ? 6.6 : 3.4;
-      const glow = clamp(
-        glowBase + glowAmp * Math.sin(this.sim.simTime * glowFreq + (this.sideOf(key) === 'player' ? 0 : 1.9)),
-        0.12,
-        1,
-      );
-      paintDetectorOnPlatform(ctx, tank.model.id, det.kind, {
+    const platformSprite = this.platformSpriteCache.get(
+      `${tank.model.id}|${tank.blueprint.mountType ?? 'universal'}`,
+    );
+    if (platformSprite) {
+      const platform = tank.model.platform;
+      ctx.save();
+      ctx.translate(sim.x * CELL, sim.y * CELL);
+      ctx.rotate(sim.hullAngle);
+      ctx.scale(pxPerMaster / 2, pxPerMaster / 2);
+      ctx.translate(platform.x * 2, platform.y * 2);
+      ctx.rotate(platformRotation);
+      ctx.translate(-platform.x * 2, -platform.y * 2);
+      ctx.drawImage(platformSprite, 0, 0, CHASSIS_MASTER_SIZE * 2, CHASSIS_MASTER_SIZE * 2);
+      ctx.restore();
+    } else {
+      paintTurretPlatform(ctx, tank.model.id, {
         centerX: sim.x * CELL,
         centerY: sim.y * CELL,
         scale: pxPerMaster,
         rotation: sim.hullAngle,
         platformRotation,
-        glow,
+        mountType: tank.blueprint.mountType,
       });
     }
 
@@ -4589,6 +5792,7 @@ export class GameApp {
    * 阵亡位置不再保留倒计时——镜头已移回基地，读秒只发生在基地停机坪（复活点）。
    */
   private drawRespawnHints(ctx: CanvasRenderingContext2D): void {
+    if (this.spectatorActive) return;
     const keys: readonly TankKey[] = this.sim.units.map((unit) => unit.key);
     ctx.save();
     ctx.textAlign = 'center';
@@ -4711,6 +5915,20 @@ export class GameApp {
     ctx.restore();
   }
 
+  /** 复活提醒音效：仅本地播放；未初始化音频时静默 */
+  private playBattleNoticeAudio(kind: 'enemy' | 'ally'): void {
+    if (!this.soundEnabled) return;
+    if (!this.battleNoticeAudio) this.battleNoticeAudio = new BattleNoticeAudio();
+    this.battleNoticeAudio.play(kind);
+  }
+
+  /** 屏幕右上角：非本人复活 / 补车提醒卡 */
+  private drawBattleNotices(ctx: CanvasRenderingContext2D, w: number): void {
+    for (let index = 0; index < this.battleNotices.length; index += 1) {
+      paintBattleNotice(ctx, this.battleNotices[index]!, w, index);
+    }
+  }
+
   /* ───────────────────────── 炮台机制动画（微自动吸附 / 副炮靠拢） ───────────────────────── */
 
   /**
@@ -4761,7 +5979,7 @@ export class GameApp {
     }
 
     // 2) 准星与微自动吸附磁吸动画（玩家存活且鼠标在场地内时始终绘制）
-    if (!player.alive || !this.pointerInside) return;
+    if (!player.alive || !this.pointerInside || this.playerAiTakeover) return;
     const rawX = this.mouseWorld.x * CELL;
     const rawY = this.mouseWorld.y * CELL;
     const leadSlot = player.turrets[0]?.slotIndex ?? 0;

@@ -106,6 +106,18 @@ export function createDefaultKeyBindings(): KeyBindings {
   };
 }
 
+/**
+ * 方向键驾驶备用映射（始终可用，不计入可改键位）：
+ * - 方向键不需要玩家在设置页配置，也不依赖本地存档，解决「方向键按了没反应」；
+ * - 若玩家已把某个方向键绑定给任意动作，则以玩家绑定为准，不重复抢占。
+ */
+export const WASD_ARROW_FALLBACK: Readonly<Record<WasdActionId, string>> = {
+  forward: 'ArrowUp',
+  backward: 'ArrowDown',
+  turnLeft: 'ArrowLeft',
+  turnRight: 'ArrowRight',
+};
+
 /** 当前底盘方案对应的炮台双键动作：[左转, 右转] */
 export function turretActionsForHull(
   hullMode: HullControlMode,
@@ -188,13 +200,26 @@ function isCodeString(v: unknown): v is string {
 }
 
 /** 清洗绑定表：保留显式 ''（未绑定），缺失或非法字段回退到默认键 */
-export function normalizeKeyBindings(raw: unknown): KeyBindings {
+export interface NormalizeKeyBindingsOptions {
+  /**
+   * 是否把旧版的方向键移动 / 方向键炮台存档迁回默认键。
+   * 玩家操作方案使用 true（旧存档清洗）；操控调试台使用 false（允许玩家把任意动作改绑到方向键）。
+   */
+  migrateLegacyArrowBindings?: boolean;
+}
+
+export function normalizeKeyBindings(
+  raw: unknown,
+  options: NormalizeKeyBindingsOptions = {},
+): KeyBindings {
+  const migrateLegacyArrowBindings = options.migrateLegacyArrowBindings ?? true;
   const defaults = createDefaultKeyBindings();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
   const r = raw as Record<string, unknown>;
   const out = { ...defaults };
   // 旧版存档的炮台键是 ←/→ 且没有按底盘区分的履带炮台键：旧默认自动迁移为 Q/E + Q/A
   const legacyTurretDefaults =
+    migrateLegacyArrowBindings &&
     r.turretLeft === 'ArrowLeft' &&
     r.turretRight === 'ArrowRight' &&
     r.turretLeftTracks === undefined &&
@@ -203,6 +228,39 @@ export function normalizeKeyBindings(raw: unknown): KeyBindings {
     if (legacyTurretDefaults && (TURRET_KEY_ACTIONS as readonly string[]).includes(id)) continue;
     const v = r[id];
     if (isCodeString(v)) out[id] = v;
+  }
+  if (migrateLegacyArrowBindings) {
+    // 旧版 / 玩家操作方案可能把移动默认存成方向键；将纯方向键的移动绑定迁回 WSAD 默认。
+    const wasdArrowDefaults: Partial<Record<ActionId, string>> = {
+      forward: 'ArrowUp',
+      backward: 'ArrowDown',
+      turnLeft: 'ArrowLeft',
+      turnRight: 'ArrowRight',
+    };
+    for (const [id, arrow] of Object.entries(wasdArrowDefaults) as Array<[ActionId, string]>) {
+      if (out[id] === arrow) out[id] = defaults[id];
+    }
+    const trackArrowLegacy = (['leftForward', 'leftBackward', 'rightForward', 'rightBackward'] as const).some(
+      (id) => out[id].startsWith('Arrow'),
+    );
+    if (trackArrowLegacy) {
+      out.leftForward = defaults.leftForward;
+      out.leftBackward = defaults.leftBackward;
+      out.rightForward = defaults.rightForward;
+      out.rightBackward = defaults.rightBackward;
+    }
+    // 同一批旧存档里炮台键也常是 ←/→：若按 ArrowLeft/ArrowRight 成对出现，一并迁回 Q/E + Q/A。
+    const turretArrowLegacy =
+      out.turretLeft === 'ArrowLeft' &&
+      out.turretRight === 'ArrowRight' &&
+      (r.turretLeftTracks === undefined || String(r.turretLeftTracks).startsWith('Arrow')) &&
+      (r.turretRightTracks === undefined || String(r.turretRightTracks).startsWith('Arrow'));
+    if (turretArrowLegacy) {
+      out.turretLeft = defaults.turretLeft;
+      out.turretRight = defaults.turretRight;
+      out.turretLeftTracks = defaults.turretLeftTracks;
+      out.turretRightTracks = defaults.turretRightTracks;
+    }
   }
   // 旧版存档没有 detector / detectorVision 字段：默认补 F / V；
   // 若对应默认键已被玩家自定义给其他动作，则保留原键并把新动作留空待改键
@@ -214,6 +272,22 @@ export function normalizeKeyBindings(raw: unknown): KeyBindings {
     if (r[id] === undefined) {
       const taken = ACTION_IDS.some((other) => other !== id && out[other] === defaultCode);
       if (taken) out[id] = '';
+    }
+  }
+  // 键位冲突清洗：移动四键必须存在且互不相同（旧存档 / 手改存档可能把多个动作绑到同一键）。
+  const movementIds = ['forward', 'backward', 'turnLeft', 'turnRight'] as const;
+  const movementKeys = new Set<string>();
+  for (const id of movementIds) {
+    if (!out[id] || movementKeys.has(out[id])) {
+      const candidates = [defaults[id], ...movementIds.map((other) => defaults[other]), 'KeyW', 'KeyS', 'KeyA', 'KeyD'];
+      out[id] = candidates.find((code) => code && !movementKeys.has(code)) ?? defaults[id];
+    }
+    movementKeys.add(out[id]);
+  }
+  // 开火 / 探测不得占用移动键，否则按前进会误触开火或探测；冲突时优先保留移动并恢复默认。
+  for (const id of ['fire', 'detector', 'detectorVision'] as const) {
+    if (out[id] && movementKeys.has(out[id])) {
+      out[id] = movementKeys.has(defaults[id]) ? '' : defaults[id];
     }
   }
   return out;
@@ -291,8 +365,13 @@ export interface RebindResult {
  * - 若 newCode 已被同一冲突池里的其他动作占用，采用「抢占清空」：新动作获得该键，原占用动作变为未绑定，
  *   避免连锁交换把别的模式也搞乱；返回 cleared 列表供界面提示与撤销。
  */
-export function rebindKey(current: KeyBindings, action: ActionId, newCode: string): RebindResult {
-  const next = normalizeKeyBindings(current);
+export function rebindKey(
+  current: KeyBindings,
+  action: ActionId,
+  newCode: string,
+  options: NormalizeKeyBindingsOptions = {},
+): RebindResult {
+  const next = normalizeKeyBindings(current, options);
   if (newCode === 'Escape') {
     return {
       bindings: next,
@@ -388,9 +467,15 @@ export function resolveChassisIntent(
   hullMode: HullControlMode,
 ): ChassisIntent {
   const down = (id: ActionId): number => (isActionPressed(pressed, bindings[id]) ? 1 : 0);
+  // 方向键备用驾驶：若玩家已把某个方向键绑定给任意动作，则尊重玩家绑定，不再抢占该键。
+  const boundCodes = new Set(Object.values(bindings).filter(Boolean));
+  const arrowDown = (id: WasdActionId): number => {
+    const arrow = WASD_ARROW_FALLBACK[id];
+    return !boundCodes.has(arrow) && pressed.has(arrow) ? 1 : 0;
+  };
   if (hullMode === 'wasd') {
-    const drive = down('forward') - down('backward');
-    const turn = down('turnRight') - down('turnLeft');
+    const drive = down('forward') + arrowDown('forward') - down('backward') - arrowDown('backward');
+    const turn = down('turnRight') + arrowDown('turnRight') - down('turnLeft') - arrowDown('turnLeft');
     return {
       drive,
       turn,
@@ -398,8 +483,27 @@ export function resolveChassisIntent(
       rightTrack: clamp(drive - turn, -1, 1),
     };
   }
-  const leftTrack = down('leftForward') - down('leftBackward');
-  const rightTrack = down('rightForward') - down('rightBackward');
+  // 履带模式同样支持方向键：↑↓ = 双侧同进同退，←→ = 原地左右转向。
+  const leftTrack = clamp(
+    down('leftForward') -
+      down('leftBackward') +
+      arrowDown('forward') -
+      arrowDown('backward') -
+      arrowDown('turnLeft') +
+      arrowDown('turnRight'),
+    -1,
+    1,
+  );
+  const rightTrack = clamp(
+    down('rightForward') -
+      down('rightBackward') +
+      arrowDown('forward') -
+      arrowDown('backward') +
+      arrowDown('turnLeft') -
+      arrowDown('turnRight'),
+    -1,
+    1,
+  );
   return {
     drive: (leftTrack + rightTrack) / 2,
     turn: (leftTrack - rightTrack) / 2,

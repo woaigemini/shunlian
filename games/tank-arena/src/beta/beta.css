@@ -1,12 +1,19 @@
+/*! © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md */
 /* 战斗地图（beta.html）：纯产品战斗界面样式 */
 
 .beta-shell {
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 .beta-topbar {
   gap: 18px;
+}
+
+/* 画布可程序化聚焦（键盘输入兜底），聚焦时不显示浏览器描边 */
+#game-canvas:focus {
+  outline: none;
 }
 
 .beta-ver {
@@ -23,6 +30,18 @@
   letter-spacing: 0.08em;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+/* hidden 属性优先于 .beta-ver 的 inline-flex，避免本地版标签在联机模式露出 */
+.beta-ver[hidden] {
+  display: none;
+}
+
+/* 本地版标记：提醒当前战斗不提供联机 */
+.beta-local-tag {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.12);
+  color: #f3d08a;
 }
 
 /* ───────────────────────── 顶栏：当前战场 + 主菜单入口 ───────────────────────── */
@@ -536,6 +555,7 @@
   }
 }
 
+
 /* ───────── P2P 联机遮罩 ───────── */
 .online-overlay {
   position: fixed;
@@ -583,6 +603,90 @@
   color: #8d98b2;
   font-size: 12px;
   line-height: 1.7;
+}
+
+/* 联机等待：双方呼号铭牌对阵条 */
+.online-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 18px;
+}
+
+.online-pilot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), rgba(5, 12, 22, 0.68));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.online-pilot.enemy {
+  border-color: rgba(251, 113, 133, 0.38);
+  background: linear-gradient(180deg, rgba(251, 113, 133, 0.12), rgba(18, 5, 10, 0.68));
+  text-align: right;
+}
+
+.online-pilot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
+  transform: translateX(-130%);
+  animation: online-pilot-scan 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.online-pilot span {
+  color: rgba(186, 230, 253, 0.72);
+  font: 600 8px/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.18em;
+}
+
+.online-pilot.enemy span {
+  color: rgba(254, 205, 211, 0.72);
+}
+
+.online-pilot strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #f0f9ff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.48);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.online-pilot.enemy strong {
+  color: #fff1f2;
+  text-shadow: 0 0 10px rgba(251, 113, 133, 0.48);
+}
+
+.online-vs {
+  color: #5ef1c0;
+  font: 700 13px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px rgba(94, 241, 192, 0.55);
+}
+
+@keyframes online-pilot-scan {
+  0%,
+  55% {
+    transform: translateX(-130%);
+  }
+  78%,
+  100% {
+    transform: translateX(130%);
+  }
 }
 
 .online-room {
@@ -645,4 +749,294 @@
   border-color: rgba(94, 241, 192, 0.45);
   color: #5ef1c0;
   background: rgba(94, 241, 192, 0.08);
+}
+/* 公开作品署名：固定右下角轻量水印，不拦截交互 */
+.beta-attribution {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  z-index: 5;
+  pointer-events: none;
+  color: rgba(148, 163, 184, 0.58);
+  font: 500 10px/1.4 var(--mono, Consolas, monospace);
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+/* ───────────────────────── 移动端 · 横屏优先适配 ───────────────────────── */
+
+body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+/* 全屏按钮：支持全屏的设备均显示 */
+.beta-fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #cdeafd;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.beta-fullscreen-btn[hidden] {
+  display: none !important;
+}
+
+.beta-fullscreen-btn:active {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+@media (pointer: coarse) {
+  .beta-fullscreen-btn:not([hidden]) {
+    display: inline-flex;
+  }
+}
+
+/* 竖屏提示：触屏竖屏时覆盖在战斗页上，横屏后自动消失 */
+.beta-orientation-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: none;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 50% 38%, rgba(14, 116, 144, 0.28), transparent 58%),
+    rgba(3, 8, 15, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+.beta-orientation-card {
+  width: min(360px, calc(100vw - 48px));
+  padding: 26px 24px 22px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(13, 27, 46, 0.98), rgba(5, 11, 21, 0.98));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.beta-orientation-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border: 1px solid rgba(125, 211, 252, 0.32);
+  border-radius: 16px;
+  background: rgba(56, 189, 248, 0.09);
+  color: #7dd3fc;
+  animation: beta-orientation-rotate 2.2s ease-in-out infinite;
+}
+
+.beta-orientation-kicker {
+  margin: 0 0 6px;
+  color: rgba(125, 211, 252, 0.78);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+
+.beta-orientation-card h2 {
+  margin: 0 0 8px;
+  color: #f0f9ff;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+
+.beta-orientation-desc {
+  margin: 0 0 18px;
+  color: #9fb4ce;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.beta-orientation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.beta-orientation-fullscreen,
+.beta-orientation-skip {
+  appearance: none;
+  padding: 11px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.beta-orientation-fullscreen {
+  border: 1px solid rgba(56, 189, 248, 0.7);
+  background: linear-gradient(180deg, rgba(8, 145, 178, 0.9), rgba(6, 95, 120, 0.9));
+  color: #ecfeff;
+}
+
+.beta-orientation-skip {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 30, 52, 0.64);
+  color: #9fb4ce;
+}
+
+.beta-orientation-gate[hidden] {
+  display: none !important;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  body:not(.ta-orientation-dismissed) .beta-orientation-gate:not([hidden]) {
+    display: grid;
+  }
+}
+
+@keyframes beta-orientation-rotate {
+  0%,
+  40% {
+    transform: rotate(0deg);
+  }
+  70%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+/* 手机横屏 / 低高度窗口：压缩顶栏与 HUD，给战场留出最大视野 */
+@media (max-height: 560px) and (orientation: landscape), (max-width: 760px) and (pointer: coarse) {
+  .beta-topbar {
+    height: 48px;
+    min-height: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+
+  .beta-topbar .brand {
+    gap: 8px;
+  }
+
+  .beta-topbar .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .beta-topbar .brand-name {
+    font-size: 15px;
+  }
+
+  .beta-ver,
+  .beta-meta {
+    display: none;
+  }
+
+  .beta-nav {
+    gap: 6px;
+  }
+
+  .beta-map-chip,
+  .beta-garage-chip {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .beta-home-link,
+  .beta-fullscreen-btn {
+    padding: 6px 9px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
+
+  .beta-battle {
+    padding:
+      6px max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .beta-stage {
+    border-radius: 10px;
+  }
+
+  .game-minimap {
+    left: 6px;
+    top: 6px;
+    padding: 3px 5px 4px;
+    border-radius: 8px;
+  }
+
+  .game-minimap-head {
+    display: none;
+  }
+
+  #game-minimap-canvas {
+    max-width: 112px;
+    height: auto !important;
+  }
+
+  .beta-zoom {
+    top: 6px;
+    right: 6px;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .beta-zoom-btn,
+  .beta-zoom-value,
+  .beta-zoom-fit {
+    height: 34px;
+    border-radius: 6px;
+  }
+
+  .beta-zoom-btn {
+    width: 34px;
+  }
+
+  .beta-zoom-value {
+    min-width: 50px;
+  }
+
+  .beta-zoom-fit {
+    padding: 0 8px;
+  }
+
+  .beta-stage-actions {
+    top: 128px;
+    left: 6px;
+    right: auto;
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .beta-stage-actions button {
+    min-width: 0;
+    padding: 6px 9px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+
+  .beta-attribution {
+    display: none;
+  }
+}
+
+/* 触屏设备：消灭浏览器手势 / 选中带来的干扰 */
+@media (pointer: coarse) {
+  .beta-shell button,
+  .beta-shell a {
+    touch-action: manipulation;
+  }
+
+  .beta-stage,
+  #game-canvas {
+    touch-action: none;
+  }
 }

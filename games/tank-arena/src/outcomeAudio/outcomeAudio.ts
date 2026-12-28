@@ -18,7 +18,11 @@
  *    → 4.2s 收束落槌与尾音。铜管采用 PolyBLEP 锯齿 + 包络跟踪低通 + tanh 过载，
  *    左右微失谐双声部铺开，最后过一层轻量厅堂混响。
  *
- * 3. 终局演示 demo（6.45s）：
+ * 3. 平局 draw（4.8s，A 小调 · 96 BPM）：
+ *    低调引子 → A–C–E–A 沉稳号角动机 → F–G–A 上行推进 → 开放式 A 小调长音（不解决到 D 大调）
+ *    → 轻定音鼓落点与低音余振渐隐，表达势均力敌、未分胜负。
+ *
+ * 4. 终局演示 demo（6.45s）：
  *    还原游戏内实际混音：既有 base-destroyed 终局音 + 新基地摧毁爆炸 + 延迟
  *    OUTCOME_VICTORY_DELAY_SEC（1.25s）进入的胜利号角，用于试听页与烘焙对照。
  *
@@ -32,23 +36,28 @@ export const OUTCOME_AUDIO_SAMPLE_RATE = 44100;
 
 /** 游戏胜利号角时长（秒） */
 export const OUTCOME_VICTORY_DURATION = 5.2;
+/** 平局号角时长（秒，A 小调 96 BPM 中性收束） */
+export const OUTCOME_DRAW_DURATION = 4.8;
 /** 基地摧毁爆炸时长（秒） */
 export const OUTCOME_EXPLOSION_DURATION = 6.0;
 /** 游戏内基地爆炸后延迟多久进入胜利号角（秒）：先让主爆轰与冲击波炸开，再让号角接管 */
 export const OUTCOME_VICTORY_DELAY_SEC = 1.25;
+/** 平局时延迟进入中性号角（秒）：与终局界面 0.6s 爆炸演出后的淡入节奏衔接 */
+export const OUTCOME_DRAW_DELAY_SEC = 0.8;
 /** 终局演示总时长（秒）= 延迟 + 胜利号角 */
 export const OUTCOME_DEMO_DURATION = OUTCOME_VICTORY_DELAY_SEC + OUTCOME_VICTORY_DURATION;
 
 /**
  * 游戏内终局混音参数（GameApp 与终局演示 WAV 共用同一套数值）：
  * 各播放器主音量 0.85；基地被毁时保留既有 baseAudio 'destroyed'（0.85），叠加新爆炸（0.8），
- * 玩家胜利时延迟播放胜利号角（0.9）。
+ * 玩家胜利时延迟播放胜利号角（0.9），平局时延迟播放中性号角（0.85）。
  */
 export const OUTCOME_GAME_MIX = Object.freeze({
   masterVolume: 0.85,
   baseDestroyedGain: 0.85,
   explosionGain: 0.8,
   victoryGain: 0.9,
+  drawGain: 0.85,
 });
 
 export interface RenderedOutcomeAudio {
@@ -60,7 +69,7 @@ export interface RenderedOutcomeAudio {
 
 /* ───────────────────────── 素材索引与设计说明 ───────────────────────── */
 
-export type OutcomeClipKind = 'base-explosion' | 'victory' | 'demo';
+export type OutcomeClipKind = 'base-explosion' | 'victory' | 'draw' | 'demo';
 
 export interface OutcomeClipInfo {
   readonly kind: OutcomeClipKind;
@@ -73,7 +82,7 @@ export interface OutcomeClipInfo {
   readonly note: string;
 }
 
-export const OUTCOME_CLIP_ORDER: readonly OutcomeClipKind[] = ['base-explosion', 'victory', 'demo'];
+export const OUTCOME_CLIP_ORDER: readonly OutcomeClipKind[] = ['base-explosion', 'victory', 'draw', 'demo'];
 
 export const OUTCOME_CLIP_INFO: Readonly<Record<OutcomeClipKind, OutcomeClipInfo>> = Object.freeze({
   'base-explosion': {
@@ -91,6 +100,14 @@ export const OUTCOME_CLIP_INFO: Readonly<Record<OutcomeClipKind, OutcomeClipInfo
     loop: false,
     drivenBy: 'victory.winner === player（敌方基地被毁）',
     note: 'D 大调 120 BPM 军乐号角：D–A–D–F# 动机 → A–B–C# 上行 → D 大调全奏 + 1175/1760/2349Hz 战术确认三连音',
+  },
+  draw: {
+    kind: 'draw',
+    label: '平局 · 中性终局号角',
+    file: 'draw-fanfare.wav',
+    loop: false,
+    drivenBy: 'victory.winner === null（双方基地同帧熔毁 / 20 分钟超时）',
+    note: 'A 小调 96 BPM 中性号角：低调引子 → A–C–E–A 沉稳动机 → F–G–A 上行 → 开放式 A 小调长音（不解决），表达势均力敌、未分胜负',
   },
   demo: {
     kind: 'demo',
@@ -124,6 +141,13 @@ export const OUTCOME_TIMELINES: Readonly<Record<OutcomeClipKind, readonly Outcom
     { t: 2.0, label: 'A–B–C#', detail: 'I–IV–V（D–G–A）上行推进，2.75s 军鼓过门' },
     { t: 3.0, label: '全奏终止', detail: 'D 大调全编制长音 + 合唱铺底 + 1175/1760/2349Hz 战术确认三连音' },
     { t: 4.2, label: '收束落槌', detail: 'D 大调短促重音 + 低音余振，5.2s 渐隐' },
+  ]),
+  draw: Object.freeze([
+    { t: 0.0, label: '低调引子', detail: '军鼓轻滚 + 低鼓推进 + 低铜管 A 小调渐强，克制不张扬' },
+    { t: 0.6, label: 'A–C–E–A', detail: 'A 小调沉稳号角动机，音程逐级上行' },
+    { t: 2.0, label: 'F–G–A', detail: 'F 大调 → G 大调 → A 小调上行推进，带一点张力' },
+    { t: 3.0, label: '开放式长音', detail: 'A 小调开放和弦长音（A–E–A–C），不解决到 D 大调' },
+    { t: 3.9, label: '收束余振', detail: '轻定音鼓落点 + A 低音余振，4.8s 渐隐' },
   ]),
   demo: Object.freeze([
     { t: 0.0, label: '基地被毁', detail: '既有 base-destroyed 终局音 + 新基地摧毁爆炸同时触发' },
@@ -806,19 +830,26 @@ export interface VictoryRenderOptions {
   sampleRate?: number;
 }
 
-/** D 大调音高表（Hz） */
+/** 终局号角音高表（Hz）：胜利使用 D 大调，平局使用 A 小调 */
 const NOTE = Object.freeze({
   D2: 73.42,
+  F2: 87.31,
   G2: 98.0,
   A2: 110.0,
+  C3: 130.81,
   D3: 146.83,
+  E3: 164.81,
+  F3: 174.61,
   G3: 196.0,
   A3: 220.0,
   B3: 246.94,
+  C4: 261.63,
   Cs4: 277.18,
   D4: 293.66,
   E4: 329.63,
+  F4: 349.23,
   Fs4: 369.99,
+  G4: 392.0,
   A4: 440.0,
   B4: 493.88,
   Cs5: 554.37,
@@ -1052,7 +1083,105 @@ export function renderVictoryClip(options: VictoryRenderOptions = {}): RenderedO
   return normalizeOutcomeAudio(wet, 0.9, 0.001, 0.45);
 }
 
-/* ───────────────────────── 3. 终局演示（6.45s：爆炸 → 1.25s → 胜利） ───────────────────────── */
+/* ───────────────────────── 3. 平局 · 中性终局号角（4.8s，A 小调 96 BPM） ───────────────────────── */
+
+export interface DrawRenderOptions {
+  sampleRate?: number;
+}
+
+/**
+ * 平局 · 中性终局号角（A 小调，96 BPM，4.8s）：
+ * - 0.00–0.60s 低调引子：军鼓轻滚 + 低鼓推进 + 低铜管渐强；
+ * - 0.60–1.80s A–C–E–A 沉稳号角动机；
+ * - 2.00–3.00s F–G–A 上行推进；
+ * - 3.00–3.90s 开放式 A 小调长音（A–E–A–C，不解决到 D 大调，表达未分胜负）；
+ * - 3.90–4.80s 轻定音鼓落点 + A 低音余振渐隐。
+ */
+export function renderDrawClip(options: DrawRenderOptions = {}): RenderedOutcomeAudio {
+  const sr = options.sampleRate ?? OUTCOME_AUDIO_SAMPLE_RATE;
+  const duration = OUTCOME_DRAW_DURATION;
+  const pool = new FxPool();
+  const at = (sec: number): number => Math.round(sec * sr);
+
+  /** 铜管齐奏：左右微失谐双声部（±5 音分）铺开宽度 */
+  const brassNote = (t: number, freq: number, dur: number, amp: number, opts: BrassOptions = {}, pan = 0): void => {
+    pool.brass(at(t), sr, freq, dur, amp * 0.6, pan - 0.22, { ...opts, detuneCents: -5 });
+    pool.brass(at(t), sr, freq, dur, amp * 0.6, pan + 0.22, { ...opts, detuneCents: 5 });
+  };
+  const chord = (
+    t: number,
+    dur: number,
+    freqs: readonly number[],
+    amp: number,
+    opts: BrassOptions = {},
+  ): void => {
+    for (const f of freqs) brassNote(t, f, dur, amp, opts);
+  };
+
+  // ── 低调引子 0.00–0.60s ──
+  for (let i = 0; i < 6; i += 1) {
+    const k = i / 5;
+    addSnare(pool, at(i * 0.075), sr, 0.09 + 0.16 * k, i % 2 === 0 ? -0.07 : 0.07, 7100 + i);
+  }
+  addTimpani(pool, at(0), sr, NOTE.A2, 0.2, 0, 7110);
+  addTimpani(pool, at(0.3), sr, NOTE.A2, 0.24, 0, 7111);
+  brassNote(0, NOTE.A2, 0.6, 0.3, { attack: 0.32, release: 0.1, brightness: 0.22 });
+  brassNote(0, NOTE.E3, 0.6, 0.2, { attack: 0.34, release: 0.1, brightness: 0.2 });
+  pool.noise(at(0), sr, 0.62, 4800, 0.8, 0.55, 0.16, 'swell', 0, 7120);
+
+  // ── A–C–E–A 沉稳动机 0.60–1.80s ──
+  addTimpani(pool, at(0.6), sr, NOTE.A2, 0.45, 0, 7130);
+  chord(0.6, 0.5, [NOTE.A3, NOTE.C4, NOTE.E4], 0.2, { brightness: 0.36 });
+  brassNote(0.6, NOTE.A3, 0.28, 0.4, { brightness: 0.58, attack: 0.02, release: 0.05 }, 0.1);
+  brassNote(0.88, NOTE.C4, 0.26, 0.44, { brightness: 0.6, attack: 0.02, release: 0.05 }, 0.1);
+  brassNote(1.14, NOTE.E4, 0.28, 0.48, { brightness: 0.62, attack: 0.02, release: 0.05 }, 0.1);
+  brassNote(
+    1.42,
+    NOTE.A4,
+    0.62,
+    0.5,
+    { brightness: 0.66, attack: 0.02, release: 0.12, vibratoHz: 4.8, vibratoCents: 10 },
+    0.1,
+  );
+  addTimpani(pool, at(1.42), sr, NOTE.A2, 0.36, 0, 7131);
+  chord(1.42, 0.62, [NOTE.A3, NOTE.C4, NOTE.E4], 0.2, { brightness: 0.38 });
+
+  // ── F–G–A 上行推进 2.00–3.00s ──
+  addTimpani(pool, at(2.0), sr, NOTE.F2, 0.38, 0, 7140);
+  chord(2.0, 0.26, [NOTE.F3, NOTE.A3, NOTE.C4], 0.2, { brightness: 0.38 });
+  brassNote(2.0, NOTE.F3, 0.26, 0.34, { brightness: 0.5 });
+  brassNote(2.0, NOTE.F4, 0.46, 0.46, { brightness: 0.62, attack: 0.02, release: 0.05 }, 0.1);
+  addTimpani(pool, at(2.5), sr, NOTE.G2, 0.4, 0, 7141);
+  chord(2.5, 0.26, [NOTE.G3, NOTE.B3, NOTE.D4], 0.2, { brightness: 0.4 });
+  brassNote(2.5, NOTE.G3, 0.26, 0.32, { brightness: 0.52 });
+  brassNote(2.5, NOTE.G4, 0.46, 0.48, { brightness: 0.64, attack: 0.02, release: 0.05 }, 0.1);
+
+  // ── 开放式 A 小调长音 3.00–3.90s（不解决） ──
+  addTimpani(pool, at(3.0), sr, NOTE.A2, 0.5, 0, 7142);
+  addCrash(pool, at(3.0), sr, 0.2, 0, 7143);
+  chord(3.0, 0.9, [NOTE.A3, NOTE.C4, NOTE.E4], 0.22, { brightness: 0.44, release: 0.3 });
+  brassNote(
+    3.0,
+    NOTE.A4,
+    0.95,
+    0.52,
+    { brightness: 0.66, attack: 0.03, release: 0.32, vibratoHz: 4.6, vibratoCents: 12 },
+    0.1,
+  );
+
+  // ── 收束 3.90–4.80s ──
+  addTimpani(pool, at(3.9), sr, NOTE.A2, 0.4, 0, 7150);
+  addCrash(pool, at(3.9), sr, 0.12, 0, 7151);
+  brassNote(3.9, NOTE.A3, 0.3, 0.3, { brightness: 0.4, release: 0.2 });
+  chord(3.9, 0.32, [NOTE.E4, NOTE.A4], 0.2, { brightness: 0.4, release: 0.22 });
+  pool.tone(at(3.9), sr, NOTE.A2, NOTE.A2 * 0.5, 0.26, 0.7, 0.24, 0);
+
+  const dry = renderPool(pool, duration, sr, 26);
+  const wet = applyHall(dry, { wet: 0.24, feedback: 0.8, dampHz: 4200, preDelaySec: 0.02, highpassHz: 200 });
+  return normalizeOutcomeAudio(wet, 0.9, 0.001, 0.5);
+}
+
+/* ───────────────────────── 4. 终局演示（6.45s：爆炸 → 1.25s → 胜利） ───────────────────────── */
 
 export interface OutcomeDemoRenderOptions {
   sampleRate?: number;
@@ -1104,6 +1233,8 @@ export function renderOutcomeClip(
       return renderBaseExplosionClip(options);
     case 'victory':
       return renderVictoryClip(options);
+    case 'draw':
+      return renderDrawClip(options);
     case 'demo':
       return renderOutcomeDemoClip(options);
   }
@@ -1289,6 +1420,13 @@ export const OUTCOME_AUDIO_BRIEF = Object.freeze({
     bpm: 120,
     motif: 'D–A–D–F# → A–B–C# → D',
     confirmTonesHz: [1174.66, 1760, 2349.32],
+  },
+  draw: {
+    duration: OUTCOME_DRAW_DURATION,
+    key: 'A 小调',
+    bpm: 96,
+    motif: 'A–C–E–A → F–G–A → 开放式 A 小调（不解决）',
+    delaySec: OUTCOME_DRAW_DELAY_SEC,
   },
   baseExplosion: {
     duration: OUTCOME_EXPLOSION_DURATION,

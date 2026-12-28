@@ -54,11 +54,12 @@ export class ChassisAudioEngine {
       this.ctx = ctx;
 
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -14;
-      compressor.knee.value = 12;
-      compressor.ratio.value = 4;
-      compressor.attack.value = 0.004;
-      compressor.release.value = 0.15;
+      // 更深的阈值 + 更高压缩比：笔记本扬声器 / 耳机遇到低频峰值时也不会破音
+      compressor.threshold.value = -20;
+      compressor.knee.value = 10;
+      compressor.ratio.value = 8;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.2;
 
       const master = ctx.createGain();
       master.gain.value = this.volume;

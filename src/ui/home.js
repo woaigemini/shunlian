@@ -1,5 +1,7 @@
+/*! © @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md */
+
 import {normalizeCode} from '../core/net/code.js'
-import {ORIGIN} from '../core/origin.js'
+
 
 export function showHome(root, options) {
   const {
@@ -159,10 +161,7 @@ export function showHome(root, options) {
             <div class="handoff-actions">
               <a class="mini-btn strong" href="download/shunlian-source.zip" download>下载源码包</a>
               <button class="mini-btn" id="handoffBtn" type="button">复制交接单</button>
-              <a class="mini-btn repo-btn" href="${ORIGIN.repo}" target="_blank" rel="noopener noreferrer">
-                <span>打开原仓库</span>
-                <span class="repo-arrow" aria-hidden="true">↗</span>
-              </a>
+
             </div>
           </div>
         </section>
@@ -204,11 +203,7 @@ export function showHome(root, options) {
         }
       </div>
 
-      <p class="origin">
-        原作 <a href="${ORIGIN.url}" target="_blank" rel="noopener noreferrer">${ORIGIN.handle}</a>
-        <span class="dot-sep"></span>
-        <span>基于此项目修改或再分发，请保留这行署名</span>
-      </p>
+
     </main>
   `
 

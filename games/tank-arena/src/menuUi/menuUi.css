@@ -1,3 +1,4 @@
+/*! © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md */
 /* 坦克对战 · 独立主菜单界面（menu.html）
  * 包含：主菜单 / 匹配对战 / 人机对战 / 坦克库 / 设置
  * 美术规范沿用「精密沙盘」：深海军蓝底 + 工程网格 + 45° 方盒切角按钮 + 陶瓷 / 机械蓝灰材质
@@ -42,6 +43,7 @@ html {
 body.mn-body {
   margin: 0;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   color: var(--mn-text);
   font-family: var(--mn-sans);
@@ -92,6 +94,7 @@ kbd {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -212,13 +215,42 @@ kbd {
 }
 
 .mn-player {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
+  overflow: hidden;
   padding: 4px 13px 4px 5px;
-  border: 1px solid var(--mn-line);
+  border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: 999px;
   background: rgba(8, 15, 28, 0.72);
+  box-shadow:
+    inset 0 0 18px rgba(56, 189, 248, 0.04),
+    0 0 18px -8px rgba(56, 189, 248, 0.35);
+}
+
+/* 玩家身份铭牌的周期扫描光：只扫过卡片表面，不干扰文字可读性 */
+.mn-player::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, rgba(125, 211, 252, 0.16) 48%, transparent 68%);
+  transform: translateX(-130%);
+  animation: mn-idscan 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.mn-player::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  background: var(--mn-cyan);
+  box-shadow: 0 0 7px var(--mn-cyan);
+  transform: rotate(45deg);
+  opacity: 0.68;
 }
 
 .mn-avatar {
@@ -230,6 +262,7 @@ kbd {
   border: 1px solid rgba(56, 189, 248, 0.42);
   border-radius: 8px;
   background: linear-gradient(145deg, rgba(56, 189, 248, 0.32), rgba(56, 189, 248, 0.08));
+  box-shadow: 0 0 14px -4px rgba(56, 189, 248, 0.55);
   font-family: var(--mn-mono);
   font-size: 11px;
   font-weight: 700;
@@ -246,8 +279,11 @@ kbd {
 .mn-player-meta strong {
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #eef5ff;
+  letter-spacing: 0.06em;
+  color: #f4faff;
+  text-shadow:
+    0 0 10px rgba(56, 189, 248, 0.48),
+    0 0 22px rgba(56, 189, 248, 0.16);
   white-space: nowrap;
 }
 
@@ -806,24 +842,32 @@ kbd {
 .mn-vs-side {
   --c: #38bdf8;
   --soft: rgba(56, 189, 248, 0.12);
+  --glow: rgba(56, 189, 248, 0.34);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   padding: 11px;
   border: 1px solid var(--c);
   border-radius: 14px;
   background: linear-gradient(180deg, var(--soft), rgba(8, 14, 27, 0.72) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 14px 34px -26px var(--c);
 }
 
 .mn-vs-side.player {
   --c: #38bdf8;
   --soft: rgba(56, 189, 248, 0.12);
+  --glow: rgba(56, 189, 248, 0.34);
 }
 
 .mn-vs-side.enemy {
   --c: #fb7185;
   --soft: rgba(251, 113, 133, 0.12);
+  --glow: rgba(251, 113, 133, 0.34);
 }
 
 .mn-vs-side canvas {
@@ -847,14 +891,32 @@ kbd {
 }
 
 .mn-vs-name strong {
+  position: relative;
+  padding-left: 10px;
   font-family: var(--mn-display);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #f0f6ff;
+  text-shadow:
+    0 0 12px var(--glow),
+    0 0 24px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 昵称前的阵营菱形：把呼号与普通正文区分开 */
+.mn-vs-name strong::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--c);
+  box-shadow: 0 0 7px var(--c);
+  transform: translateY(-50%) rotate(45deg);
 }
 
 .mn-vs-name span {
@@ -2126,6 +2188,10 @@ kbd {
   min-width: 0;
 }
 
+.mn-source-download {
+  text-decoration: none;
+}
+
 .mn-set-card h3 {
   display: flex;
   align-items: baseline;
@@ -2150,6 +2216,173 @@ kbd {
 
 .mn-set-card .mn-seg {
   align-self: stretch;
+}
+
+/* 昵称编辑（设置页）· 战术呼号铭牌 */
+.mn-nickname-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.mn-nickname-card.is-saved {
+  animation: mn-callsign-save 0.85s ease-out;
+}
+
+.mn-nickname-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(230px, 0.55fr);
+  align-items: stretch;
+  gap: 16px;
+}
+
+.mn-nickname-preview {
+  position: relative;
+  display: flex;
+  min-height: 148px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.1), transparent 44%),
+    linear-gradient(180deg, #07111f, #050a12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    inset 0 -18px 34px -28px rgba(56, 189, 248, 0.7);
+}
+
+.mn-nickname-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 148px;
+  object-fit: cover;
+}
+
+.mn-nickname-preview-tag {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  padding: 2px 6px;
+  border-left: 2px solid rgba(56, 189, 248, 0.72);
+  color: rgba(186, 230, 253, 0.7);
+  font-family: var(--mn-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+  pointer-events: none;
+}
+
+.mn-nickname-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mn-nickname-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: #b9cbe4;
+}
+
+.mn-nickname-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mn-nickname-field input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--mn-line-strong);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px) 0 0 / 16px 100%,
+    rgba(7, 13, 25, 0.82);
+  color: var(--mn-text);
+  font-family: var(--mn-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.mn-nickname-field input::placeholder {
+  color: #52657f;
+  letter-spacing: 0.04em;
+}
+
+.mn-nickname-field input:hover {
+  border-color: rgba(148, 163, 184, 0.46);
+}
+
+.mn-nickname-field input:focus {
+  border-color: var(--mn-cyan);
+  background-color: rgba(11, 26, 44, 0.92);
+  box-shadow:
+    0 0 0 2px rgba(56, 189, 248, 0.16),
+    0 0 18px -6px rgba(56, 189, 248, 0.6);
+}
+
+.mn-nickname-field input.is-invalid {
+  border-color: var(--mn-rose);
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.14);
+}
+
+.mn-nickname-count {
+  flex: none;
+  min-width: 38px;
+  font-family: var(--mn-mono);
+  font-size: 10px;
+  font-style: normal;
+  text-align: right;
+  color: var(--mn-dim);
+}
+
+.mn-nickname-msg[data-tone='ok'] {
+  color: var(--mn-emerald);
+}
+
+.mn-nickname-msg[data-tone='warn'] {
+  color: var(--mn-rose);
+}
+
+@keyframes mn-idscan {
+  0%,
+  52% {
+    transform: translateX(-130%);
+  }
+  76%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes mn-callsign-save {
+  0% {
+    border-color: rgba(56, 189, 248, 0.16);
+    box-shadow: inset 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+  32% {
+    border-color: rgba(125, 211, 252, 0.75);
+    box-shadow:
+      inset 0 0 42px rgba(56, 189, 248, 0.12),
+      0 0 32px -12px rgba(56, 189, 248, 0.7);
+  }
+  100% {
+    border-color: rgba(56, 189, 248, 0.16);
+    box-shadow: inset 0 0 0 0 rgba(56, 189, 248, 0);
+  }
 }
 
 .mn-slider-row {
@@ -2629,12 +2862,14 @@ kbd {
   body.mn-body {
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
     overflow: auto;
   }
 
   .mn-shell {
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
     overflow: visible;
   }
 
@@ -2711,6 +2946,10 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .mn-nickname-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .mn-scheme-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2731,6 +2970,11 @@ kbd {
 @media (max-width: 720px) {
   .mn-topbar {
     padding: 0 14px;
+  }
+
+  .mn-nickname-preview,
+  .mn-nickname-preview canvas {
+    min-height: 118px;
   }
 
   .mn-online,
@@ -2948,4 +3192,299 @@ kbd {
   color: var(--mn-dim);
   font-size: 11.5px;
   line-height: 1.55;
+}
+
+.mn-tactic.custom {
+  border-style: dashed;
+}
+
+.mn-tactic-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mn-tactic-import-hint {
+  margin: 6px 0 0;
+  color: var(--mn-dim);
+  font-size: 11px;
+  line-height: 1.55;
+}
+/* ───────────────────────── 本地版（local.html） ───────────────────────── */
+
+/* 本地版顶部提示条：明确告知联机需要联网 */
+.mn-local-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 7px 22px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.08);
+  color: #f3d08a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mn-local-bar b {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  font-family: var(--mn-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+/* 主菜单联机入口在本地版中只作说明，不再作为主行动 */
+.mn-cta.is-local-disabled {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+
+/* 本地版联机页 */
+.mn-local-offline {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  min-height: 360px;
+}
+
+.mn-local-offline h3 {
+  margin: 6px 0 0;
+  font-family: var(--mn-display);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+
+.mn-local-offline p {
+  margin: 0;
+  max-width: 420px;
+  color: var(--mn-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mn-local-offline .mn-match-icon {
+  color: var(--mn-amber);
+}
+
+.mn-local-offline .mn-btn-row {
+  margin-top: 6px;
+}
+/* 公开作品署名：固定右下角轻量水印，不拦截交互 */
+.mn-attribution {
+  position: fixed;
+  right: 16px;
+  bottom: 10px;
+  z-index: 6;
+  pointer-events: none;
+  color: rgba(148, 163, 184, 0.58);
+  font: 500 10px/1.4 var(--mn-mono, Consolas, monospace);
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+/* ───────────────────────── 手机端：顶栏压缩与横滑导航 ───────────────────────── */
+
+@media (max-width: 720px) {
+  .mn-topbar {
+    height: 56px;
+    gap: 8px;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+
+  .mn-brand {
+    gap: 8px;
+  }
+
+  .mn-brand-sub,
+  .mn-ver {
+    display: none;
+  }
+
+  .mn-brand-name {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+
+  .mn-top-right {
+    gap: 6px;
+  }
+
+  .mn-player {
+    gap: 6px;
+    padding: 3px 8px 3px 4px;
+  }
+
+  .mn-player-meta {
+    display: none;
+  }
+
+  .mn-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* 退出按钮只保留图标，避免 390px 宽度下与品牌 / 头像互相挤压 */
+  .mn-logout-btn {
+    padding: 8px;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .mn-logout-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .mn-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mn-rail {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mn-nav-btn {
+    flex: none;
+  }
+
+  body[data-screen='login'] .mn-screen[data-screen='login'] {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+@media (pointer: coarse) {
+  .mn-nav-btn {
+    min-height: 44px;
+  }
+
+  .mn-btn,
+  .mn-cta,
+  .mn-tactic,
+  .mn-login-submit,
+  .mn-login-guest {
+    min-height: 44px;
+  }
+}
+
+/* 手机横屏 / 低高度：主页双栏紧凑排版，减少滚动 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .mn-topbar {
+    height: 48px;
+  }
+
+  .mn-brand-name {
+    font-size: 15px;
+  }
+
+  .mn-rail {
+    padding: 5px 12px;
+  }
+
+  .mn-nav-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .mn-screen {
+    padding: 12px 16px 18px;
+  }
+
+  .mn-home {
+    grid-template-columns: minmax(0, 620px);
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .mn-hero {
+    display: none;
+  }
+
+  .mn-stats {
+    max-width: 620px;
+    margin: 12px auto 0;
+  }
+
+  .mn-title {
+    margin-bottom: 6px;
+    font-size: 38px;
+  }
+
+  .mn-slogan {
+    max-width: none;
+    margin-bottom: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .mn-home-actions {
+    max-width: none;
+    gap: 6px;
+  }
+
+  .mn-cta {
+    padding: 9px 14px 10px;
+  }
+
+  .mn-cta-main {
+    font-size: 16px;
+  }
+
+  .mn-cta small {
+    font-size: 9px;
+  }
+
+  .mn-home-minor,
+  .mn-loadout-line {
+    margin-top: 8px;
+  }
+
+  .mn-stats {
+    margin-top: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mn-login-grid {
+    padding: 14px 18px 18px;
+    gap: 14px;
+  }
+
+  .mn-login-emblem,
+  .mn-login-tagline,
+  .mn-login-points {
+    display: none;
+  }
+
+  .mn-login-title {
+    font-size: 34px;
+  }
+}
+/* ───────── 手机竖屏进入战斗：全屏横屏战斗壳 ───────── */
+
+body.ta-battle-shell-open {
+  overflow: hidden !important;
+}
+
+.ta-battle-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #050a12;
+}
+
+.ta-battle-shell-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }

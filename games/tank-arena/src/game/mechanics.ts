@@ -3,7 +3,7 @@
  *
  * 【定位】
  * - 本文件只做「聚合导出 + 元数据注册」，不实现任何玩法逻辑、不改变游戏行为；
- * - 星阶系统、炮台蓄力、副武器协同、反向换挡、战斗车库选择锁定与人机作战程序六套机制的常量与纯函数，
+ * - 星阶系统、炮台蓄力、副武器协同、反向换挡、战斗车库选择锁定、人机作战程序与神经网络 AI 七套机制的常量与纯函数，
  *   都可以从这里一处获取，避免测试代码跨 `src/game`、`src/garage`、`src/turret`、`src/weapons`、
  *   `src/controlDebug` 等目录逐个翻找；
  * - `MECHANIC_REGISTRY` 提供机制 ID、中文名、参数对象、源码路径与对应测试文件，
@@ -21,6 +21,7 @@
 
 import { DEFAULT_REVERSE_SHIFT_FEEL } from '../controlDebug/vehicleSim';
 import { BOT_DIFFICULTIES, BOT_TACTICS } from './bot/tactics';
+import { NEURAL_STYLES } from './bot/neural/styles';
 import {
   TURRET_CHARGE_HIT_VULNERABILITY,
   TURRET_CHARGE_MAGAZINE,
@@ -39,6 +40,7 @@ export * from './garageBattle';
 export * from '../turret/charge';
 export * from '../weapons/secondary';
 export * from './bot/tactics';
+export * from './bot/neural/styles';
 export { DEFAULT_REVERSE_SHIFT_FEEL } from '../controlDebug/vehicleSim';
 export type {
   ReverseShiftFeel,
@@ -54,7 +56,8 @@ export type MechanicId =
   | 'secondary-weapon'
   | 'reverse-shift'
   | 'garage-battle-lock'
-  | 'bot-programs';
+  | 'bot-programs'
+  | 'neural-ai';
 
 /** 机制分类：成长经济 / 火力控制 / 装载构筑 / 底盘操控 / 人机 AI */
 export type MechanicCategory = 'progression' | 'fire-control' | 'loadout' | 'handling' | 'ai';
@@ -156,11 +159,24 @@ export const MECHANIC_REGISTRY: readonly MechanicDescriptor[] = Object.freeze([
     debugAnchor: 'mech-bot-programs',
   }),
   Object.freeze({
+    id: 'neural-ai',
+    name: '神经网络 AI',
+    category: 'ai',
+    summary:
+      '5 种独立风格的神经网络人机 AI（侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者）：网络按战场特征选择作战程序，每场战斗以胜利 +1 / 失败 -1 为奖励做 REINFORCE 更新，权重与战绩持久化到 localStorage。',
+    params: Object.freeze({
+      styles: NEURAL_STYLES,
+    }),
+    sourceFile: 'src/game/bot/neural/styles.ts',
+    testFiles: ['tests/neural.test.ts'],
+    debugAnchor: 'mech-neural-ai',
+  }),
+  Object.freeze({
     id: 'garage-battle-lock',
     name: '战斗车库选择锁定',
     category: 'loadout',
     summary:
-      '每场战斗开始前从当前出战车库的 6 台坦克中选择 1 台驾驶；确认后生成本场锁定快照，战斗中不可换车，下一场重新选择。',
+      '每场战斗前选择 1 个完整车库（6 台：3 轻/装甲 + 2 中 + 1 重）；确认后生成本场整车库锁定快照，战斗按顺序一次上一辆、阵亡 4 秒补下一辆，6 台耗尽为止。',
     params: Object.freeze({
       rules: GARAGE_BATTLE_RULES,
     }),

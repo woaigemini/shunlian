@@ -23,6 +23,7 @@ import {
 } from '../game/mechanics';
 import { WEAPON_CATALOG, WEAPON_ORDER } from '../weapons/catalog';
 import { BOT_DIFFICULTIES, BOT_TACTICS } from '../game/bot/tactics';
+import { NEURAL_STYLES } from '../game/bot/neural/styles';
 import { weaponSustainedDps } from '../weapons/formulas';
 import type { WeaponKind } from '../weapons/types';
 
@@ -586,6 +587,37 @@ function renderBotPrograms(): HTMLElement {
   return section;
 }
 
+/* ───────────────────────── 7. 神经网络 AI ───────────────────────── */
+
+function renderNeuralAi(): HTMLElement {
+  const section = card(
+    'mech-neural-ai',
+    '神经网络 AI',
+    '5 种独立风格：每场胜负作为 +1 / -1 奖励，战术选择由小型 MLP 学习并持久化。',
+    '#a78bfa',
+  );
+  const table = dataTable(
+    ['ID', '风格', '初始战术', '先验偏好', '说明'],
+    NEURAL_STYLES.map((style) => [
+      style.id,
+      `${style.name} / ${style.en}`,
+      style.initialTactic,
+      Object.entries(style.tacticPrior)
+        .map(([id, weight]) => `${id}:${weight}`)
+        .join(' '),
+      style.description,
+    ]),
+  );
+  const note = el(
+    'p',
+    'md-note',
+    '网络结构：20 维战场特征 → 36 → 24 → 11 个不含「守家防守」的动作 logits；' +
+      '每场胜利 +1 / 失败 -1，REINFORCE 更新后写入 localStorage，刷新页面仍保留。',
+  );
+  section.append(table, note);
+  return section;
+}
+
 /* ───────────────────────── 组装页面 ───────────────────────── */
 
 root.append(
@@ -595,4 +627,5 @@ root.append(
   renderSecondary(),
   renderReverseShift(),
   renderBotPrograms(),
+  renderNeuralAi(),
 );

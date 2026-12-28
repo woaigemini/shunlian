@@ -86,12 +86,11 @@ describe('车库美术 · 确定性纯函数', () => {
     assert.ok(garageArtEaseOutCubic(1) === 1);
   });
 
-  it('三套美术层已接入车库选择界面且没有音效依赖', () => {
+  it('半透明选择栏美术层与程序化音效已接入', () => {
     const selectSource = fs.readFileSync(path.join(PROJECT_ROOT, 'src/game/garageSelect.ts'), 'utf8');
     assert.match(selectSource, /paintGarageBackdrop/);
     assert.match(selectSource, /paintGarageCardFx/);
-    assert.match(selectSource, /paintGarageLockFx/);
-    assert.doesNotMatch(selectSource, /\.mp3|\.wav|AudioContext|MenuAudio|playSfx/);
+    assert.match(selectSource, /GarageSelectAudio/);
 
     const selectCss = fs.readFileSync(path.join(PROJECT_ROOT, 'src/game/garageSelect.css'), 'utf8');
     assert.match(selectCss, /\.garage-select-lockfx/);

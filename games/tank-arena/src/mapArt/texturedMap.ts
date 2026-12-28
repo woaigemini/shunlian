@@ -1800,13 +1800,33 @@ function eraseTerrainShape(ctx: CanvasRenderingContext2D, t: TerrainShape): void
   ctx.restore();
 }
 
-/** 从动画层中挖掉墙体（含外描边与投影），让底图墙体压在流动贴图之上 */
-function eraseWallsShape(ctx: CanvasRenderingContext2D, walls: readonly MapWall[]): void {
+type WallEraseCircle = Extract<MapWall, { shape: 'circle' }>;
+type WallEraseRect = Extract<MapWall, { shape: 'rect' }>;
+
+interface WallEraseShapes {
+  chains: ReturnType<typeof buildWallChains>;
+  circles: WallEraseCircle[];
+  rects: WallEraseRect[];
+}
+
+/** 墙体静止不变：链 / 圆形 / 矩形分组只算一次，动画帧直接复用 */
+function prepareWallEraseShapes(walls: readonly MapWall[]): WallEraseShapes {
   const valid = walls.filter((w) => getWallSpec(w.wallId) !== null);
-  if (valid.length === 0) return;
-  const chains = buildWallChains(valid);
-  const circles = valid.filter((w): w is Extract<MapWall, { shape: 'circle' }> => w.shape === 'circle');
-  const rects = valid.filter((w): w is Extract<MapWall, { shape: 'rect' }> => w.shape === 'rect');
+  return {
+    chains: buildWallChains(valid),
+    circles: valid.filter((w): w is WallEraseCircle => w.shape === 'circle'),
+    rects: valid.filter((w): w is WallEraseRect => w.shape === 'rect'),
+  };
+}
+
+/** 从动画层中挖掉墙体（含外描边与投影），让底图墙体压在流动贴图之上 */
+function eraseWallsShape(
+  ctx: CanvasRenderingContext2D,
+  walls: readonly MapWall[],
+  shapes: WallEraseShapes = prepareWallEraseShapes(walls),
+): void {
+  const { chains, circles, rects } = shapes;
+  if (chains.length === 0 && circles.length === 0 && rects.length === 0) return;
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
   ctx.fillStyle = '#000';
@@ -1882,6 +1902,8 @@ function buildLethalMaskCanvas(
 export interface AnimatedTexturedMapOptions extends TexturedMapOptions {
   /** 动画速度倍率，默认 1 */
   speed?: number;
+  /** 动画刷新率，默认 20fps；地图流水是背景层，把主线程留给战斗渲染 */
+  fps?: number;
   /** 地图边缘羽化宽度（世界格）：让底图边缘淡入远景背景；0 = 不羽化（默认） */
   edgeFeather?: number;
   /** 地图边缘起保持完全透明的宽度（世界格）：通常取玩家不可到达的边界区，默认 0 */
@@ -1971,6 +1993,7 @@ export function startAnimatedTexturedMap(
     return lethalIndices.some((j) => j < i && overlaps(b, terrainBounds(map.terrains[j])));
   });
   const visibleWalls = map.walls.filter((w) => intersectsView(wallBounds(w), ox, oy, vx1, vy1));
+  const wallEraseShapes = prepareWallEraseShapes(visibleWalls);
   const emitters = buildLavaEmitters(map);
 
   const overlay = document.createElement('canvas');
@@ -2011,7 +2034,7 @@ export function startAnimatedTexturedMap(
           eraseTerrainShape(octx, t);
         }
       }
-      eraseWallsShape(octx, visibleWalls);
+      eraseWallsShape(octx, visibleWalls, wallEraseShapes);
       eraseBorderShape(octx, map);
       octx.restore();
       // 羽化边缘遮罩
@@ -2058,10 +2081,15 @@ export function startAnimatedTexturedMap(
 
   let stopped = false;
   let raf = 0;
+  let lastPaint = Number.NEGATIVE_INFINITY;
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const frameInterval = 1000 / Math.max(10, Math.min(60, restOpts.fps ?? 20));
   const tick = (now: number): void => {
     if (stopped) return;
-    renderAt(((now - start) / 1000) * speed);
+    if (now - lastPaint >= frameInterval) {
+      lastPaint = now;
+      renderAt(((now - start) / 1000) * speed);
+    }
     raf = requestAnimationFrame(tick);
   };
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

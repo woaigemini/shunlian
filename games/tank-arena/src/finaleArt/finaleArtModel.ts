@@ -35,6 +35,15 @@ export const FINALE_ART_PALETTE = {
   emerald: '#34D399',
   emeraldLight: '#A7F3D0',
   emeraldDeep: '#065F46',
+  /* 平局套件：中性琥珀 + 钢蓝（表达势均力敌、不分胜负，区别于胜利金 / 天蓝） */
+  amber: '#FBBF24',
+  amberLight: '#FDE68A',
+  amberHot: '#FFFBEB',
+  amberShade: '#B45309',
+  amberDeep: '#78350F',
+  slate: '#94A3B8',
+  slateLight: '#CBD5E1',
+  slateDark: '#475569',
   /* 爆炸与焦痕：白热 → 琥珀 → 橙红 → 烟尘 */
   fireWhite: '#FFFBE6',
   fireCore: '#FFE27A',
@@ -208,6 +217,41 @@ export const VICTORY_ART_BANNER: VictoryBannerSpec = {
   designNote:
     '切角深蓝主面板 + 双层金边 + 四角铆钉；左右各一条金色燕尾绶带，面板顶部嵌一枚金星徽章；中央为金属渐变 VICTORY 大字与「战斗胜利 · MISSION COMPLETE」副标，底纹含精密网格与细金线。',
   usage: '横置于胜利结算界面中下方（建议宽 520–760 px），与胜利徽记上下叠放，可做上滑 + 淡入入场。',
+};
+
+/* ───────────────────────── 平局套件（琥珀 · 与胜利套件同构三件套） ───────────────────────── */
+
+export const DRAW_ART_RAYS: VictoryRaysSpec = {
+  ...VICTORY_ART_RAYS,
+  name: '平局光辉',
+  nameEn: 'DRAW RAYS',
+  file: 'draw-rays.png',
+  designNote:
+    '琥珀 12 主射线（每 30°）+ 钢蓝 12 副射线（交错 15°）构成放射底光，叠加三道精密刻度环与 8 向锚点刻度；圆心最亮，边缘完全透明。色调比胜利金 / 天蓝更中性，表达势均力敌。',
+  usage: '放在平局结算界面的最底层，以屏幕中心 / 徽记中心为锚点叠加，建议透明度 0.75–0.95 并缓慢旋转。',
+};
+
+export const DRAW_ART_EMBLEM: VictoryEmblemSpec = {
+  ...VICTORY_ART_EMBLEM,
+  name: '平局徽记',
+  nameEn: 'DRAW EMBLEM',
+  file: 'draw-emblem.png',
+  designNote:
+    '八角琥珀环奖章：暗色结构外框 + 拉丝琥珀八角环 + 8 颗锚固铆钉；环内为 22 片机械月桂叶（左右各 11 片，自下向上环抱）、顶部金星与底部钢蓝宝石；中央深蓝圆盘内是琥珀双翼 V 字徽记与钢蓝核心。',
+  usage: '叠在平局光辉之上、绶带之上（徽记底部压住绶带上沿），建议绘制尺寸 240–360 px，可做回弹缩放入场。',
+};
+
+export const DRAW_ART_BANNER: VictoryBannerSpec = {
+  ...VICTORY_ART_BANNER,
+  name: '平局绶带',
+  nameEn: 'DRAW BANNER',
+  file: 'draw-banner.png',
+  title: 'DRAW',
+  subtitle: '平局 · 势均力敌 MATCH DRAWN',
+  micro: '// BATTLE DRAWN //',
+  designNote:
+    '切角深蓝主面板 + 双层琥珀边 + 四角铆钉；左右各一条琥珀燕尾绶带，面板顶部嵌一枚中性八角徽章；中央为金属渐变 DRAW 大字与「平局 · 势均力敌 MATCH DRAWN」副标，底纹含精密网格与细钢蓝线。',
+  usage: '横置于平局结算界面中下方（建议宽 520–760 px），与平局徽记上下叠放，可做上滑 + 淡入入场。',
 };
 
 /* ───────────────────────── 基地摧毁爆炸序列帧 ───────────────────────── */
@@ -424,6 +468,16 @@ export const FINALE_ATLASES = {
       banner: { x: 1024, y: 512, w: 1024, h: 320 },
     },
   },
+  draw: {
+    file: 'draw-atlas.png',
+    width: 2048,
+    height: 1024,
+    frames: {
+      rays: { x: 0, y: 0, w: 1024, h: 1024 },
+      emblem: { x: 1024, y: 0, w: 512, h: 512 },
+      banner: { x: 1024, y: 512, w: 1024, h: 320 },
+    },
+  },
   explosion: {
     file: 'base-destroyed-explosion.png',
     width: 2048,
@@ -470,6 +524,34 @@ export const FINALE_ART_FILES: readonly FinaleArtFileSpec[] = [
     size: '2048 × 1024',
     kind: 'atlas',
     note: '光辉 / 徽记 / 绶带三合一图集',
+  },
+  {
+    file: 'draw-rays.png',
+    label: '平局光辉',
+    size: '1024 × 1024',
+    kind: 'sprite',
+    note: '透明底琥珀放射底光 · 锚点 (512, 512)',
+  },
+  {
+    file: 'draw-emblem.png',
+    label: '平局徽记',
+    size: '512 × 512',
+    kind: 'sprite',
+    note: '透明底八角琥珀环奖章 · 锚点 (256, 256)',
+  },
+  {
+    file: 'draw-banner.png',
+    label: '平局绶带',
+    size: '1024 × 320',
+    kind: 'sprite',
+    note: '透明底燕尾绶带 + DRAW 标题 · 锚点居中',
+  },
+  {
+    file: 'draw-atlas.png',
+    label: '平局套件图集',
+    size: '2048 × 1024',
+    kind: 'atlas',
+    note: '平局光辉 / 徽记 / 绶带三合一图集',
   },
   {
     file: 'base-destroyed-explosion.png',

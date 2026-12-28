@@ -13,6 +13,11 @@
       "width": 2048,
       "height": 1024
     },
+    "drawAtlas": {
+      "file": "draw-atlas.png",
+      "width": 2048,
+      "height": 1024
+    },
     "explosionAtlas": {
       "file": "base-destroyed-explosion.png",
       "width": 2048,
@@ -39,6 +44,14 @@
     "emerald": "#34D399",
     "emeraldLight": "#A7F3D0",
     "emeraldDeep": "#065F46",
+    "amber": "#FBBF24",
+    "amberLight": "#FDE68A",
+    "amberHot": "#FFFBEB",
+    "amberShade": "#B45309",
+    "amberDeep": "#78350F",
+    "slate": "#94A3B8",
+    "slateLight": "#CBD5E1",
+    "slateDark": "#475569",
     "fireWhite": "#FFFBE6",
     "fireCore": "#FFE27A",
     "fireHot": "#FFC24A",
@@ -147,6 +160,119 @@
     },
     "atlas": {
       "file": "victory-atlas.png",
+      "width": 2048,
+      "height": 1024,
+      "frames": {
+        "rays": {
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 1024
+        },
+        "emblem": {
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "banner": {
+          "x": 1024,
+          "y": 512,
+          "w": 1024,
+          "h": 320
+        }
+      }
+    }
+  },
+  "draw": {
+    "rays": {
+      "file": "draw-rays.png",
+      "name": "平局光辉",
+      "nameEn": "DRAW RAYS",
+      "width": 1024,
+      "height": 1024,
+      "masterSize": 512,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 512
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 256
+      },
+      "primaryRayCount": 12,
+      "secondaryRayCount": 12,
+      "primaryRayOuter": 498,
+      "secondaryRayOuter": 388,
+      "rayInner": 78,
+      "ringRadii": [
+        286,
+        368,
+        458
+      ],
+      "designNote": "琥珀 12 主射线（每 30°）+ 钢蓝 12 副射线（交错 15°）构成放射底光，叠加三道精密刻度环与 8 向锚点刻度；圆心最亮，边缘完全透明。色调比胜利金 / 天蓝更中性，表达势均力敌。",
+      "usage": "放在平局结算界面的最底层，以屏幕中心 / 徽记中心为锚点叠加，建议透明度 0.75–0.95 并缓慢旋转。"
+    },
+    "emblem": {
+      "file": "draw-emblem.png",
+      "name": "平局徽记",
+      "nameEn": "DRAW EMBLEM",
+      "width": 512,
+      "height": 512,
+      "masterSize": 256,
+      "scale": 2,
+      "anchor": {
+        "x": 256,
+        "y": 256
+      },
+      "anchorMaster": {
+        "x": 128,
+        "y": 128
+      },
+      "outerRadius": 238,
+      "bandOuter": 228,
+      "bandInner": 202,
+      "fieldRadius": 196,
+      "wreathRadius": 180,
+      "leafCountPerSide": 11,
+      "innerDiscRadius": 156,
+      "chevronHalfWidth": 84,
+      "chevronHalfHeight": 78,
+      "designNote": "八角琥珀环奖章：暗色结构外框 + 拉丝琥珀八角环 + 8 颗锚固铆钉；环内为 22 片机械月桂叶（左右各 11 片，自下向上环抱）、顶部金星与底部钢蓝宝石；中央深蓝圆盘内是琥珀双翼 V 字徽记与钢蓝核心。",
+      "usage": "叠在平局光辉之上、绶带之上（徽记底部压住绶带上沿），建议绘制尺寸 240–360 px，可做回弹缩放入场。"
+    },
+    "banner": {
+      "file": "draw-banner.png",
+      "name": "平局绶带",
+      "nameEn": "DRAW BANNER",
+      "width": 1024,
+      "height": 320,
+      "masterWidth": 512,
+      "masterHeight": 160,
+      "scale": 2,
+      "anchor": {
+        "x": 512,
+        "y": 160
+      },
+      "anchorMaster": {
+        "x": 256,
+        "y": 80
+      },
+      "plateHalfWidth": 350,
+      "plateHalfHeight": 108,
+      "plateCut": 26,
+      "tailReach": 474,
+      "tailHalfHeight": 68,
+      "tailNotch": 32,
+      "title": "DRAW",
+      "subtitle": "平局 · 势均力敌 MATCH DRAWN",
+      "micro": "// BATTLE DRAWN //",
+      "designNote": "切角深蓝主面板 + 双层琥珀边 + 四角铆钉；左右各一条琥珀燕尾绶带，面板顶部嵌一枚中性八角徽章；中央为金属渐变 DRAW 大字与「平局 · 势均力敌 MATCH DRAWN」副标，底纹含精密网格与细钢蓝线。",
+      "usage": "横置于平局结算界面中下方（建议宽 520–760 px），与平局徽记上下叠放，可做上滑 + 淡入入场。"
+    },
+    "atlas": {
+      "file": "draw-atlas.png",
       "width": 2048,
       "height": 1024,
       "frames": {
@@ -417,6 +543,34 @@
       "note": "光辉 / 徽记 / 绶带三合一图集"
     },
     {
+      "file": "draw-rays.png",
+      "label": "平局光辉",
+      "size": "1024 × 1024",
+      "kind": "sprite",
+      "note": "透明底琥珀放射底光 · 锚点 (512, 512)"
+    },
+    {
+      "file": "draw-emblem.png",
+      "label": "平局徽记",
+      "size": "512 × 512",
+      "kind": "sprite",
+      "note": "透明底八角琥珀环奖章 · 锚点 (256, 256)"
+    },
+    {
+      "file": "draw-banner.png",
+      "label": "平局绶带",
+      "size": "1024 × 320",
+      "kind": "sprite",
+      "note": "透明底燕尾绶带 + DRAW 标题 · 锚点居中"
+    },
+    {
+      "file": "draw-atlas.png",
+      "label": "平局套件图集",
+      "size": "2048 × 1024",
+      "kind": "atlas",
+      "note": "平局光辉 / 徽记 / 绶带三合一图集"
+    },
+    {
       "file": "base-destroyed-explosion.png",
       "label": "基地摧毁爆炸序列帧",
       "size": "2048 × 1024",
@@ -499,6 +653,84 @@
       "inside": true
     },
     "banner": {
+      "width": 1024,
+      "height": 320,
+      "margin": 8,
+      "bounds": {
+        "minX": 32,
+        "minY": 35,
+        "maxX": 991,
+        "maxY": 301
+      },
+      "center": {
+        "x": 511.5,
+        "y": 168
+      },
+      "opaque": 205002,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 255,
+      "maxAlpha": 255,
+      "meanAlpha": 150.43,
+      "inside": true
+    },
+    "drawRays": {
+      "width": 1024,
+      "height": 1024,
+      "margin": 8,
+      "bounds": {
+        "minX": 40,
+        "minY": 40,
+        "maxX": 983,
+        "maxY": 983
+      },
+      "center": {
+        "x": 511.5,
+        "y": 511.5
+      },
+      "opaque": 530402,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 87,
+      "maxAlpha": 237,
+      "meanAlpha": 20.17,
+      "inside": true
+    },
+    "drawEmblem": {
+      "width": 512,
+      "height": 512,
+      "margin": 8,
+      "bounds": {
+        "minX": 29,
+        "minY": 29,
+        "maxX": 482,
+        "maxY": 482
+      },
+      "center": {
+        "x": 255.5,
+        "y": 255.5
+      },
+      "opaque": 168532,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centerAlpha": 255,
+      "maxAlpha": 255,
+      "meanAlpha": 162.85,
+      "inside": true
+    },
+    "drawBanner": {
       "width": 1024,
       "height": 320,
       "margin": 8,

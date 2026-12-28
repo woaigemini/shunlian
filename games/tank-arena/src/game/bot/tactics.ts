@@ -31,7 +31,8 @@ export type BotTargetPriority = 'nearest' | 'lowest-hp';
 export type BotMovement = 'advance' | 'rush-base' | 'defend' | 'flank' | 'hold-mid';
 
 export interface BotTacticDef {
-  readonly id: BotTacticId;
+  /** 内置程序为固定 ID；本地导入程序必须使用 custom- 前缀 */
+  readonly id: string;
   readonly name: string;
   readonly description: string;
   /** 目标选择优先级：最近 / 当前血量最低 */
@@ -193,8 +194,41 @@ export const BOT_TACTICS: readonly BotTacticDef[] = Object.freeze([
   }),
 ]);
 
-export function botTacticById(id: BotTacticId): BotTacticDef {
-  const found = BOT_TACTICS.find((tactic) => tactic.id === id);
+/**
+ * 运行期注册的自定义作战程序（来自本地 TA-TACTIC/1 文件）。
+ * 与内置程序隔离保存，内置表始终保持只读。
+ */
+const CUSTOM_TACTICS = new Map<string, BotTacticDef>();
+
+/**
+ * 注册一个已通过协议校验的自定义作战程序。
+ * 同 ID 重复注册会覆盖旧定义；与内置程序 ID 冲突时拒绝。
+ */
+export function registerBotTactic(definition: BotTacticDef): void {
+  if (!definition.id) throw new Error('作战程序 ID 不能为空');
+  if (BOT_TACTICS.some((tactic) => tactic.id === definition.id)) {
+    throw new Error(`作战程序 ID 与内置程序冲突：${definition.id}`);
+  }
+  CUSTOM_TACTICS.set(definition.id, Object.freeze({ ...definition }));
+}
+
+/** 注销自定义作战程序（测试 / 热更新场景使用） */
+export function unregisterBotTactic(id: string): void {
+  CUSTOM_TACTICS.delete(id);
+}
+
+/** 查找作战程序：先查内置目录，再查运行期注册的自定义程序 */
+export function findBotTactic(id: string): BotTacticDef | null {
+  return BOT_TACTICS.find((tactic) => tactic.id === id) ?? CUSTOM_TACTICS.get(id) ?? null;
+}
+
+/** 是否为当前已注册的作战程序（内置或自定义） */
+export function isKnownBotTactic(id: string): boolean {
+  return findBotTactic(id) !== null;
+}
+
+export function botTacticById(id: string): BotTacticDef {
+  const found = findBotTactic(id);
   if (!found) throw new Error(`未知作战程序：${id}`);
   return found;
 }
@@ -297,7 +331,7 @@ export function defaultTacticForDifficulty(id: BotDifficultyId): BotTacticId {
  */
 /** 不同难度下的敌方自动作战程序池：低难度偏保守，高难度偏进攻 / 机制利用 */
 const ENEMY_TACTIC_POOLS: Readonly<Record<BotDifficultyId, readonly BotTacticId[]>> = Object.freeze({
-  easy: Object.freeze(['balanced', 'defend', 'skirmish', 'kite'] as const),
+  easy: Object.freeze(['balanced', 'skirmish', 'kite'] as const),
   normal: Object.freeze(['balanced', 'hunter', 'flank', 'skirmish', 'kite', 'charge-volley'] as const),
   hard: Object.freeze(['hunter', 'focus-weak', 'flank', 'charge-volley', 'brawler', 'star-chaser', 'kite'] as const),
   nightmare: Object.freeze(['focus-weak', 'charge-volley', 'kite', 'all-in', 'star-chaser', 'hunter', 'flank'] as const),
@@ -315,7 +349,7 @@ export function assignTeamTactics(
   seed = 0,
   difficulty: BotDifficultyId = 'normal',
 ): BotTacticId[] {
-  const playerFriendly: readonly BotTacticId[] = ['balanced', 'hunter', 'defend', 'flank', 'skirmish', 'star-chaser'];
+  const playerFriendly: readonly BotTacticId[] = ['balanced', 'hunter', 'flank', 'skirmish', 'star-chaser', 'charge-volley'];
   const pool = side === 'player' ? playerFriendly : ENEMY_TACTIC_POOLS[difficulty];
   const start = Math.abs(Math.trunc(seed)) % pool.length;
   const out: BotTacticId[] = [];

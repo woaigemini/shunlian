@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "终局音效（游戏胜利号角 + 基地摧毁爆炸）",
+    "title": "终局音效（游戏胜利号角 + 平局中性号角 + 基地摧毁爆炸）",
     "sampleRate": 44100,
     "channels": 2,
     "bitDepth": 16,
@@ -22,6 +22,13 @@
         1760,
         2349.32
       ]
+    },
+    "draw": {
+      "duration": 4.8,
+      "key": "A 小调",
+      "bpm": 96,
+      "motif": "A–C–E–A → F–G–A → 开放式 A 小调（不解决）",
+      "delaySec": 0.8
     },
     "baseExplosion": {
       "duration": 6,
@@ -49,12 +56,14 @@
       "masterVolume": 0.85,
       "baseDestroyedGain": 0.85,
       "explosionGain": 0.8,
-      "victoryGain": 0.9
+      "victoryGain": 0.9,
+      "drawGain": 0.85
     }
   },
   "order": [
     "base-explosion",
     "victory",
+    "draw",
     "demo"
   ],
   "timelines": {
@@ -117,6 +126,33 @@
         "detail": "D 大调短促重音 + 低音余振，5.2s 渐隐"
       }
     ],
+    "draw": [
+      {
+        "t": 0,
+        "label": "低调引子",
+        "detail": "军鼓轻滚 + 低鼓推进 + 低铜管 A 小调渐强，克制不张扬"
+      },
+      {
+        "t": 0.6,
+        "label": "A–C–E–A",
+        "detail": "A 小调沉稳号角动机，音程逐级上行"
+      },
+      {
+        "t": 2,
+        "label": "F–G–A",
+        "detail": "F 大调 → G 大调 → A 小调上行推进，带一点张力"
+      },
+      {
+        "t": 3,
+        "label": "开放式长音",
+        "detail": "A 小调开放和弦长音（A–E–A–C），不解决到 D 大调"
+      },
+      {
+        "t": 3.9,
+        "label": "收束余振",
+        "detail": "轻定音鼓落点 + A 低音余振，4.8s 渐隐"
+      }
+    ],
     "demo": [
       {
         "t": 0,
@@ -144,7 +180,7 @@
       "drivenBy": "基地 HP 归零 → baseDestroyed 事件",
       "note": "点火脆裂 + 72→20Hz 主爆轰 + 立体声冲击波 + 五次连锁副爆 + 断电滑频 + 结构垮塌 + 长尾余震",
       "duration": 6,
-      "renderMs": 243,
+      "renderMs": 159,
       "stats": {
         "peak": 0.92,
         "rms": 0.0822,
@@ -162,7 +198,7 @@
       "drivenBy": "victory.winner === player（敌方基地被毁）",
       "note": "D 大调 120 BPM 军乐号角：D–A–D–F# 动机 → A–B–C# 上行 → D 大调全奏 + 1175/1760/2349Hz 战术确认三连音",
       "duration": 5.2,
-      "renderMs": 653,
+      "renderMs": 367,
       "stats": {
         "peak": 0.9,
         "rms": 0.1576,
@@ -170,6 +206,24 @@
         "stereoCorrelation": 0.9248,
         "lowRatio": 0.469,
         "spectralCentroidHz": 4200.8
+      }
+    },
+    "draw": {
+      "kind": "draw",
+      "label": "平局 · 中性终局号角",
+      "file": "draw-fanfare.wav",
+      "loop": false,
+      "drivenBy": "victory.winner === null（双方基地同帧熔毁 / 20 分钟超时）",
+      "note": "A 小调 96 BPM 中性号角：低调引子 → A–C–E–A 沉稳动机 → F–G–A 上行 → 开放式 A 小调长音（不解决），表达势均力敌、未分胜负",
+      "duration": 4.8,
+      "renderMs": 222,
+      "stats": {
+        "peak": 0.9,
+        "rms": 0.1783,
+        "seamJumpRatio": 0,
+        "stereoCorrelation": 0.9059,
+        "lowRatio": 0.4075,
+        "spectralCentroidHz": 3316.6
       }
     },
     "demo": {
@@ -180,7 +234,7 @@
       "drivenBy": "baseDestroyed → 1.25s → victory（游戏内实际混音）",
       "note": "既有基地终局音 + 新基地摧毁爆炸 + 延迟 1.25s 进入的胜利号角，还原游戏内终局听感",
       "duration": 6.45,
-      "renderMs": 1393,
+      "renderMs": 771,
       "stats": {
         "peak": 0.92,
         "rms": 0.1601,
@@ -203,6 +257,12 @@
       "downbeatRms": 0.2291,
       "finalRms": 0.1925,
       "tailRms": 0.0109
+    },
+    "draw": {
+      "introRms": 0.0912,
+      "motiveRms": 0.1819,
+      "openRms": 0.2442,
+      "tailRms": 0.0364
     },
     "demo": {
       "preVictoryRms": 0.0816,

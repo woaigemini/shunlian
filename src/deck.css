@@ -1,3 +1,5 @@
+/*! © @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md */
+
 /* ==========================================================================
    瞬连 · GAME DECK 游戏启动平台
    设计语言：精密沙盘 / SECURE TERMINAL
@@ -292,6 +294,35 @@ html.deck-lock body {
   font-size: 9px;
   letter-spacing: 0.16em;
   color: var(--dk-dim);
+}
+
+.deck-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--dk-line-strong);
+  border-radius: 2px;
+  background: rgba(10, 17, 31, 0.62);
+  color: var(--dk-cyan-light);
+  font-family: var(--dk-display);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.deck-source svg {
+  display: block;
+  flex: none;
+}
+
+.deck-source:hover {
+  color: #ffffff;
+  border-color: var(--dk-cyan);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
 }
 
 /* ---------- 主区域 ---------- */
@@ -1022,6 +1053,20 @@ html.deck-lock body {
   background: #33405a;
 }
 
+/* 署名水印：固定在右下角，不参与交互，禁止移除。 */
+.deck-watermark {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 70;
+  color: rgba(148, 163, 184, 0.42);
+  font-family: var(--dk-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* ---------- 详情抽屉 ---------- */
 
 .deck-detail-layer {
@@ -1337,155 +1382,6 @@ html.deck-lock body {
   white-space: nowrap;
 }
 
-/* ---------- 启动过场 ---------- */
-
-.launch-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 130;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(700px 520px at 50% 40%, rgba(56, 189, 248, 0.1), transparent 68%),
-    #04080f;
-  opacity: 0;
-  transition: opacity 0.26s ease;
-}
-
-.launch-veil::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 10%, transparent 76%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 10%, transparent 76%);
-}
-
-.launch-veil.is-on {
-  opacity: 1;
-}
-
-.launch-frame {
-  position: relative;
-  width: min(470px, 86vw);
-  padding: 44px 40px 40px;
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  background: rgba(8, 16, 29, 0.84);
-  text-align: center;
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.launch-corner {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border-color: rgba(56, 189, 248, 0.7);
-  border-style: solid;
-}
-
-.launch-corner.c1 {
-  top: -1px;
-  left: -1px;
-  border-width: 1px 0 0 1px;
-}
-
-.launch-corner.c2 {
-  top: -1px;
-  right: -1px;
-  border-width: 1px 1px 0 0;
-}
-
-.launch-corner.c3 {
-  bottom: -1px;
-  left: -1px;
-  border-width: 0 0 1px 1px;
-}
-
-.launch-corner.c4 {
-  bottom: -1px;
-  right: -1px;
-  border-width: 0 1px 1px 0;
-}
-
-.launch-kicker {
-  margin: 0 0 28px;
-  font-family: var(--dk-mono);
-  font-size: 9px;
-  letter-spacing: 0.24em;
-  color: var(--dk-dim);
-}
-
-.launch-emblem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 20px;
-}
-
-.launch-ring {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  border-radius: 50%;
-  border-top-color: var(--dk-cyan);
-  animation: deck-spin 1.4s linear infinite;
-}
-
-.launch-ring::after {
-  content: '';
-  position: absolute;
-  inset: 8px;
-  border: 1px dashed rgba(56, 189, 248, 0.22);
-  border-radius: 50%;
-  animation: deck-spin 3.4s linear infinite reverse;
-}
-
-.launch-core {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #f0fbff, #38bdf8 60%, #0369a1);
-  box-shadow: 0 0 34px rgba(56, 189, 248, 0.8);
-  animation: deck-pulse 1.4s ease-in-out infinite;
-}
-
-.launch-title {
-  margin: 0 0 20px;
-  font-family: var(--dk-display);
-  font-size: 21px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  color: #eaf4ff;
-}
-
-.launch-bar {
-  height: 2px;
-  margin-bottom: 14px;
-  background: rgba(148, 163, 184, 0.14);
-  overflow: hidden;
-}
-
-.launch-bar i {
-  display: block;
-  width: 46%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, #38bdf8, #bae6fd);
-  animation: deck-load 1.05s ease-in-out infinite;
-}
-
-.launch-sub {
-  margin: 0;
-  font-family: var(--dk-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  color: var(--dk-dim);
-}
-
 /* ---------- 动效 ---------- */
 
 @keyframes deck-rise {
@@ -1625,6 +1521,17 @@ html.deck-lock body {
     display: none;
   }
 
+  .deck-source {
+    width: 30px;
+    height: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .deck-source span {
+    display: none;
+  }
+
   .deck-main {
     padding: 16px 14px 22px;
   }
@@ -1734,203 +1641,4 @@ html.deck-lock body {
   border-color: rgba(56, 189, 248, 0.8);
   background: rgba(56, 189, 248, 0.14);
   color: #ffffff;
-}
-
-/* ───────────────────────── 游戏全屏覆盖层（Game Overlay） ───────────────────────── */
-
-/* 游戏打开时冻结并隐藏底层游戏库，避免任何层叠 / 动画冲突 */
-html.game-open,
-html.game-open body {
-  overflow: hidden !important;
-}
-
-html.game-open #app,
-html.game-open .bg,
-html.game-open #toaster {
-  visibility: hidden !important;
-}
-
-.game-overlay {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 2147483647 !important;
-  display: flex !important;
-  flex-direction: column;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  margin: 0;
-  background: #05070d;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-  overscroll-behavior: none;
-  isolation: isolate;
-}
-
-.game-overlay.is-open {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* 平台独立顶栏：固定占位，不覆盖游戏画面 */
-.game-overlay-topbar {
-  position: relative;
-  z-index: 3;
-  flex: 0 0 44px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 14px 0 16px;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
-  background: linear-gradient(180deg, #091221 0%, #060d18 100%);
-}
-
-.game-overlay-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: #d7ecff;
-  font-family: var(--dk-display);
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  white-space: nowrap;
-}
-
-.game-overlay-brand i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
-}
-
-.game-overlay-hint {
-  margin-left: auto;
-  color: #6f90b2;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-}
-
-.game-overlay-exit {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  border-radius: 5px;
-  background: rgba(56, 189, 248, 0.1);
-  color: #c7e7ff;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  cursor: pointer;
-  transition: 0.16s ease;
-  white-space: nowrap;
-}
-
-.game-overlay-exit:hover {
-  border-color: rgba(56, 189, 248, 0.85);
-  background: rgba(56, 189, 248, 0.22);
-  color: #ffffff;
-}
-
-.game-overlay-exit kbd,
-.game-overlay-hint kbd {
-  padding: 1px 5px;
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  border-radius: 4px;
-  background: rgba(148, 163, 184, 0.12);
-  font-family: var(--dk-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-}
-
-/* 游戏舞台：iframe 完整铺满顶栏以下区域，与平台 UI 互不覆盖 */
-.game-overlay-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: #05070d;
-}
-
-.game-overlay-frame {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: #05070d;
-}
-
-.game-overlay-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: radial-gradient(circle at 50% 42%, #0c1a2c 0%, #05070d 62%);
-  color: #cfe8ff;
-  transition: opacity 0.35s ease, visibility 0.35s ease;
-}
-
-.game-overlay.is-ready .game-overlay-loading {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.game-overlay-loading strong {
-  font-family: var(--dk-display);
-  font-size: 16px;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-}
-
-.game-overlay-loading small {
-  color: #6d8bab;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-}
-
-.game-overlay-retry {
-  padding: 9px 22px;
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  border-radius: 5px;
-  background: rgba(56, 189, 248, 0.14);
-  color: #d8efff;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  cursor: pointer;
-  transition: 0.16s ease;
-}
-
-.game-overlay-retry:hover {
-  border-color: rgba(56, 189, 248, 0.9);
-  background: rgba(56, 189, 248, 0.26);
-}
-
-.game-overlay-spinner {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 2px solid rgba(56, 189, 248, 0.16);
-  border-top-color: #38bdf8;
-  animation: game-overlay-spin 0.9s linear infinite;
-  box-shadow: 0 0 26px rgba(56, 189, 248, 0.24);
-}
-
-@keyframes game-overlay-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 720px) {
-  .game-overlay-hint {
-    display: none;
-  }
 }

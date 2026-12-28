@@ -40,7 +40,7 @@ export function runIntegrationSuite() {
       c.check('integration-registry', '全部机制登记且 ID 唯一', () => {
         assert.deepEqual(
           MECHANIC_REGISTRY.map((mechanic) => mechanic.id).sort(),
-          ['bot-programs', 'garage-battle-lock', 'reverse-shift', 'secondary-weapon', 'star-system', 'turret-charge'],
+          ['bot-programs', 'garage-battle-lock', 'neural-ai', 'reverse-shift', 'secondary-weapon', 'star-system', 'turret-charge'],
         );
         for (const mechanic of MECHANIC_REGISTRY) {
           assert.ok(mechanic.name.length > 0, `${mechanic.id} 缺少中文名`);

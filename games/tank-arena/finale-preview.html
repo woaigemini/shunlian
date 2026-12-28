@@ -9,7 +9,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Cpath d='M12 3.6 14.7 9l6 .9-4.35 4.2 1.03 6L12 17.25 6.62 20.1l1.03-6L3.3 9.9l6-.9L12 3.6Z' fill='%23F5C451'/%3E%3Ccircle cx='12' cy='12' r='2.3' fill='%2307101e'/%3E%3C/svg%3E"
     />
-    <title>终局美术 · 胜利与基地殉爆</title>
+    <title>终局美术 · 胜利 / 平局与基地殉爆</title>
   </head>
   <body>
     <div class="fa-shell">
@@ -23,7 +23,7 @@
           </span>
           <h1 class="fa-brand-name">坦克对战</h1>
           <span class="fa-brand-divider" aria-hidden="true"></span>
-          <span class="fa-brand-sub">终局美术 · 胜利与基地殉爆</span>
+          <span class="fa-brand-sub">终局美术 · 胜利 / 平局与基地殉爆</span>
         </div>
         <nav class="fa-nav" aria-label="相关页面">
           <a href="/art-ui.html">美术 UI →</a>
@@ -37,11 +37,12 @@
         <section class="fa-intro" aria-label="终局美术简介">
           <div class="fa-intro-copy">
             <p class="fa-eyebrow">PRECISION SANDBOX / FINALE ART ASSETS</p>
-            <h2 class="fa-intro-title">终局美术贴图 · 游戏胜利 / 基地摧毁爆炸</h2>
+            <h2 class="fa-intro-title">终局美术贴图 · 胜利 / 平局 / 基地摧毁爆炸</h2>
             <p class="fa-intro-desc">
               沿用项目既有的「精密沙盘」美术规范（方盒切角、陶瓷装甲与机械蓝灰材质、天蓝 / 玫红阵营识别色），
-              为终局时刻新增两组可直接烘焙、可分层叠加的贴图：<strong>胜利套件</strong>由放射<strong>光辉</strong>、
-              八角金环<strong>徽记</strong>与 VICTORY 燕尾<strong>绶带</strong>三层组成；<strong>基地摧毁爆炸</strong>为
+              为终局时刻新增三组可直接烘焙、可分层叠加的贴图：<strong>胜利套件</strong>由放射<strong>光辉</strong>、
+              八角金环<strong>徽记</strong>与 VICTORY 燕尾<strong>绶带</strong>三层组成；<strong>平局套件</strong>为同构的
+              琥珀 / 钢蓝三件套（DRAW 绶带 + 平局徽记）；<strong>基地摧毁爆炸</strong>为
               8 帧俯视翻转书（核心闪爆 → 火球绽放 → 峰值火球 → 冲击环扩张 → 火球碎裂 → 烟尘翻涌 → 余烬浓烟 → 残火散尽），
               并配一张 512×512 的永久<strong>殉爆焦痕</strong>贴花。全部贴图由 <code>src/finaleArt</code> 的绘制函数生成并烘焙到
               <code>public/assets/finale/</code>，不修改任何既有页面与游戏内界面。
@@ -51,6 +52,8 @@
             <li><i style="--c: #f5c451"></i>胜利金 #F5C451</li>
             <li><i style="--c: #38bdf8"></i>我方天蓝 #38BDF8</li>
             <li><i style="--c: #34d399"></i>成功翠绿 #34D399</li>
+            <li><i style="--c: #fbbf24"></i>平局琥珀 #FBBF24</li>
+            <li><i style="--c: #94a3b8"></i>中性钢蓝 #94A3B8</li>
             <li><i style="--c: #fb923c"></i>爆燃橙 #FB923C</li>
             <li><i style="--c: #3b4a61"></i>烟尘蓝灰 #3B4A61</li>
           </ul>
@@ -99,8 +102,8 @@
 
         <h3 class="fa-sec-title">
           <span class="fa-sec-index">01</span>
-          游戏胜利 · Victory Kit
-          <em>胜利光辉 / 胜利徽记 / 胜利绶带 —— 三层透明底 RGBA 贴图可独立叠加</em>
+          终局套件 · Victory / Draw Kit
+          <em>胜利光辉 / 徽记 / 绶带 + 平局琥珀光辉 / 徽记 / DRAW 绶带 —— 六张透明底 RGBA 贴图可独立叠加</em>
         </h3>
         <section class="fa-asset-grid" id="victory-grid" aria-label="胜利套件贴图"></section>
 

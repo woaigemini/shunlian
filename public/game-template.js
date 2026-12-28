@@ -1,8 +1,6 @@
 /**
  * 瞬连 · 本地游戏插件模板（可直接改）
- *
- * 原作：@woaigemini · https://github.com/woaigemini
- * 基于这份模板改出来的插件，请保留上面这行署名。
+ * © @woaigemini · 瞬连 · 署名与水印保留协议见 ATTRIBUTION.md
  *
  * 用法：
  *   1. 复制这个文件到本地，改个名字和玩法；

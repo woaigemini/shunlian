@@ -34,8 +34,20 @@ export interface LoadingShowOptions {
   minVisibleMs?: number;
 }
 
+export interface LoadingAttachOptions {
+  /** 是否为页面初次加载（初次不强制最短展示时长） */
+  initial?: boolean;
+  /**
+   * 装饰动画级别：
+   * - full：完整坦克对射贴图动画（战斗页使用）；
+   * - lite：仅保留 HTML 静态构图，不额外请求爆炸 / 残骸等贴图（菜单等短过渡页面使用，
+   *   避免十余张非关键贴图与首屏关键脚本抢带宽，也避免拖慢 iframe 的 load 事件）。
+   */
+  decorations?: 'full' | 'lite';
+}
+
 const DEFAULT_TIPS: readonly string[] = [
-  '提示 · WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火',
+  '提示 · WASD / 方向键 驾驶 · 鼠标瞄准 · 左键 / 空格 开火',
   '提示 · 四角抢星升阶 · 升阶解锁更强火力',
   '提示 · 按住 Alt 呼出系统鼠标，可点击 HUD 按钮',
   '提示 · 车库中的配装会带入每一场战斗',
@@ -44,7 +56,7 @@ const DEFAULT_TIPS: readonly string[] = [
 
 const BOOT_TIPS: readonly string[] = [
   '提示 · 正在唤醒战场核心，请稍候',
-  '提示 · WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火',
+  '提示 · WASD / 方向键 驾驶 · 鼠标瞄准 · 左键 / 空格 开火',
   '提示 · 长按右键 / C 蓄力齐射',
   '提示 · 四角抢星升阶 · 升阶解锁更强火力',
   '提示 · 按住 Alt 呼出系统鼠标',
@@ -115,7 +127,7 @@ export class LoadingScreen {
   /** 展示代次：重新 show 后让上一次未完成的退场流程自动失效 */
   private generation = 0;
 
-  private constructor(root: HTMLElement) {
+  private constructor(root: HTMLElement, decorations: 'full' | 'lite' = 'full') {
     this.root = root;
     const pick = <T extends HTMLElement>(selector: string): T | null => root.querySelector<T>(selector);
     this.stageEl = pick('#boot-stage');
@@ -135,7 +147,7 @@ export class LoadingScreen {
     this.hpFillEl = pick('#boot-hp-fill');
     this.hpNumberEl = pick('#boot-hp-number');
     this.hpNoteEl = pick('#boot-hp-note');
-    this.battle = LoadingBattle.attach(root, this.audio);
+    this.battle = decorations === 'full' ? LoadingBattle.attach(root, this.audio) : null;
     pick<HTMLButtonElement>('#boot-retry')?.addEventListener('click', () => window.location.reload());
     this.paint();
   }
@@ -143,13 +155,13 @@ export class LoadingScreen {
   /**
    * 接管页面中预置的加载层。
    * @param selector 加载层选择器
-   * @param options.initial 是否为页面初次加载（初次不强制最短展示时长）
+   * @param options 初次加载标记与装饰动画级别
    */
-  static attach(selector = '#boot-screen', options: { initial?: boolean } = {}): LoadingScreen | null {
+  static attach(selector = '#boot-screen', options: LoadingAttachOptions = {}): LoadingScreen | null {
     if (typeof document === 'undefined') return null;
     const root = document.querySelector<HTMLElement>(selector);
     if (!root) return null;
-    const screen = new LoadingScreen(root);
+    const screen = new LoadingScreen(root, options.decorations ?? 'full');
     if (options.initial !== false) screen.show({ minVisibleMs: 0 });
     return screen;
   }
@@ -266,6 +278,8 @@ export class LoadingScreen {
     this.root.classList.add('is-hidden');
     this.root.classList.remove('is-leaving');
     this.battle?.pause();
+    // 加载页的炮火 / 爆炸 / 胜利音效到此为止，避免与进入游戏后的音乐、战斗音效叠在一起。
+    this.audio.stopAll();
   }
 
   /** 加载失败：停住进度并展示错误与重试入口。 */
@@ -280,6 +294,19 @@ export class LoadingScreen {
     if (this.errorEl) this.errorEl.hidden = false;
     if (this.errorMsgEl) this.errorMsgEl.textContent = detail || '加载过程中发生异常，请重新加载页面。';
     this.battle?.halt();
+    this.audio.stopAll();
+  }
+
+  /** 页面卸载：停止加载页音效与动画，避免残留在下一个页面里 */
+  dispose(): void {
+    this.audio.stopAll();
+    this.audio.dispose();
+    this.battle?.pause();
+    this.stopTipRotation();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
   }
 
   /* ───────────────────────── 内部实现 ───────────────────────── */

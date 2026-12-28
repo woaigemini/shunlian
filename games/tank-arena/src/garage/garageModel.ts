@@ -80,6 +80,8 @@ export const MAX_GARAGE_NAME = 16;
 export const MAX_GARAGE_PRESETS = 12;
 export const DEFAULT_GARAGE_NAME = '初始编队';
 export const DEFAULT_SLOT_ID = 'medium-1';
+/** 坦克库「上次编辑车位」的长期记忆键（首次进入则随机一个车位） */
+export const GARAGE_SELECTED_SLOT_STORAGE_KEY = 'tank-menu-selected-slot-v1';
 
 /** 仅依赖 localStorage / sessionStorage 的最小接口，方便 Node 测试注入假存储 */
 export interface GarageStorage {
@@ -92,6 +94,42 @@ function defaultGarageStorage(): GarageStorage | null {
     return typeof window !== 'undefined' ? window.localStorage : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * 坦克库首次进入时的默认选中车位：
+ * - 有长期记忆则恢复上次选中的车位；
+ * - 没有记忆则随机选择一个车位，并立即写入记忆。
+ * 说明：这是 UI 的选中记忆，不影响战斗中车库的 6 台出场顺序。
+ */
+export function pickInitialGarageSlotId(storage: GarageStorage | null = defaultGarageStorage()): string {
+  if (storage) {
+    try {
+      const saved = storage.getItem(GARAGE_SELECTED_SLOT_STORAGE_KEY);
+      if (saved && GARAGE_SLOTS.some((slot) => slot.id === saved)) return saved;
+    } catch {
+      // 忽略读取失败，继续走首次随机
+    }
+  }
+
+  const index = Math.floor(Math.random() * GARAGE_SLOTS.length);
+  const slot = GARAGE_SLOTS[Math.min(Math.max(index, 0), GARAGE_SLOTS.length - 1)] ?? GARAGE_SLOTS[3];
+  try {
+    storage?.setItem(GARAGE_SELECTED_SLOT_STORAGE_KEY, slot.id);
+  } catch {
+    // 存储不可用时只保留本次随机结果
+  }
+  return slot.id;
+}
+
+/** 记录玩家最后一次编辑 / 选中的车位，供下次进入坦克库恢复 */
+export function rememberGarageSlotId(slotId: string, storage: GarageStorage | null = defaultGarageStorage()): void {
+  if (!GARAGE_SLOTS.some((slot) => slot.id === slotId)) return;
+  try {
+    storage?.setItem(GARAGE_SELECTED_SLOT_STORAGE_KEY, slotId);
+  } catch {
+    // 忽略存储错误
   }
 }
 
@@ -284,6 +322,40 @@ export function garageSummaryText(garage: GaragePreset): string {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [...counts.entries()].map(([name, n]) => (n > 1 ? `${name}×${n}` : name)).join(' · ');
+}
+
+/** 车库编成统计：3 轻 / 装甲 + 2 中 + 1 重 */
+export interface GarageComposition {
+  light: number;
+  medium: number;
+  heavy: number;
+}
+
+export function compositionOfBlueprints(lineup: readonly UnitBlueprint[]): GarageComposition {
+  const composition: GarageComposition = { light: 0, medium: 0, heavy: 0 };
+  for (const blueprint of lineup) composition[chassisSlotClass(blueprint.profile)] += 1;
+  return composition;
+}
+
+export function garageCompositionText(garage: GaragePreset): string {
+  const composition = compositionOfBlueprints(garageLineup(garage));
+  return `${composition.light}轻/装甲 · ${composition.medium}中 · ${composition.heavy}重`;
+}
+
+/** 车库 → 6 台按出场顺序排列的完整蓝图（0–2 轻/装甲，3–4 中坦，5 重坦） */
+export function garageLineup(garage: GaragePreset): UnitBlueprint[] {
+  return GARAGE_SLOTS.map((slot) => garageSlotToBlueprint(garage, slot.id));
+}
+
+/**
+ * 选择首台出战坦克后重排车库队列：
+ * 选中的坦克排第 1，其余 5 台按原车库顺序跟随，保证整个车库仍会轮完。
+ */
+export function reorderLineupForStart(lineup: readonly UnitBlueprint[], startIndex: number): UnitBlueprint[] {
+  const length = lineup.length;
+  if (length === 0) return [];
+  const index = Math.min(length - 1, Math.max(0, Math.floor(Number.isFinite(startIndex) ? startIndex : 0)));
+  return [lineup[index]!, ...lineup.slice(0, index), ...lineup.slice(index + 1)];
 }
 
 /* ───────────────────────── 车位 → 战斗蓝图 ───────────────────────── */

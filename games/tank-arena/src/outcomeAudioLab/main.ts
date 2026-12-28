@@ -125,6 +125,17 @@ const CARD_SPECS: readonly CardSpec[] = [
       `<strong>素材：</strong>victory-fanfare.wav（5.2s，44.1kHz / 16-bit 立体声）`,
   },
   {
+    kind: 'draw',
+    accent: '#94A3B8',
+    chip: '4.8s · A 小调 96 BPM',
+    stageTag: 'DRAW · 4.8s',
+    role: '双方基地同帧熔毁或 20 分钟超时（sim.ts · victory.winner === null）时，延迟 0.8s 进入：低调引子 → A–C–E–A 沉稳动机 → F–G–A 上行 → 开放式 A 小调长音（不解决）→ 收束余振。',
+    specHtml:
+      `<strong>驱动事件：</strong>victory.winner === null（双毁 / 超时平局）· 延迟 ${OUTCOME_AUDIO_BRIEF.draw.delaySec}s 进入<br />` +
+      `<strong>声学构成：</strong>A 小调 96 BPM · 中性铜管双声部 · 定音鼓 / 军鼓 / 轻镲 · 开放式 A 小调和弦不解决到 D 大调，表达势均力敌<br />` +
+      `<strong>素材：</strong>draw-fanfare.wav（4.8s，44.1kHz / 16-bit 立体声）`,
+  },
+  {
     kind: 'demo',
     accent: '#38BDF8',
     chip: '6.45s · 游戏内实际混音',
@@ -168,7 +179,9 @@ function buildCard(spec: CardSpec, index: number): CardRuntime {
     ? OUTCOME_AUDIO_BRIEF.baseExplosion.duration
     : spec.kind === 'victory'
       ? OUTCOME_AUDIO_BRIEF.victory.duration
-      : OUTCOME_AUDIO_BRIEF.demo.duration;
+      : spec.kind === 'draw'
+        ? OUTCOME_AUDIO_BRIEF.draw.duration
+        : OUTCOME_AUDIO_BRIEF.demo.duration;
 
   const card = document.createElement('article');
   card.className = 'card';

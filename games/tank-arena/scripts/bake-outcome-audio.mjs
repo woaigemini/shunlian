@@ -3,9 +3,10 @@
  *
  * 用法：npm run bake:outcome-audio   （或 node scripts/bake-outcome-audio.mjs）
  *
- * 输出目录：public/assets/outcome/audio/（44.1kHz / 16-bit / 立体声 WAV，共 3 个）
+ * 输出目录：public/assets/outcome/audio/（44.1kHz / 16-bit / 立体声 WAV，共 4 个）
  *   - base-destroyed-explosion.wav  基地摧毁爆炸（6.0s）
  *   - victory-fanfare.wav           游戏胜利 · 终局号角（5.2s，D 大调 120 BPM）
+ *   - draw-fanfare.wav              平局 · 中性终局号角（4.8s，A 小调 96 BPM）
  *   - finale-demo.wav               终局演示 · 既有基地终局音 + 新爆炸 + 延迟 1.25s 胜利号角（6.45s）
  * 以及 outcome-audio-manifest.json（文件索引、混音参数、时长规则、质检指标）。
  */
@@ -58,7 +59,7 @@ try {
   const mod = await import(pathToFileURL(tmpBundle).href);
   console.log('[bake-outcome-audio] 渲染终局音效 →', OUT_DIR);
   console.log(
-    `[bake-outcome-audio] 爆炸 ${mod.OUTCOME_EXPLOSION_DURATION}s · 胜利 ${mod.OUTCOME_VICTORY_DURATION}s · 胜利延迟 ${mod.OUTCOME_VICTORY_DELAY_SEC}s · 演示 ${mod.OUTCOME_DEMO_DURATION}s`,
+    `[bake-outcome-audio] 爆炸 ${mod.OUTCOME_EXPLOSION_DURATION}s · 胜利 ${mod.OUTCOME_VICTORY_DURATION}s · 平局 ${mod.OUTCOME_DRAW_DURATION}s · 胜利延迟 ${mod.OUTCOME_VICTORY_DELAY_SEC}s · 演示 ${mod.OUTCOME_DEMO_DURATION}s`,
   );
 
   const clips = {};
@@ -147,6 +148,27 @@ try {
     failures.push('victory-fanfare.wav 时长应等于 OUTCOME_VICTORY_DURATION');
   }
 
+  const draw = mod.renderDrawClip({ sampleRate: SR });
+  const drawIntroRms = rmsWindow(draw.left, SR, 0, 0.6);
+  const drawMotiveRms = rmsWindow(draw.left, SR, 0.6, 1.8);
+  const drawOpenRms = rmsWindow(draw.left, SR, 3.0, 3.9);
+  const drawTailRms = rmsWindow(draw.left, SR, 4.3, 4.75);
+  if (!(drawMotiveRms > drawIntroRms * 1.1)) {
+    failures.push(`平局号角动机应强于引子 intro=${drawIntroRms.toFixed(4)} motive=${drawMotiveRms.toFixed(4)}`);
+  }
+  if (!(drawOpenRms > drawIntroRms)) {
+    failures.push(`平局号角开放长音应强于引子 intro=${drawIntroRms.toFixed(4)} open=${drawOpenRms.toFixed(4)}`);
+  }
+  if (!(drawTailRms < drawOpenRms * 0.5)) {
+    failures.push(`平局号角尾音应收束 open=${drawOpenRms.toFixed(4)} tail=${drawTailRms.toFixed(4)}`);
+  }
+  if (clips.draw.stats.stereoCorrelation > 0.97) {
+    failures.push(`平局号角立体声宽度不足 corr=${clips.draw.stats.stereoCorrelation}`);
+  }
+  if (Math.abs(clips.draw.duration - mod.OUTCOME_DRAW_DURATION) > 1 / SR + 1e-6) {
+    failures.push('draw-fanfare.wav 时长应等于 OUTCOME_DRAW_DURATION');
+  }
+
   const demo = mod.renderOutcomeDemoClip({ sampleRate: SR });
   const demoPreVictoryRms = rmsWindow(demo.left, SR, 0.85, mod.OUTCOME_VICTORY_DELAY_SEC);
   const demoVictoryRms = rmsWindow(demo.left, SR, mod.OUTCOME_VICTORY_DELAY_SEC + 0.5, mod.OUTCOME_VICTORY_DELAY_SEC + 1.2);
@@ -174,7 +196,7 @@ try {
 
   const manifest = {
     meta: {
-      title: '终局音效（游戏胜利号角 + 基地摧毁爆炸）',
+      title: '终局音效（游戏胜利号角 + 平局中性号角 + 基地摧毁爆炸）',
       sampleRate: SR,
       channels: 2,
       bitDepth: 16,
@@ -202,6 +224,12 @@ try {
         finalRms: Number(vicFinalRms.toFixed(4)),
         tailRms: Number(vicTailRms.toFixed(4)),
       },
+      draw: {
+        introRms: Number(drawIntroRms.toFixed(4)),
+        motiveRms: Number(drawMotiveRms.toFixed(4)),
+        openRms: Number(drawOpenRms.toFixed(4)),
+        tailRms: Number(drawTailRms.toFixed(4)),
+      },
       demo: {
         preVictoryRms: Number(demoPreVictoryRms.toFixed(4)),
         victoryRms: Number(demoVictoryRms.toFixed(4)),
@@ -213,7 +241,7 @@ try {
   fs.writeFileSync(path.join(OUT_DIR, 'outcome-audio-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   console.log(`\n[bake-outcome-audio] 已写入 ${savedFiles.length} 个 WAV + outcome-audio-manifest.json`);
   console.log(
-    `[bake-outcome-audio] 质检：爆炸 blastPeak=${expBlastPeak.toFixed(3)} early=${expEarlyRms.toFixed(3)} mid=${expMidRms.toFixed(3)} tail=${expTailRms.toFixed(3)} · 胜利 intro=${vicIntroRms.toFixed(3)} downbeat=${vicDownbeatRms.toFixed(3)} final=${vicFinalRms.toFixed(3)} tail=${vicTailRms.toFixed(3)} · 分层叠加峰值=${layerPeak.toFixed(3)}`,
+    `[bake-outcome-audio] 质检：爆炸 blastPeak=${expBlastPeak.toFixed(3)} early=${expEarlyRms.toFixed(3)} mid=${expMidRms.toFixed(3)} tail=${expTailRms.toFixed(3)} · 胜利 intro=${vicIntroRms.toFixed(3)} downbeat=${vicDownbeatRms.toFixed(3)} final=${vicFinalRms.toFixed(3)} tail=${vicTailRms.toFixed(3)} · 平局 intro=${drawIntroRms.toFixed(3)} motive=${drawMotiveRms.toFixed(3)} open=${drawOpenRms.toFixed(3)} tail=${drawTailRms.toFixed(3)} · 分层叠加峰值=${layerPeak.toFixed(3)}`,
   );
   if (failures.length > 0) {
     console.error('\n[bake-outcome-audio] 质检未通过：');

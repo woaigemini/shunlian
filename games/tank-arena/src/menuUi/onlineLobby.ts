@@ -9,6 +9,10 @@
  * 战斗页会重新加入同一个 WebRTC 房间，开始输入锁步对战。
  */
 import type { TankRoom } from '../net/connect';
+import { normalizeNickname } from '../player/nickname';
+import { normalizeTankCode } from './tankCode';
+
+export { normalizeTankCode } from './tankCode';
 
 export type OnlinePhase = 'idle' | 'searching' | 'waiting';
 
@@ -28,7 +32,8 @@ export interface TankOnlineLobbyOptions {
   onWaitStatus: (text: string, tone?: StatusTone) => void;
   onRoomCode: (code: string) => void;
   onToast: (text: string, tone?: ToastTone) => void;
-  onLaunch: (code: string, role: 'host' | 'guest') => void;
+  /** 进入战场：opponentNick 为大厅中同步到的对手昵称（房间码模式可能为空，由战斗页握手补全） */
+  onLaunch: (code: string, role: 'host' | 'guest', opponentNick?: string) => void;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -41,13 +46,6 @@ function makeCode(): string {
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
-export function normalizeTankCode(value: string): string {
-  return String(value || '')
-    .toUpperCase()
-    .replace(/[^A-Z2-9]/g, '')
-    .replace(/[IO01]/g, '')
-    .slice(0, 6);
-}
 
 export class TankOnlineLobby {
   private readonly options: TankOnlineLobbyOptions;
@@ -207,7 +205,8 @@ export class TankOnlineLobby {
   private handleMessage(msg: LobbyMessage, peerId: string): void {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'hi') {
-      this.peers.set(peerId, { nick: String(msg.nick || '玩家'), seen: Date.now() });
+      const nick = normalizeNickname(String(msg.nick || '')) || '玩家';
+      this.peers.set(peerId, { nick, seen: Date.now() });
       this.maybePair();
       return;
     }
@@ -217,17 +216,25 @@ export class TankOnlineLobby {
       if (code.length !== 6) return;
       this.pairing = true;
       this.roomCode = code;
+      const opponentNick = this.peers.get(peerId)?.nick;
       this.send({ t: 'pair-ok', code }, peerId);
-      this.options.onStatus(`已找到对手 · 房间 ${code} · 正在进入战场…`, 'ok');
-      window.setTimeout(() => this.launch(code, 'guest'), 220);
+      this.options.onStatus(
+        `已找到对手${opponentNick ? ` ${opponentNick}` : ''} · 房间 ${code} · 正在进入战场…`,
+        'ok',
+      );
+      window.setTimeout(() => this.launch(code, 'guest', opponentNick), 220);
       return;
     }
     if (msg.t === 'pair-ok') {
       if (!this.pairing || this.phase !== 'searching') return;
       const code = normalizeTankCode(msg.code || '');
       if (code.length !== 6 || code !== this.roomCode) return;
-      this.options.onStatus(`对手已连接 · 房间 ${code} · 正在进入战场…`, 'ok');
-      window.setTimeout(() => this.launch(code, 'host'), 140);
+      const opponentNick = this.peers.get(peerId)?.nick;
+      this.options.onStatus(
+        `对手${opponentNick ? ` ${opponentNick}` : ''} 已连接 · 房间 ${code} · 正在进入战场…`,
+        'ok',
+      );
+      window.setTimeout(() => this.launch(code, 'host', opponentNick), 140);
     }
   }
 
@@ -261,8 +268,8 @@ export class TankOnlineLobby {
     }
   }
 
-  private launch(code: string, role: 'host' | 'guest'): void {
+  private launch(code: string, role: 'host' | 'guest', opponentNick?: string): void {
     this.resetRuntime();
-    this.options.onLaunch(code, role);
+    this.options.onLaunch(code, role, opponentNick);
   }
 }

@@ -26,7 +26,7 @@ import {
   type BotDifficultyDef,
   type BotDifficultyId,
   type BotTacticDef,
-  type BotTacticId,
+
 } from './tactics';
 
 /** 机器人看到的单位快照（每帧由 GameSim 传入，控制器不直接修改运行时） */
@@ -38,6 +38,7 @@ export interface BotUnitSnapshot {
   readonly hullAngle: number;
   readonly hullV: number;
   readonly hp: number;
+  readonly maxHp: number;
   readonly alive: boolean;
 }
 
@@ -49,6 +50,8 @@ export interface BotSelfSnapshot {
   readonly hullAngle: number;
   readonly hullV: number;
   readonly pivot: Point;
+  readonly hp: number;
+  readonly maxHp: number;
   readonly alive: boolean;
   readonly turrets: readonly {
     readonly weapon: WeaponSpec | null;
@@ -88,7 +91,8 @@ export interface BotDecision {
 const IDLE_INTENT: ChassisIntent = Object.freeze({ drive: 0, turn: 0, leftTrack: 0, rightTrack: 0 });
 
 export interface BotControllerOptions {
-  readonly tactic: BotTacticId;
+  /** 内置作战程序 ID 或本地导入的 custom- 程序 ID */
+  readonly tactic: string;
   readonly difficulty: BotDifficultyId;
   /** 本队序号：0 = 队长（玩家是 0 号，AI 队友从 1 开始；敌方从 0 开始） */
   readonly teamIndex: number;
@@ -112,7 +116,8 @@ interface BotMoveState {
 }
 
 export class BotController {
-  readonly tactic: BotTacticDef;
+  /** 当前作战程序：神经学习控制器会在战斗中动态切换它 */
+  tactic: BotTacticDef;
   readonly difficulty: BotDifficultyDef;
   readonly teamIndex: number;
 
@@ -131,6 +136,12 @@ export class BotController {
     this.difficulty = botDifficultyById(options.difficulty);
     this.teamIndex = options.teamIndex;
     this.aimSeed = options.seed ?? (options.teamIndex + 1) * 1.618;
+    this.move = this.createMoveState();
+  }
+
+  /** 切换作战程序（神经网络 AI 用）：清空当前寻路缓存，下一帧按新战术重新规划 */
+  setTactic(tactic: string): void {
+    this.tactic = botTacticById(tactic);
     this.move = this.createMoveState();
   }
 
@@ -328,6 +339,35 @@ export class BotController {
     return raycastBulletWallHit(map, from.x, from.y, to.x, to.y, side) === null;
   }
 
+  /** 直线走位是否安全：与寻路同一口径，含河流 / 岩浆等致命地形。 */
+  private isWalkableLine(world: BotWorldSnapshot, from: Point, to: Point): boolean {
+    const side = world.self.side;
+    const d = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(1, Math.ceil(d / 0.5));
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      if (!isPassableAt(world.map, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, 0.85, side)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** 找到目标点附近最近的可通行点（避免把河心 / 墙内当作移动目标）。 */
+  private nearestWalkable(world: BotWorldSnapshot, goal: Point): Point {
+    if (isPassableAt(world.map, goal.x, goal.y, 0.85, world.self.side)) return goal;
+    for (let radius = 1; radius <= 40; radius += 1) {
+      const steps = Math.max(16, radius * 6);
+      for (let i = 0; i < steps; i += 1) {
+        const a = (i / steps) * Math.PI * 2;
+        const x = goal.x + Math.cos(a) * radius;
+        const y = goal.y + Math.sin(a) * radius;
+        if (isPassableAt(world.map, x, y, 0.85, world.self.side)) return { x, y };
+      }
+    }
+    return { x: world.map.width / 2, y: world.map.height / 2 };
+  }
+
   private leadPoint(pivot: Point, target: Point, velocity: Point, speed: number): Point {
     if (!this.difficulty.leadTargets || speed <= 1e-6) return target;
     let t = Math.hypot(target.x - pivot.x, target.y - pivot.y) / speed;
@@ -362,6 +402,9 @@ export class BotController {
       if (ctx.target) {
         const bearing = Math.atan2(ctx.target.y - self.y, ctx.target.x - self.x);
         if (ctx.targetDist <= desiredRange + 3) {
+          if (!this.isWalkableLine(world, self, { x: ctx.target.x, y: ctx.target.y })) {
+            return this.followPath(world, { x: ctx.target.x, y: ctx.target.y }, dt);
+          }
           if (ctx.targetDist < desiredRange * 0.55) return this.steerToward(world, bearing + Math.PI, dt);
           if (this.tactic.orbit) return this.steerToward(world, bearing + (this.move.orbitDir * Math.PI) / 2, dt);
         }
@@ -373,6 +416,9 @@ export class BotController {
       const d = ctx.targetDist;
       const bearing = Math.atan2(ctx.baseCandidate.y - self.y, ctx.baseCandidate.x - self.x);
       if (d > desiredRange + 3) return this.followPath(world, siegeGoal ?? ctx.baseCandidate, dt);
+      if (!this.isWalkableLine(world, self, ctx.baseCandidate)) {
+        return this.followPath(world, siegeGoal ?? ctx.baseCandidate, dt);
+      }
       if (d < desiredRange - 3) return this.steerToward(world, bearing + Math.PI, dt);
       return this.tactic.orbit ? this.steerToward(world, bearing + (this.move.orbitDir * Math.PI) / 2, dt) : IDLE_INTENT;
     }
@@ -380,6 +426,10 @@ export class BotController {
     if (ctx.target) {
       const bearing = Math.atan2(ctx.target.y - self.y, ctx.target.x - self.x);
       const d = ctx.targetDist;
+      // 目标虽然在射程 / 视野内，但直线隔着河流或不可通行地形时必须走 A*，否则会直冲下水
+      if (!this.isWalkableLine(world, self, { x: ctx.target.x, y: ctx.target.y })) {
+        return this.followPath(world, { x: ctx.target.x, y: ctx.target.y }, dt);
+      }
       if ((this.tactic.movement === 'rush-base' || world.assaultPhase) && world.enemyBaseCenter) {
         return this.followPath(world, siegeGoal ?? world.enemyBaseCenter, dt);
       }
@@ -399,7 +449,7 @@ export class BotController {
     const starGoal = this.nearestStar(world);
     if (starGoal) return this.followPath(world, { x: starGoal.x, y: starGoal.y }, dt);
     if (this.tactic.movement === 'hold-mid') {
-      const mid = { x: world.map.width / 2, y: world.map.height / 2 };
+      const mid = this.nearestWalkable(world, { x: world.map.width / 2, y: world.map.height / 2 });
       if (Math.hypot(mid.x - self.x, mid.y - self.y) > 5) return this.followPath(world, mid, dt);
       const bearing = world.enemyBaseCenter
         ? Math.atan2(world.enemyBaseCenter.y - self.y, world.enemyBaseCenter.x - self.x)
@@ -423,7 +473,9 @@ export class BotController {
     }
     return this.followPath(
       world,
-      nearest ? { x: nearest.x, y: nearest.y } : { x: world.map.width / 2, y: world.map.height / 2 },
+      nearest
+        ? { x: nearest.x, y: nearest.y }
+        : this.nearestWalkable(world, { x: world.map.width / 2, y: world.map.height / 2 }),
       dt,
     );
   }
@@ -500,7 +552,8 @@ export class BotController {
     }
 
     let safeHeading = desiredHeading;
-    const lookAhead = 2.2;
+    // 速度越快看得越远：高速时只盯 2 格会在转弯弧线上冲进河里
+    const lookAhead = clamp(2.2 + Math.abs(self.hullV) * 0.18, 2.2, 4.2);
     const offsets = [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI];
     let safe = false;
     for (const off of offsets) {

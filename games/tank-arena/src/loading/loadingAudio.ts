@@ -322,6 +322,7 @@ export class LoadingAudio {
   private master: GainNode | null = null;
   private readonly buffers = new Map<LoadingSfxId, AudioBuffer>();
   private readonly lastPlayed = new Map<LoadingSfxId, number>();
+  private readonly sources = new Set<AudioBufferSourceNode>();
   private readonly unlockHandler = (): void => {
     void this.unlock();
   };
@@ -333,6 +334,8 @@ export class LoadingAudio {
     window.addEventListener('pointerdown', this.unlockHandler, options);
     window.addEventListener('keydown', this.unlockHandler, options);
     window.addEventListener('touchstart', this.unlockHandler, options);
+    // 页面加载时先尝试一次（部分浏览器允许同源导航后继续音频）；失败则等待首次手势
+    void this.unlock();
   }
 
   /** 用户手势中解锁：创建 / 恢复 AudioContext 并预合成全部音效 */
@@ -349,7 +352,7 @@ export class LoadingAudio {
         return;
       }
       const master = this.ctx.createGain();
-      master.gain.value = 0.62;
+      master.gain.value = 0.42;
       master.connect(this.ctx.destination);
       this.master = master;
     }
@@ -380,19 +383,32 @@ export class LoadingAudio {
     const gainNode = ctx.createGain();
     gainNode.gain.value = Math.max(0, Math.min(1, gain));
     source.connect(gainNode).connect(this.master);
+    this.sources.add(source);
+    source.onended = () => this.sources.delete(source);
     source.start();
+  }
+
+  /** 加载界面结束 / 失败时立即停掉残留音效，避免与新场景音乐、战斗音效叠成杂音 */
+  stopAll(): void {
+    for (const source of this.sources) {
+      try {
+        source.stop();
+      } catch {
+        /* 已经结束的 source 忽略 */
+      }
+    }
+    this.sources.clear();
   }
 
   /** 页面卸载 / 加载界面销毁时释放 */
   dispose(): void {
     this.enabled = false;
+    this.stopAll();
     window.removeEventListener('pointerdown', this.unlockHandler, true);
     window.removeEventListener('keydown', this.unlockHandler, true);
     window.removeEventListener('touchstart', this.unlockHandler, true);
-    if (this.ctx) {
-      void this.ctx.close().catch(() => undefined);
-      this.ctx = null;
-    }
+    // 共享 AudioContext 由页面生命周期回收：这里只解除本模块引用，不能 close。
+    this.ctx = null;
     this.master = null;
     this.buffers.clear();
   }

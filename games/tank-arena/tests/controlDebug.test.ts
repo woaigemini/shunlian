@@ -153,6 +153,50 @@ describe('按键绑定与意图映射', () => {
     assert.deepEqual(turretActionsForHull('tracks'), ['turretLeftTracks', 'turretRightTracks']);
   });
 
+  it('方向键作为备用驾驶键始终可用（含履带模式），但玩家改绑后不抢键', () => {
+    const b = createDefaultKeyBindings();
+    const up = resolveChassisIntent(new Set(['ArrowUp']), b, 'wasd');
+    assert.equal(up.drive, 1);
+    assert.equal(up.turn, 0);
+    const left = resolveChassisIntent(new Set(['ArrowLeft']), b, 'wasd');
+    assert.equal(left.drive, 0);
+    assert.equal(left.turn, -1);
+    const right = resolveChassisIntent(new Set(['ArrowRight']), b, 'wasd');
+    assert.equal(right.turn, 1);
+    const down = resolveChassisIntent(new Set(['ArrowDown']), b, 'wasd');
+    assert.equal(down.drive, -1);
+
+    const trackUp = resolveChassisIntent(new Set(['ArrowUp']), b, 'tracks');
+    assert.equal(trackUp.leftTrack, 1);
+    assert.equal(trackUp.rightTrack, 1);
+    const trackLeft = resolveChassisIntent(new Set(['ArrowLeft']), b, 'tracks');
+    assert.equal(trackLeft.leftTrack, -1);
+    assert.equal(trackLeft.rightTrack, 1);
+
+    // 玩家把方向键显式绑给其它动作时，以玩家绑定为准（不再作为备用驾驶键）
+    const custom: KeyBindings = { ...b, fire: 'ArrowUp' };
+    assert.equal(resolveChassisIntent(new Set(['ArrowUp']), custom, 'wasd').drive, 0);
+  });
+
+  it('损坏存档中的移动键重复 / 开火键占用移动键会被清洗', () => {
+    const cleaned = normalizeKeyBindings({
+      forward: 'KeyW',
+      backward: 'KeyW',
+      turnLeft: 'KeyA',
+      turnRight: 'KeyA',
+      fire: 'KeyW',
+      detector: 'KeyA',
+      detectorVision: 'KeyD',
+    });
+    assert.equal(cleaned.forward, 'KeyW');
+    assert.equal(cleaned.backward, 'KeyS');
+    assert.equal(cleaned.turnLeft, 'KeyA');
+    assert.equal(cleaned.turnRight, 'KeyD');
+    assert.equal(cleaned.fire, 'Space');
+    assert.equal(cleaned.detector, 'KeyF');
+    assert.equal(cleaned.detectorVision, 'KeyV');
+  });
+
   it('左右履带模式严格满足 W 左前、E 右前、S 左后、D 右后及组合关系', () => {
     const b = createDefaultKeyBindings();
     const cases: [string[], number, number][] = [
@@ -296,6 +340,33 @@ describe('按键绑定与意图映射', () => {
     assert.equal(safe.detector, '');
   });
 
+  it('旧版方向键移动存档自动迁移为 WSAD 默认', () => {
+    const legacyArrows = {
+      ...createDefaultKeyBindings(),
+      forward: 'ArrowUp',
+      backward: 'ArrowDown',
+      turnLeft: 'ArrowLeft',
+      turnRight: 'ArrowRight',
+      leftForward: 'ArrowUp',
+      leftBackward: 'ArrowDown',
+      rightForward: 'ArrowUp',
+      rightBackward: 'ArrowDown',
+    };
+    const migrated = normalizeKeyBindings(legacyArrows);
+    assert.equal(migrated.forward, 'KeyW');
+    assert.equal(migrated.backward, 'KeyS');
+    assert.equal(migrated.turnLeft, 'KeyA');
+    assert.equal(migrated.turnRight, 'KeyD');
+    assert.equal(migrated.leftForward, 'KeyW');
+    assert.equal(migrated.leftBackward, 'KeyS');
+    assert.equal(migrated.rightForward, 'KeyE');
+    assert.equal(migrated.rightBackward, 'KeyD');
+    assert.equal(migrated.turretLeft, 'KeyQ');
+    assert.equal(migrated.turretRight, 'KeyE');
+    assert.equal(migrated.turretLeftTracks, 'KeyQ');
+    assert.equal(migrated.turretRightTracks, 'KeyA');
+  });
+
   it('本地调试设置记忆可往返恢复并容错非法字段', () => {
     const s = createDefaultControlSettings();
     s.hullMode = 'tracks';
@@ -314,6 +385,13 @@ describe('按键绑定与意图映射', () => {
     assert.equal(bad.trackGauge, 3.2);
     assert.equal(bad.turretSpeedScale, 0.1);
     assert.equal(parseControlSettings('not-json').hullMode, 'wasd');
+  });
+
+  it('调试台把移动键改到方向键后，保存再读取不会被迁回 WSAD', () => {
+    const s = createDefaultControlSettings();
+    s.bindings.forward = 'ArrowUp';
+    const back = parseControlSettings(serializeControlSettings(s));
+    assert.equal(back.bindings.forward, 'ArrowUp');
   });
 });
 

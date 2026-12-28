@@ -3,7 +3,7 @@
 > 面向后续 AGENT / 开发者的整合交接报告  
 > 范围：`tank-arena` 战斗主流程 + 炮台蓄力逻辑 + 联机同步 + 程序化美术  
 > 状态：代码完成、类型检查通过、全量测试通过、生产构建通过  
-> 音效：**未新增任何音效**  
+> 音效：**已实现蓄力音效（src/chargeAudio）**  
 > 激光 / 电磁等专属炮台内容：**未加入**，留作后续专属炮台更新
 
 ---
@@ -53,7 +53,7 @@
 | 所有武器在同一个炮台上共享蓄力 CD | `TankRuntime.chargeCooldown` 平台级共享；多武器测试覆盖 |
 | 炮台蓄力专属独立弹库，和点射分开 | `TankRuntime.chargeAmmo` / `chargeAmmoMax`，与 `TurretRuntime.ammo` 完全独立 |
 | 不要激光 / 电磁 | 仅为常规弹药：霰弹 / 齐射弹 / 穿甲重弹 |
-| 美术实现（无音效） | `src/chargeArt` + `GameApp` 渲染接入，未新增音频 |
+| 美术 / 音效实现 | `src/chargeArt` 视觉 + `src/chargeAudio` 蓄力音效，均已接入 `GameApp` |
 
 ---
 
@@ -191,7 +191,7 @@ sharedCooldown = max((spec.cooldown * cadence) / rateScale)
 
 ---
 
-## 5. 美术实现（无音效）
+## 5. 美术实现（视觉层）
 
 ### 5.1 模块
 
@@ -218,16 +218,35 @@ src/chargeArt/
 - 粒子 / 火花：`chargeArtMotes()` / `chargeArtSparks()`，全部使用确定性哈希，不使用随机源；
 - `pellet` / `salvo` / `ap` 的环半径、爆闪半径、火花密度按重量感递增；
 - HUD 环：12 齿棘轮、进度弧、中心弹种图标、预计弹丸数、黄铜弹库指示、冷却指针；
-- **无音频、无新增美术资源文件**。
+- **无新增美术资源文件；音频独立于本视觉层**。
 
 ### 5.3 GameApp 接入
 
-- `src/game/GameApp.ts:1782`：处理 `chargeRelease`，推入 `chargeBursts` 爆闪；
-- `src/game/GameApp.ts:4138`：`drawChargeMuzzleAuras()`，遍历双方坦克与各炮塔；
-- `src/game/GameApp.ts:4169`：`drawChargeBursts()`；
-- `src/game/GameApp.ts:4186`：`drawChargeWheel()`；
+- `src/game/GameApp.ts:2469`：处理 `chargeRelease`，推入 `chargeBursts` 爆闪；
+- `src/game/GameApp.ts:5089`：`drawChargeMuzzleAuras()`，遍历双方坦克与各炮塔；
+- `src/game/GameApp.ts:5120`：`drawChargeBursts()`；
+- `src/game/GameApp.ts:5137`：`drawChargeWheel()`；
 - 蓄力弹飞行循环调用 `paintChargeShellAura()`；
 - 普通换弹环和蓄力 HUD 同时出现时，蓄力 HUD 会向右上偏移，避免遮挡。
+
+### 5.4 音效实现
+
+```text
+src/chargeAudio/
+  chargeAudioModel.ts    // 纯声学参数 / 纯函数，零 DOM
+  chargeAudioPlayer.ts   // Web Audio 实时播放在线合成，零音频素材
+  index.ts               // 统一出口
+```
+
+音效链路：
+
+- **蓄力循环**：`ChargeAudioPlayer.startCharge()` → `updateCharge(progress)`；低频机械张紧音 + 带通气流噪声，随蓄力进度升调；
+- **满蓄提示**：`playReady()`，短促金属闭锁「咔—锵」，与视觉满蓄脉冲同步；
+- **释放齐射**：`playRelease()`，低频膛压冲击 + 燃气爆裂 + 多枚弹丸错开脆响 + 身管金属余振；
+- **冷却结束**：`playRecharged()`，短促泄压嘶声 + 金属回位；
+- **生命周期**：`GameApp.ensureAudio()` 解锁，`updateAudio()` 同步蓄力进度，暂停 / 重置 / 静音时 `stopAll(true)`，销毁时 `dispose()`；
+- **武器差异**：`chargeAudioModel.ts` 中机枪 / 轻炮 / 标准炮 / 重炮各有独立声学档案，重炮低频下潜最深、释放权重最高；
+- 全部为常规炮弹机械声，不使用激光 / 电磁音色。
 
 ---
 
@@ -241,8 +260,12 @@ src/chargeArt/
 | `src/chargeArt/chargeArtModel.ts` | 蓄力美术建模 / 粒子数据 |
 | `src/chargeArt/chargeArtTexture.ts` | 蓄力美术 Canvas 绘制 |
 | `src/chargeArt/index.ts` | 蓄力美术统一出口 |
+| `src/chargeAudio/chargeAudioModel.ts` | 蓄力声学参数 / 纯函数 |
+| `src/chargeAudio/chargeAudioPlayer.ts` | 蓄力 Web Audio 播放器 |
+| `src/chargeAudio/index.ts` | 蓄力音效统一出口 |
 | `tests/chargeShot.test.ts` | 蓄力机制 12 项测试 |
 | `tests/chargeArtVisual.test.ts` | 蓄力美术 5 项测试 |
+| `tests/chargeAudio.test.ts` | 蓄力音效 4 项测试 |
 
 ### 修改文件
 
@@ -262,7 +285,7 @@ src/chargeArt/
 
 ```bash
 npx tsc --noEmit       # 通过
-npm test               # 662 tests / 162 suites 全部通过
+npm test               # 756 tests / 188 suites 全部通过
 npm run build          # tsc + vite build 通过
 ```
 
@@ -285,6 +308,11 @@ npm run build          # tsc + vite build 通过
   - HUD 指针 / 文本边界；
   - 4 个绘制 API 可执行；
   - 模块边界与 GameApp 接入检查。
+- `tests/chargeAudio.test.ts`（4 项）：
+  - 四种武器蓄力声学档案 / 重量感；
+  - 蓄力循环频率与释放层次；
+  - 声学模型零 DOM / 零 AudioContext；
+  - GameApp 音频生命周期接入检查。
 
 ---
 
@@ -309,14 +337,20 @@ import {
 - `paintChargeShellAura` 的 `scale` 建议与 `paintProjectileFlight` 同口径；
 - 所有绘制函数不修改游戏状态，只读传入参数。
 
-### 8.2 接入音频（本次明确未做）
+### 8.2 接入音频
 
-如需后续补音效：
+蓄力音效已实现，可直接复用：
 
-- `SimEvent.chargeStart` / `chargeReady` / `chargeRelease` 已提供；
+```ts
+import { ChargeAudioPlayer } from '../chargeAudio';
+
+audio.charge.playRelease('player-charge', weaponId, shots, 0.9);
+```
+
+- 乘员 / 其他系统可监听 `SimEvent.chargeStart` / `chargeReady` / `chargeRelease`；
 - `chargeRelease` 带 `owner` / `slotIndex` / `x` / `y` / `shots` / `chargeRatio`；
-- 建议按 `weaponId` 查 `TURRET_CHARGE_RULES` 的 `label` / `cooldown` 做音效分层；
-- 注意不要在每个 `shot` 事件上叠加重音，否则 20 发机枪弹幕会爆音。
+- 当前 `GameApp` 只在玩家侧播放蓄力音效；如需敌方音效，可复用 `playRelease()` 并降低 `gainScale` 或按距离衰减；
+- 不要在每枚弹丸的 `shot` 事件上叠加重音，否则 20 发机枪弹幕会爆音；`playRelease()` 已内部做多层少量脆响。
 
 ### 8.3 接入其他输入快照
 
@@ -356,6 +390,6 @@ chargeHeld: boolean
 
 - 本次未新增独立蓄力预览页面；
 - 本次未接入 `UnitPlaygroundApp` / `balance-lab` 的蓄力模拟；
-- 本次未新增音效（按要求）；
+
 - 本次未实现激光 / 电磁等专属炮台内容（按要求留作后续）；
 - 蓄力弹库容量目前固定为 1，若后续需要多发储备，可在 `TURRET_CHARGE_MAGAZINE` 和 `TankRuntime.chargeAmmoMax` 上扩展，但需同步调整 HUD 与共享冷却规则。

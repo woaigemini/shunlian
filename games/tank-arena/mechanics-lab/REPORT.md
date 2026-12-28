@@ -1,7 +1,7 @@
 # 坦克对战 · 数值与机制测试报告（公开）
 
-- 生成时间：2026-12-27T11:46:38.333Z
-- 运行耗时：0.48 s
+- 生成时间：2026-12-28T05:52:00.636Z
+- 运行耗时：1.17 s
 - 检查项：**44** 项，通过 **44**，失败 **0**
 - 套件：5 个（星阶 / 蓄力 / 副武器 / 换挡 / 整合自检）
 - 定位：本目录是**新增数值与机制**的专属公开测试工作区，只读游戏模块，不修改任何 `src/` 游戏代码。
@@ -14,8 +14,8 @@
 
 | 套件 | 检查项 | 通过 | 失败 | 耗时 |
 |---|---|---|---|---|
-| 星阶系统（`star-system`） | 11 | 11 | 0 | 0.33 s |
-| 炮台蓄力齐射（`turret-charge`） | 13 | 13 | 0 | 0.14 s |
+| 星阶系统（`star-system`） | 11 | 11 | 0 | 0.83 s |
+| 炮台蓄力齐射（`turret-charge`） | 13 | 13 | 0 | 0.34 s |
 | 副武器协同（`secondary-weapon`） | 9 | 9 | 0 | 0.00 s |
 | 反向换挡顿挫（`reverse-shift`） | 5 | 5 | 0 | 0.00 s |
 | 整合自检（`integration`） | 6 | 6 | 0 | 0.00 s |
@@ -77,7 +77,7 @@
 ```json
 {
   "schema": 1,
-  "count": 6,
+  "count": 7,
   "mechanics": [
     {
       "id": "star-system",
@@ -431,17 +431,107 @@
       }
     },
     {
+      "id": "neural-ai",
+      "name": "神经网络 AI",
+      "category": "ai",
+      "summary": "5 种独立风格的神经网络人机 AI（侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者）：网络按战场特征选择作战程序，每场战斗以胜利 +1 / 失败 -1 为奖励做 REINFORCE 更新，权重与战绩持久化到 localStorage。",
+      "sourceFile": "src/game/bot/neural/styles.ts",
+      "testFiles": [
+        "tests/neural.test.ts"
+      ],
+      "params": {
+        "styles": [
+          {
+            "id": "aggressive",
+            "name": "侵略者",
+            "en": "AGGRESSOR",
+            "description": "压迫式 neural AI：偏好猎杀、全军突击与贴脸，学习如何把战斗拖进近距火力圈。",
+            "initialTactic": "hunter",
+            "tacticPrior": {
+              "hunter": 1.6,
+              "all-in": 1.35,
+              "rush-base": 1.1,
+              "brawler": 1.25,
+              "focus-weak": 0.9,
+              "balanced": 0.3
+            }
+          },
+          {
+            "id": "sniper",
+            "name": "狙击手",
+            "en": "SNIPER",
+            "description": "远程 neural AI：偏好蓄力齐射、拉扯风筝与集火，学习保持射程优势并用齐射惩罚冒进。",
+            "initialTactic": "charge-volley",
+            "tacticPrior": {
+              "charge-volley": 1.8,
+              "kite": 1.45,
+              "focus-weak": 1,
+              "balanced": 0.25,
+              "flank": 0.35
+            }
+          },
+          {
+            "id": "guerrilla",
+            "name": "游击者",
+            "en": "GUERRILLA",
+            "description": "机动 neural AI：偏好绕侧、游击消耗与拉扯，学习如何避开正面火力并持续换位。",
+            "initialTactic": "flank",
+            "tacticPrior": {
+              "flank": 1.65,
+              "skirmish": 1.4,
+              "kite": 1.2,
+              "star-chaser": 0.65,
+              "hunter": 0.5
+            }
+          },
+          {
+            "id": "fortress",
+            "name": "堡垒",
+            "en": "FORTRESS",
+            "description": "稳健 neural AI：偏好均衡推进、猎杀与游击，学习用更保守的节奏换血并守住优势。",
+            "initialTactic": "balanced",
+            "tacticPrior": {
+              "balanced": 1.5,
+              "hunter": 1.15,
+              "skirmish": 1,
+              "kite": 0.75,
+              "focus-weak": 0.55
+            }
+          },
+          {
+            "id": "opportunist",
+            "name": "机会主义者",
+            "en": "OPPORTUNIST",
+            "description": "抓机会的 neural AI：偏好集火残血、抢星与猎杀，学习收割低血量目标和滚雪球。",
+            "initialTactic": "focus-weak",
+            "tacticPrior": {
+              "focus-weak": 1.75,
+              "star-chaser": 1.35,
+              "hunter": 1.05,
+              "flank": 0.75,
+              "balanced": 0.3
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "garage-battle-lock",
       "name": "战斗车库选择锁定",
       "category": "loadout",
-      "summary": "每场战斗开始前从当前出战车库的 6 台坦克中选择 1 台驾驶；确认后生成本场锁定快照，战斗中不可换车，下一场重新选择。",
+      "summary": "每场战斗前选择 1 个完整车库（6 台：3 轻/装甲 + 2 中 + 1 重）；确认后生成本场整车库锁定快照，战斗按顺序一次上一辆、阵亡 4 秒补下一辆，6 台耗尽为止。",
       "sourceFile": "src/game/garageBattle.ts",
       "testFiles": [
         "tests/garageBattle.test.ts"
       ],
       "params": {
         "rules": {
-          "pickPerBattle": 1,
+          "tanksPerGarage": 6,
+          "lightOrArmorSlots": 3,
+          "mediumSlots": 2,
+          "heavySlots": 1,
+          "deployOneAtATime": true,
+          "reinforceDelaySeconds": 4,
           "lockOnConfirm": true,
           "unlockAfterBattle": true,
           "maxLockedBattleGarages": 1

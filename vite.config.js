@@ -8,7 +8,8 @@ import {defineConfig} from 'vite'
 export default defineConfig({
   base: './',
   build: {
-    target: 'es2022',
+    // 兼容联想浏览器（SLBrowser 9 / 旧 Chromium）与 Edge 等主流内核
+    target: 'es2018',
     chunkSizeWarningLimit: 1200
   },
   server: {

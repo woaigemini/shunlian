@@ -390,7 +390,7 @@ const TUNINGS: Record<ChassisSoundId, ChassisSynthTuning> = {
     engineLpSpan: 1300,
     engineRaspHz: 1800,
     engineRaspQ: 1.4,
-    engineRaspGain: 0.12,
+    engineRaspGain: 0.07,
     engineGain: 0.34,
     turboRatio: 6,
     turboGain: 0.012,
@@ -410,7 +410,7 @@ const TUNINGS: Record<ChassisSoundId, ChassisSynthTuning> = {
     engineLpSpan: 1350,
     engineRaspHz: 1350,
     engineRaspQ: 1.8,
-    engineRaspGain: 0.16,
+    engineRaspGain: 0.09,
     engineGain: 0.48,
     turboRatio: 5.5,
     turboGain: 0.014,
@@ -430,7 +430,7 @@ const TUNINGS: Record<ChassisSoundId, ChassisSynthTuning> = {
     engineLpSpan: 620,
     engineRaspHz: 880,
     engineRaspQ: 1.5,
-    engineRaspGain: 0.24,
+    engineRaspGain: 0.12,
     engineGain: 0.68,
     turboRatio: 0,
     turboGain: 0,
@@ -450,7 +450,7 @@ const TUNINGS: Record<ChassisSoundId, ChassisSynthTuning> = {
     engineLpSpan: 380,
     engineRaspHz: 520,
     engineRaspQ: 1.3,
-    engineRaspGain: 0.1,
+    engineRaspGain: 0.06,
     engineGain: 0.92,
     turboRatio: 0,
     turboGain: 0,
@@ -629,8 +629,9 @@ export class ChassisDriveSynth {
     this.engineLp = new Biquad(sampleRate, 'lowpass', this.t.engineLpBase, 0.8);
     this.engineRasp = new Biquad(sampleRate, 'bandpass', this.t.engineRaspHz, this.t.engineRaspQ);
     this.engineHp = new Biquad(sampleRate, 'highpass', 24, 0.707);
-    this.outHpL = new Biquad(sampleRate, 'highpass', 22, 0.707);
-    this.outHpR = new Biquad(sampleRate, 'highpass', 22, 0.707);
+    // 切掉 35Hz 以下的次低频：避免小尺寸笔记本扬声器因过量低频产生机械破音（听感上的"刺啦"杂音）
+    this.outHpL = new Biquad(sampleRate, 'highpass', 35, 0.707);
+    this.outHpR = new Biquad(sampleRate, 'highpass', 35, 0.707);
 
     this.bedL = new RollingBed(this.t, sampleRate, false);
     this.bedR = new RollingBed(this.t, sampleRate, true);

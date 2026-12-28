@@ -8,6 +8,8 @@
  * - victory-emblem.png（512×512 RGBA：胜利徽记，锚点 (256,256) = 徽章中心）
  * - victory-banner.png（1024×320 RGBA：胜利绶带，锚点 (512,160) = 居中）
  * - victory-atlas.png（2048×1024：光辉 + 徽记 + 绶带三合一图集）
+ * - draw-rays.png / draw-emblem.png / draw-banner.png（1024² / 512² / 1024×320 RGBA：平局套件）
+ * - draw-atlas.png（2048×1024：平局光辉 + 徽记 + 绶带三合一图集）
  * - base-destroyed-explosion.png（2048×1024：4 列 × 2 行 × 512 帧，8 帧翻转书）
  * - base-destroyed-scorch.png（512×512 RGBA：殉爆焦痕贴花，锚点 (256,256)）
  * - finale-atlas.json（规格 / 帧矩形 / 时间轴 / 色板 / 像素自检）
@@ -156,8 +158,10 @@ async function main() {
         const art = await import('/src/finaleArt/index.ts');
         const {
           FINALE_ART_PALETTE, VICTORY_ART_RAYS, VICTORY_ART_EMBLEM, VICTORY_ART_BANNER,
+          DRAW_ART_RAYS, DRAW_ART_EMBLEM, DRAW_ART_BANNER,
           BASE_EXPLOSION_ART, BASE_SCORCH_ART, FINALE_ATLASES, FINALE_ART_FILES, FINALE_ART_PALETTE: PAL,
           renderVictoryRaysCanvas, renderVictoryEmblemCanvas, renderVictoryBannerCanvas,
+          renderDrawRaysCanvas, renderDrawEmblemCanvas, renderDrawBannerCanvas,
           renderBaseExplosionFrameCanvas, renderBaseExplosionAtlasCanvas, renderBaseExplosionScorchCanvas,
         } = art;
         const { paintBase } = await import('/src/baseArt/index.ts');
@@ -221,6 +225,9 @@ async function main() {
         const raysCanvas = renderVictoryRaysCanvas();
         const emblemCanvas = renderVictoryEmblemCanvas();
         const bannerCanvas = renderVictoryBannerCanvas();
+        const drawRaysCanvas = renderDrawRaysCanvas();
+        const drawEmblemCanvas = renderDrawEmblemCanvas();
+        const drawBannerCanvas = renderDrawBannerCanvas();
         const scorchCanvas = renderBaseExplosionScorchCanvas();
         const frameCanvases = BASE_EXPLOSION_ART.frames.map((f) => renderBaseExplosionFrameCanvas(f.index));
         const frameDatas = frameCanvases.map((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
@@ -229,6 +236,9 @@ async function main() {
           rays: analyzeCanvas(raysCanvas, 8),
           emblem: analyzeCanvas(emblemCanvas, 8),
           banner: analyzeCanvas(bannerCanvas, 8),
+          drawRays: analyzeCanvas(drawRaysCanvas, 8),
+          drawEmblem: analyzeCanvas(drawEmblemCanvas, 8),
+          drawBanner: analyzeCanvas(drawBannerCanvas, 8),
           scorch: analyzeCanvas(scorchCanvas, BASE_SCORCH_ART.safeMargin),
           frames: frameCanvases.map((c) => analyzeCanvas(c, BASE_EXPLOSION_ART.safeMargin)),
           diffs: [],
@@ -247,6 +257,15 @@ async function main() {
         vaCtx.drawImage(raysCanvas, vf.rays.x, vf.rays.y);
         vaCtx.drawImage(emblemCanvas, vf.emblem.x, vf.emblem.y);
         vaCtx.drawImage(bannerCanvas, vf.banner.x, vf.banner.y);
+
+        const drawAtlas = document.createElement('canvas');
+        drawAtlas.width = FINALE_ATLASES.draw.width;
+        drawAtlas.height = FINALE_ATLASES.draw.height;
+        const dctx = drawAtlas.getContext('2d');
+        const df = FINALE_ATLASES.draw.frames;
+        dctx.drawImage(drawRaysCanvas, df.rays.x, df.rays.y);
+        dctx.drawImage(drawEmblemCanvas, df.emblem.x, df.emblem.y);
+        dctx.drawImage(drawBannerCanvas, df.banner.x, df.banner.y);
 
         const explosionAtlas = renderBaseExplosionAtlasCanvas();
 
@@ -323,18 +342,18 @@ async function main() {
         // 页眉
         sc.fillStyle = PAL.gold;
         sc.fillRect(36, 26, 6, 36);
-        txt('终局美术 · 胜利与基地殉爆', 56, 50, '#EDF3FB', 'bold 26px ' + SANS);
-        txt('精密沙盘 · 胜利套件（光辉 / 徽记 / 绶带 三层透明底）+ 基地摧毁爆炸 8 帧翻转书（4×2 图集）+ 殉爆焦痕贴花', 56, 79, '#8EA0BA', '13px ' + SANS);
+        txt('终局美术 · 胜利 / 平局与基地殉爆', 56, 50, '#EDF3FB', 'bold 26px ' + SANS);
+        txt('精密沙盘 · 胜利套件 + 平局套件（各三层透明底）+ 基地摧毁爆炸 8 帧翻转书（4×2 图集）+ 殉爆焦痕贴花', 56, 79, '#8EA0BA', '13px ' + SANS);
         txt('FINALE ART · RGBA', 1764, 50, PAL.gold, 'bold 13px ' + MONO, 'right');
         txt('PUBLIC/ASSETS/FINALE/', 1764, 72, '#64748B', '11px ' + MONO, 'right');
         sc.strokeStyle = '#1B2940';
         sc.lineWidth = 1.5;
         sc.beginPath(); sc.moveTo(36, 98); sc.lineTo(1764, 98); sc.stroke();
 
-        /* ── 面板 A：游戏胜利 ── */
+        /* ── 面板 A：游戏胜利 / 平局 ── */
         panel(36, 112, 852, 560, PAL.gold);
-        txt('游戏胜利 · VICTORY KIT', 58, 148, '#EDF3FB', 'bold 20px ' + SANS);
-        txt('3 LAYERS · 1024² / 512² / 1024×320', 866, 146, PAL.gold, '11px ' + MONO, 'right');
+        txt('终局套件 · VICTORY / DRAW KIT', 58, 148, '#EDF3FB', 'bold 20px ' + SANS);
+        txt('3 LAYERS × 2 · 1024² / 512² / 1024×320', 866, 146, PAL.gold, '11px ' + MONO, 'right');
 
         const aSx = 52, aSy = 164, aSw = 820, aSh = 492;
         stageBg(aSx, aSy, aSw, aSh, 26, 'rgba(245, 196, 81, 0.09)');
@@ -345,6 +364,13 @@ async function main() {
         sc.drawImage(bannerCanvas, aCx - 512 * bannerScale, aSy + 382 - 160 * bannerScale, 1024 * bannerScale, 320 * bannerScale);
         const emblemScale = 0.64;
         sc.drawImage(emblemCanvas, aCx - 256 * emblemScale, aSy + 186 - 256 * emblemScale, 512 * emblemScale, 512 * emblemScale);
+        // 右上角：平局套件缩略（琥珀光辉 + DRAW 徽记）
+        const drawMini = 0.3;
+        const dmx = aSx + aSw - 102;
+        const dmy = aSy + 118;
+        sc.drawImage(drawRaysCanvas, dmx - 512 * drawMini, dmy - 512 * drawMini, 1024 * drawMini, 1024 * drawMini);
+        sc.drawImage(drawEmblemCanvas, dmx - 256 * 0.38, dmy - 256 * 0.38, 512 * 0.38, 512 * 0.38);
+        txt('DRAW', dmx, dmy + 80, PAL.amberLight, 'bold 12px ' + MONO, 'center');
         txt('ANCHOR = CENTER · 透明底 RGBA · 三层独立叠加', aSx + 14, aSy + 22, '#64748B', '10.5px ' + MONO);
         txt('L1 光辉 → L2 绶带 → L3 徽记', aSx + aSw - 14, aSy + 22, PAL.goldLight, '10.5px ' + MONO, 'right');
         txt('L1 · victory-rays.png 1024×1024', aSx + 14, aSy + aSh - 14, '#7F92AD', '10.5px ' + MONO);
@@ -394,10 +420,10 @@ async function main() {
         const c1x = 54 + 262, c1y = cardY + 50 + 148;
         sc.drawImage(raysCanvas, c1x - 512 * 0.27, c1y - 512 * 0.27, 1024 * 0.27, 1024 * 0.27);
         sc.drawImage(emblemCanvas, c1x - 256 * 0.55, c1y - 256 * 0.55, 512 * 0.55, 512 * 0.55);
-        txt('八角金环 R238 · 22 片机械月桂 · 双 V 徽记 + 翠绿核心', 58, cardY + 378, '#A9B8CE', '12.5px ' + SANS);
+        txt('八角金环 R238 · 22 片机械月桂 · 双 V 徽记 + 翠绿 / 钢蓝核心', 58, cardY + 378, '#A9B8CE', '12.5px ' + SANS);
         txt('锚点 (256,256) = 徽章中心 · 四角全透明 · 外沿安全边 ≥ 8px', 58, cardY + 402, '#7F92AD', '11.5px ' + MONO);
         txt('入场：回弹缩放 0.42→1.0，底部压住绶带上沿 50px', 58, cardY + 426, '#7F92AD', '11.5px ' + MONO);
-        txt('配色：gold #F5C451 · cyan #38BDF8 · emerald #34D399', 58, cardY + 450, PAL.cyanLight, '11.5px ' + MONO);
+        txt('配色：victory gold/cyan/emerald · draw amber/slate', 58, cardY + 450, PAL.amberLight, '11.5px ' + MONO);
 
         // 卡 2：殉爆焦痕（叠加基地残骸合成）
         panel(620, cardY, cardW, cardH, PAL.fire);
@@ -444,16 +470,21 @@ async function main() {
           ['victory-emblem.png', '512×512', '胜利徽记'],
           ['victory-banner.png', '1024×320', '胜利绶带'],
           ['victory-atlas.png', '2048×1024', '胜利套件图集'],
+          ['draw-rays.png', '1024×1024', '平局光辉'],
+          ['draw-emblem.png', '512×512', '平局徽记'],
+          ['draw-banner.png', '1024×320', '平局绶带'],
+          ['draw-atlas.png', '2048×1024', '平局套件图集'],
           ['base-destroyed-explosion.png', '2048×1024', '4×2 × 512 帧'],
           ['base-destroyed-scorch.png', '512×512', '殉爆焦痕'],
           ['finale-atlas.json', 'JSON', '元数据 + 自检'],
           ['finale-sheet.png', '1800×1200', '本总图'],
         ];
         fileLines.forEach(([file, size, note], i) => {
-          const y = cardY + 222 + i * 23;
-          txt(file, 1226, y, i === 4 ? PAL.fireHot : '#7DD3FC', '11px ' + MONO);
-          txt(size, 1568, y, '#CBD5E1', '10.5px ' + MONO, 'right');
-          txt(note, 1742, y, '#7F92AD', '11px ' + SANS, 'right');
+          const y = cardY + 210 + i * 18;
+          const color = i >= 8 ? PAL.fireHot : i >= 4 ? PAL.amberLight : '#7DD3FC';
+          txt(file, 1226, y, color, '10px ' + MONO);
+          txt(size, 1568, y, '#CBD5E1', '10px ' + MONO, 'right');
+          txt(note, 1742, y, '#7F92AD', '10px ' + SANS, 'right');
         });
         txt('烘焙：npm run bake:finale · 绘制：src/finaleArt/finaleArtTexture.ts', 1226, cardY + 438, '#64748B', '10.5px ' + MONO);
         txt('自检：四角透明 · 安全边 · 像素量 · 帧间差分全部 PASS', 1226, cardY + 456, PAL.emeraldLight, '10.5px ' + SANS);
@@ -470,18 +501,30 @@ async function main() {
             rays: toDataUrl(raysCanvas),
             emblem: toDataUrl(emblemCanvas),
             banner: toDataUrl(bannerCanvas),
+            drawRays: toDataUrl(drawRaysCanvas),
+            drawEmblem: toDataUrl(drawEmblemCanvas),
+            drawBanner: toDataUrl(drawBannerCanvas),
             scorch: toDataUrl(scorchCanvas),
             frames: frameCanvases.map((c) => toDataUrl(c)),
             victoryAtlas: toDataUrl(victoryAtlas),
+            drawAtlas: toDataUrl(drawAtlas),
             explosionAtlas: toDataUrl(explosionAtlas),
             sheet: toDataUrl(sheet),
           },
-          stats: { ...stats, firstLast, victoryAtlas: { width: victoryAtlas.width, height: victoryAtlas.height }, explosionAtlas: { width: explosionAtlas.width, height: explosionAtlas.height }, sheet: { width: sheet.width, height: sheet.height } },
+          stats: {
+            ...stats,
+            firstLast,
+            victoryAtlas: { width: victoryAtlas.width, height: victoryAtlas.height },
+            drawAtlas: { width: drawAtlas.width, height: drawAtlas.height },
+            explosionAtlas: { width: explosionAtlas.width, height: explosionAtlas.height },
+            sheet: { width: sheet.width, height: sheet.height },
+          },
           constants: {
             palette: FINALE_ART_PALETTE,
             rays: VICTORY_ART_RAYS,
             emblem: VICTORY_ART_EMBLEM,
             banner: VICTORY_ART_BANNER,
+            draw: { rays: DRAW_ART_RAYS, emblem: DRAW_ART_EMBLEM, banner: DRAW_ART_BANNER },
             explosion: BASE_EXPLOSION_ART,
             scorch: BASE_SCORCH_ART,
             atlases: FINALE_ATLASES,
@@ -507,6 +550,10 @@ async function main() {
     savePng('victory-emblem.png', data.images.emblem);
     savePng('victory-banner.png', data.images.banner);
     savePng('victory-atlas.png', data.images.victoryAtlas);
+    savePng('draw-rays.png', data.images.drawRays);
+    savePng('draw-emblem.png', data.images.drawEmblem);
+    savePng('draw-banner.png', data.images.drawBanner);
+    savePng('draw-atlas.png', data.images.drawAtlas);
     savePng('base-destroyed-explosion.png', data.images.explosionAtlas);
     savePng('base-destroyed-scorch.png', data.images.scorch);
     savePng('finale-sheet.png', data.images.sheet);
@@ -530,6 +577,12 @@ async function main() {
       `bounds=${JSON.stringify(s.emblem.bounds)} opaque=${s.emblem.opaque} centerAlpha=${s.emblem.centerAlpha} center=(${s.emblem.center.x.toFixed(1)},${s.emblem.center.y.toFixed(1)}) inside=${s.emblem.inside}`);
     check('victory-banner', cornersZero(s.banner) && s.banner.inside && s.banner.opaque > 90000 && s.banner.centerAlpha > 200,
       `bounds=${JSON.stringify(s.banner.bounds)} opaque=${s.banner.opaque} centerAlpha=${s.banner.centerAlpha} cornersZero=${cornersZero(s.banner)} inside=${s.banner.inside}`);
+    check('draw-rays', cornersZero(s.drawRays) && s.drawRays.inside && s.drawRays.opaque > 60000 && s.drawRays.centerAlpha > 50,
+      `bounds=${JSON.stringify(s.drawRays.bounds)} opaque=${s.drawRays.opaque} centerAlpha=${s.drawRays.centerAlpha} cornersZero=${cornersZero(s.drawRays)} inside=${s.drawRays.inside}`);
+    check('draw-emblem', cornersZero(s.drawEmblem) && s.drawEmblem.inside && s.drawEmblem.opaque > 100000 && s.drawEmblem.centerAlpha > 200 && centered(s.drawEmblem, 8),
+      `bounds=${JSON.stringify(s.drawEmblem.bounds)} opaque=${s.drawEmblem.opaque} centerAlpha=${s.drawEmblem.centerAlpha} center=(${s.drawEmblem.center.x.toFixed(1)},${s.drawEmblem.center.y.toFixed(1)}) inside=${s.drawEmblem.inside}`);
+    check('draw-banner', cornersZero(s.drawBanner) && s.drawBanner.inside && s.drawBanner.opaque > 90000 && s.drawBanner.centerAlpha > 200,
+      `bounds=${JSON.stringify(s.drawBanner.bounds)} opaque=${s.drawBanner.opaque} centerAlpha=${s.drawBanner.centerAlpha} cornersZero=${cornersZero(s.drawBanner)} inside=${s.drawBanner.inside}`);
     check('base-destroyed-scorch', cornersZero(s.scorch) && s.scorch.inside && s.scorch.opaque > 80000 && s.scorch.centerAlpha > 200 && centered(s.scorch, 14),
       `bounds=${JSON.stringify(s.scorch.bounds)} opaque=${s.scorch.opaque} centerAlpha=${s.scorch.centerAlpha} inside=${s.scorch.inside}`);
 
@@ -547,6 +600,8 @@ async function main() {
       `${s.explosionAtlas.width}×${s.explosionAtlas.height} (expect ${c.atlases.explosion.width}×${c.atlases.explosion.height})`);
     check('victory-atlas-size', s.victoryAtlas.width === c.atlases.victory.width && s.victoryAtlas.height === c.atlases.victory.height,
       `${s.victoryAtlas.width}×${s.victoryAtlas.height} (expect ${c.atlases.victory.width}×${c.atlases.victory.height})`);
+    check('draw-atlas-size', s.drawAtlas.width === c.atlases.draw.width && s.drawAtlas.height === c.atlases.draw.height,
+      `${s.drawAtlas.width}×${s.drawAtlas.height} (expect ${c.atlases.draw.width}×${c.atlases.draw.height})`);
     check('sheet-size', s.sheet.width === 1800 && s.sheet.height === 1200, `${s.sheet.width}×${s.sheet.height}`);
 
     /* ───────────── 5. 写入 finale-atlas.json ───────────── */
@@ -563,6 +618,7 @@ async function main() {
         format: 'RGBA',
         sheet: { file: 'finale-sheet.png', width: s.sheet.width, height: s.sheet.height },
         victoryAtlas: { file: c.atlases.victory.file, width: s.victoryAtlas.width, height: s.victoryAtlas.height },
+        drawAtlas: { file: c.atlases.draw.file, width: s.drawAtlas.width, height: s.drawAtlas.height },
         explosionAtlas: { file: c.atlases.explosion.file, width: s.explosionAtlas.width, height: s.explosionAtlas.height },
       },
       palette: c.palette,
@@ -605,6 +661,45 @@ async function main() {
           frames: c.atlases.victory.frames,
         },
       },
+      draw: {
+        rays: {
+          file: c.draw.rays.file, name: c.draw.rays.name, nameEn: c.draw.rays.nameEn,
+          width: c.draw.rays.textureSize, height: c.draw.rays.textureSize,
+          masterSize: c.draw.rays.masterSize, scale: c.draw.rays.scale,
+          anchor: c.draw.rays.anchor, anchorMaster: c.draw.rays.anchorMaster,
+          primaryRayCount: c.draw.rays.primaryRayCount, secondaryRayCount: c.draw.rays.secondaryRayCount,
+          primaryRayOuter: c.draw.rays.primaryRayOuter, secondaryRayOuter: c.draw.rays.secondaryRayOuter,
+          rayInner: c.draw.rays.rayInner, ringRadii: c.draw.rays.ringRadii,
+          designNote: c.draw.rays.designNote, usage: c.draw.rays.usage,
+        },
+        emblem: {
+          file: c.draw.emblem.file, name: c.draw.emblem.name, nameEn: c.draw.emblem.nameEn,
+          width: c.draw.emblem.textureSize, height: c.draw.emblem.textureSize,
+          masterSize: c.draw.emblem.masterSize, scale: c.draw.emblem.scale,
+          anchor: c.draw.emblem.anchor, anchorMaster: c.draw.emblem.anchorMaster,
+          outerRadius: c.draw.emblem.outerRadius, bandOuter: c.draw.emblem.bandOuter, bandInner: c.draw.emblem.bandInner,
+          fieldRadius: c.draw.emblem.fieldRadius, wreathRadius: c.draw.emblem.wreathRadius,
+          leafCountPerSide: c.draw.emblem.leafCountPerSide, innerDiscRadius: c.draw.emblem.innerDiscRadius,
+          chevronHalfWidth: c.draw.emblem.chevronHalfWidth, chevronHalfHeight: c.draw.emblem.chevronHalfHeight,
+          designNote: c.draw.emblem.designNote, usage: c.draw.emblem.usage,
+        },
+        banner: {
+          file: c.draw.banner.file, name: c.draw.banner.name, nameEn: c.draw.banner.nameEn,
+          width: c.draw.banner.textureWidth, height: c.draw.banner.textureHeight,
+          masterWidth: c.draw.banner.masterWidth, masterHeight: c.draw.banner.masterHeight, scale: c.draw.banner.scale,
+          anchor: c.draw.banner.anchor, anchorMaster: c.draw.banner.anchorMaster,
+          plateHalfWidth: c.draw.banner.plateHalfWidth, plateHalfHeight: c.draw.banner.plateHalfHeight, plateCut: c.draw.banner.plateCut,
+          tailReach: c.draw.banner.tailReach, tailHalfHeight: c.draw.banner.tailHalfHeight, tailNotch: c.draw.banner.tailNotch,
+          title: c.draw.banner.title, subtitle: c.draw.banner.subtitle, micro: c.draw.banner.micro,
+          designNote: c.draw.banner.designNote, usage: c.draw.banner.usage,
+        },
+        atlas: {
+          file: c.atlases.draw.file,
+          width: c.atlases.draw.width,
+          height: c.atlases.draw.height,
+          frames: c.atlases.draw.frames,
+        },
+      },
       explosion: {
         file: exp.file, name: exp.name, nameEn: exp.nameEn,
         image: exp.file,
@@ -636,6 +731,9 @@ async function main() {
         rays: s.rays,
         emblem: s.emblem,
         banner: s.banner,
+        drawRays: s.drawRays,
+        drawEmblem: s.drawEmblem,
+        drawBanner: s.drawBanner,
         scorch: s.scorch,
         frames: s.frames,
         diffs: s.diffs,

@@ -1,10 +1,26 @@
 <!doctype html>
+<!-- © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md -->
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#050a12" />
+    <meta name="author" content="@woaigemini" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="x5-orientation" content="landscape" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="screen-orientation" content="landscape" />
+    <meta name="full-screen" content="yes" />
+    <meta name="browsermode" content="application" />
+    <meta name="x5-page-mode" content="app" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1322'/%3E%3Crect x='3' y='9' width='12' height='9' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='13' y='11.5' width='7' height='4' rx='1.5' fill='%237dd3fc'/%3E%3Ccircle cx='9' cy='13.5' r='2.8' fill='%2308101f'/%3E%3Ccircle cx='9' cy='13.5' r='1.2' fill='%2338bdf8'/%3E%3C/svg%3E"
@@ -108,7 +124,7 @@
 
       <footer class="boot-footer">
         <span class="boot-tip" id="boot-tip">提示 · WASD 驾驶 · 鼠标瞄准 · 左键 / 空格 开火</span>
-        <span class="boot-status"><i></i>SECURE LINK · LOCAL</span>
+        <span class="boot-status"><i></i>@woaigemini · SECURE LINK · LOCAL</span>
       </footer>
     </div>
 
@@ -118,87 +134,51 @@
       </p>
     </noscript>
 
-    <script>
-      (() => {
-        const params = location.search + location.hash;
-        const target = './menu.html' + params;
-        const startedAt = performance.now();
-        const MIN_SHOW_MS = 650;
-        let leaving = false;
-        let value = 0.04;
+    <script type="module">
+      const params = location.search + location.hash;
+      const target = './menu.html' + params;
+      const startedAt = performance.now();
+      const MIN_SHOW_MS = 650;
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-        const percentEl = document.getElementById('boot-percent');
-        const fillEl = document.getElementById('boot-fill');
-        const stageEl = document.getElementById('boot-stage');
-        const detailEl = document.getElementById('boot-detail');
-        const screenEl = document.getElementById('boot-screen');
-        const arenaEl = document.getElementById('boot-arena');
-        const hpFillEl = document.getElementById('boot-hp-fill');
-        const hpNumberEl = document.getElementById('boot-hp-number');
-        const hpNoteEl = document.getElementById('boot-hp-note');
-        screenEl && screenEl.classList.add('is-live');
+      async function main() {
+        // 进入游戏的加载界面与对局共用同一套 LoadingScreen：
+        // 坦克互射 / 敌方血条归零 / 击毁爆炸 / 音效全部生效。
+        const { LoadingScreen } = await import('/src/loading/loadingScreen.ts');
+        const boot = LoadingScreen.attach('#boot-screen', { initial: true });
+        if (!boot) {
+          await sleep(Math.max(0, MIN_SHOW_MS - (performance.now() - startedAt)));
+          location.replace(target);
+          return;
+        }
+
+        boot.setPlan(['预热菜单', '载入终端', '进入主界面']);
+        boot.setMode('战术终端启动中');
+        boot.setProgress(0.1, '正在预热菜单资源…', '取回主菜单与界面模块');
+        await boot.nextFrame(2);
 
         // 真实预热：先取回菜单文档，跳转时可命中浏览器缓存
         const warmup = fetch('./menu.html', { credentials: 'same-origin' }).catch(() => null);
+        await Promise.race([warmup, sleep(1200)]);
 
-        const paint = () => {
-          if (percentEl) percentEl.textContent = String(Math.round(value * 100)).padStart(2, '0');
-          if (fillEl) fillEl.style.width = (value * 100).toFixed(1) + '%';
-          // 加载进度 = 敌方装甲被击穿的进度
-          const hp = Math.max(0, Math.round(100 - value * 100));
-          if (hpFillEl) {
-            hpFillEl.style.width = hp + '%';
-            hpFillEl.dataset.level = hp > 55 ? 'ok' : hp > 25 ? 'warn' : 'danger';
-          }
-          if (hpNumberEl) hpNumberEl.textContent = String(hp).padStart(2, '0');
-          if (hpNoteEl) {
-            hpNoteEl.textContent =
-              hp <= 0
-                ? '目标击毁 · TARGET DESTROYED'
-                : hp <= 33
-                  ? '装甲濒危 · CRITICAL'
-                  : hp <= 66
-                    ? '装甲受损 · DAMAGED'
-                    : '装甲完整 · SUPPRESSING';
-          }
-        };
+        boot.setProgress(0.55, '正在载入战术终端…', '初始化界面、战斗画面与音频系统');
+        await boot.nextFrame(2);
 
-        const animate = () => {
-          if (leaving) return;
-          value += (0.9 - value) * 0.075;
-          paint();
-          requestAnimationFrame(animate);
-        };
-        requestAnimationFrame(animate);
+        const wait = Math.max(0, MIN_SHOW_MS - (performance.now() - startedAt));
+        if (wait > 0) await sleep(wait);
 
-        const leave = async () => {
-          if (leaving) return;
-          leaving = true;
-          if (stageEl) stageEl.textContent = '正在接入主菜单…';
-          if (detailEl) detailEl.textContent = '战术终端就绪 · 载入指挥官档案';
-          if (hpFillEl) hpFillEl.style.transition = 'none';
-          value = 1;
-          paint();
-          try {
-            await warmup;
-          } catch (_) {
-            /* 预热失败不阻塞进入 */
-          }
-          const wait = Math.max(0, MIN_SHOW_MS - (performance.now() - startedAt));
-          if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-          if (screenEl) {
-            screenEl.classList.add('is-done', 'is-leaving');
-            screenEl.setAttribute('aria-hidden', 'true');
-          }
-          arenaEl && arenaEl.classList.add('is-destroyed');
-          setTimeout(() => location.replace(target), 620);
-        };
+        boot.setProgress(0.97, '战术终端就绪', '正在进入主菜单');
+        boot.setMode('战术终端就绪');
+        await boot.complete('战术终端就绪', '正在进入主菜单');
+        location.replace(target);
+      }
 
-        if (document.readyState === 'complete') leave();
-        else window.addEventListener('load', leave, { once: true });
-        // 兜底：即使 load 事件迟迟不触发，也在 2.4s 后进入菜单
-        setTimeout(leave, 2400);
-      })();
+      main().catch((error) => {
+        console.error('[boot] 启动加载失败', error);
+        // 加载界面异常时不再阻塞进入
+        setTimeout(() => location.replace(target), 300);
+      });
     </script>
+    <div class="boot-attribution" aria-label="作品署名">© @woaigemini · TANK ARENA</div>
   </body>
 </html>

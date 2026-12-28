@@ -6,6 +6,8 @@
  *   · paintVictoryRays / renderVictoryRaysCanvas：1024×1024 放射底光（金 12 主射线 + 天蓝 12 副射线 + 三道刻度环）；
  *   · paintVictoryEmblem / renderVictoryEmblemCanvas：512×512 八角金环奖章（机械月桂 + 双 V 徽记 + 翠绿核心）；
  *   · paintVictoryBanner / renderVictoryBannerCanvas：1024×320 燕尾绶带（VICTORY 金属大字 + 战斗胜利副标）；
+ * - 平局套件（与胜利套件同构，注入琥珀 / 钢蓝色调与 DRAW 文案）：
+ *   · renderDrawRaysCanvas / renderDrawEmblemCanvas / renderDrawBannerCanvas；
  * - 基地摧毁爆炸：
  *   · paintBaseExplosionFrame / renderBaseExplosionFrameCanvas：8 帧 512×512 翻转书单帧（核心闪爆 → 残火散尽）；
  *   · renderBaseExplosionAtlasCanvas：4×2 图集 2048×1024；
@@ -18,6 +20,9 @@
 import {
   BASE_EXPLOSION_ART,
   BASE_SCORCH_ART,
+  DRAW_ART_BANNER,
+  DRAW_ART_EMBLEM,
+  DRAW_ART_RAYS,
   FINALE_ART_PALETTE,
   VICTORY_ART_BANNER,
   VICTORY_ART_EMBLEM,
@@ -30,6 +35,24 @@ import {
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const PAL = FINALE_ART_PALETTE;
+
+/** 终局套件色调表：默认胜利套件；平局变体只替换语义色，共用材质色保持一致 */
+type FinalePalette = Record<keyof typeof PAL, string>;
+
+const DRAW_TONE: FinalePalette = {
+  ...PAL,
+  gold: PAL.amber,
+  goldLight: PAL.amberLight,
+  goldHot: PAL.amberHot,
+  goldShade: PAL.amberShade,
+  goldDeep: PAL.amberDeep,
+  cyan: PAL.slate,
+  cyanLight: PAL.slateLight,
+  cyanDeep: PAL.slateDark,
+  emerald: PAL.slate,
+  emeraldLight: PAL.slateLight,
+  emeraldDeep: PAL.slateDark,
+};
 
 /* ───────────────────────── 基础工具 ───────────────────────── */
 
@@ -218,6 +241,10 @@ export interface VictoryRaysPaintOptions {
   alpha?: number;
   /** 辉光倍率 0–1（默认 1） */
   glow?: number;
+  /** 变体色调；缺省为胜利金 / 天蓝 */
+  tone?: FinalePalette;
+  /** 规格常量；缺省 VICTORY_ART_RAYS */
+  spec?: typeof VICTORY_ART_RAYS;
 }
 
 /**
@@ -225,9 +252,11 @@ export interface VictoryRaysPaintOptions {
  * 金色 12 主射线 + 天蓝 12 副射线 + 三道精密刻度环 + 8 向切角锚点。
  */
 export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: VictoryRaysPaintOptions = {}): void {
+  const P = options.tone ?? PAL;
+  const S = options.spec ?? VICTORY_ART_RAYS;
   const scale = options.scale ?? 1;
-  const cx = options.centerX ?? VICTORY_ART_RAYS.anchor.x;
-  const cy = options.centerY ?? VICTORY_ART_RAYS.anchor.y;
+  const cx = options.centerX ?? S.anchor.x;
+  const cy = options.centerY ?? S.anchor.y;
   const glow = clamp01(options.glow ?? 1);
   const alpha = clamp01(options.alpha ?? 1);
   if (alpha <= 0) return;
@@ -241,17 +270,17 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
 
   // 1. 柔和放射底光
   const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 500);
-  halo.addColorStop(0, rgba(PAL.goldHot, 0.34 * glow));
-  halo.addColorStop(0.2, rgba(PAL.gold, 0.22 * glow));
-  halo.addColorStop(0.5, rgba(PAL.goldShade, 0.085 * glow));
-  halo.addColorStop(0.78, rgba(PAL.cyan, 0.04 * glow));
-  halo.addColorStop(1, rgba(PAL.gold, 0));
+  halo.addColorStop(0, rgba(P.goldHot, 0.34 * glow));
+  halo.addColorStop(0.2, rgba(P.gold, 0.22 * glow));
+  halo.addColorStop(0.5, rgba(P.goldShade, 0.085 * glow));
+  halo.addColorStop(0.78, rgba(P.cyan, 0.04 * glow));
+  halo.addColorStop(1, rgba(P.gold, 0));
   ctx.fillStyle = halo;
   circlePath(ctx, 0, 0, 500);
   ctx.fill();
 
   // 2. 天蓝副射线（交错 15°）
-  const secCount = VICTORY_ART_RAYS.secondaryRayCount;
+  const secCount = S.secondaryRayCount;
   for (let k = 0; k < secCount; k += 1) {
     const a = (k * TAU) / secCount + 15 * DEG;
     const ca = Math.cos(a);
@@ -259,7 +288,7 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     const nx = -sa;
     const ny = ca;
     const inner = 92;
-    const outer = VICTORY_ART_RAYS.secondaryRayOuter * (k % 2 === 0 ? 1 : 0.9);
+    const outer = S.secondaryRayOuter * (k % 2 === 0 ? 1 : 0.9);
     const halfBase = 6.2;
     ctx.beginPath();
     ctx.moveTo(ca * inner + nx * halfBase, sa * inner + ny * halfBase);
@@ -267,23 +296,23 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.lineTo(ca * inner - nx * halfBase, sa * inner - ny * halfBase);
     ctx.closePath();
     const g = ctx.createLinearGradient(ca * inner, sa * inner, ca * outer, sa * outer);
-    g.addColorStop(0, rgba(PAL.cyanLight, 0.42 * glow));
-    g.addColorStop(0.4, rgba(PAL.cyan, 0.22 * glow));
-    g.addColorStop(1, rgba(PAL.cyan, 0));
+    g.addColorStop(0, rgba(P.cyanLight, 0.42 * glow));
+    g.addColorStop(0.4, rgba(P.cyan, 0.22 * glow));
+    g.addColorStop(1, rgba(P.cyan, 0));
     ctx.fillStyle = g;
     ctx.fill();
   }
 
   // 3. 金色主射线（每 30° 一条）
-  const priCount = VICTORY_ART_RAYS.primaryRayCount;
+  const priCount = S.primaryRayCount;
   for (let k = 0; k < priCount; k += 1) {
     const a = (k * TAU) / priCount;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     const nx = -sa;
     const ny = ca;
-    const inner = VICTORY_ART_RAYS.rayInner;
-    const outer = VICTORY_ART_RAYS.primaryRayOuter * (k % 3 === 0 ? 1 : 0.9);
+    const inner = S.rayInner;
+    const outer = S.primaryRayOuter * (k % 3 === 0 ? 1 : 0.9);
     const halfBase = 10.5;
     // 外层宽光束
     ctx.beginPath();
@@ -292,10 +321,10 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.lineTo(ca * inner - nx * halfBase, sa * inner - ny * halfBase);
     ctx.closePath();
     const g = ctx.createLinearGradient(ca * inner, sa * inner, ca * outer, sa * outer);
-    g.addColorStop(0, rgba(PAL.goldHot, 0.68 * glow));
-    g.addColorStop(0.28, rgba(PAL.goldLight, 0.42 * glow));
-    g.addColorStop(0.68, rgba(PAL.gold, 0.18 * glow));
-    g.addColorStop(1, rgba(PAL.gold, 0));
+    g.addColorStop(0, rgba(P.goldHot, 0.68 * glow));
+    g.addColorStop(0.28, rgba(P.goldLight, 0.42 * glow));
+    g.addColorStop(0.68, rgba(P.gold, 0.18 * glow));
+    g.addColorStop(1, rgba(P.gold, 0));
     ctx.fillStyle = g;
     ctx.fill();
     // 内层亮芯
@@ -308,28 +337,28 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.lineTo(ca * coreInner - nx * halfCore, sa * coreInner - ny * halfCore);
     ctx.closePath();
     const cg = ctx.createLinearGradient(ca * coreInner, sa * coreInner, ca * coreOuter, sa * coreOuter);
-    cg.addColorStop(0, rgba(PAL.fireWhite, 0.72 * glow));
-    cg.addColorStop(0.55, rgba(PAL.goldLight, 0.34 * glow));
-    cg.addColorStop(1, rgba(PAL.goldLight, 0));
+    cg.addColorStop(0, rgba(P.fireWhite, 0.72 * glow));
+    cg.addColorStop(0.55, rgba(P.goldLight, 0.34 * glow));
+    cg.addColorStop(1, rgba(P.goldLight, 0));
     ctx.fillStyle = cg;
     ctx.fill();
   }
 
   // 4. 三道精密刻度环
-  const [r1, r2, r3] = VICTORY_ART_RAYS.ringRadii;
+  const [r1, r2, r3] = S.ringRadii;
   circlePath(ctx, 0, 0, r1);
-  ctx.strokeStyle = rgba(PAL.gold, 0.24 * glow);
+  ctx.strokeStyle = rgba(P.gold, 0.24 * glow);
   ctx.lineWidth = 1.8;
   ctx.stroke();
   circlePath(ctx, 0, 0, r2);
   ctx.save();
   ctx.setLineDash([16, 11]);
-  ctx.strokeStyle = rgba(PAL.goldLight, 0.26 * glow);
+  ctx.strokeStyle = rgba(P.goldLight, 0.26 * glow);
   ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.restore();
   circlePath(ctx, 0, 0, r3);
-  ctx.strokeStyle = rgba(PAL.gold, 0.18 * glow);
+  ctx.strokeStyle = rgba(P.gold, 0.18 * glow);
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
@@ -341,7 +370,7 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * (r1 - len), Math.sin(a) * (r1 - len));
     ctx.lineTo(Math.cos(a) * (r1 - 1), Math.sin(a) * (r1 - 1));
-    ctx.strokeStyle = rgba(PAL.goldLight, (long ? 0.46 : 0.26) * glow);
+    ctx.strokeStyle = rgba(P.goldLight, (long ? 0.46 : 0.26) * glow);
     ctx.lineWidth = long ? 1.8 : 1.2;
     ctx.stroke();
   }
@@ -354,7 +383,7 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * (r3 - len), Math.sin(a) * (r3 - len));
     ctx.lineTo(Math.cos(a) * (r3 - 1.5), Math.sin(a) * (r3 - 1.5));
-    ctx.strokeStyle = rgba(PAL.goldLight, (long ? 0.46 : 0.24) * glow);
+    ctx.strokeStyle = rgba(P.goldLight, (long ? 0.46 : 0.24) * glow);
     ctx.lineWidth = long ? 1.8 : 1.2;
     ctx.stroke();
   }
@@ -367,9 +396,9 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
     ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
     ctx.rotate(a + Math.PI / 2);
     chamferBoxPath(ctx, 0, 0, 13, 4.6, 2.4);
-    ctx.fillStyle = rgba(PAL.gold, 0.42 * glow);
+    ctx.fillStyle = rgba(P.gold, 0.42 * glow);
     ctx.fill();
-    ctx.strokeStyle = rgba(PAL.seam, 0.6);
+    ctx.strokeStyle = rgba(P.seam, 0.6);
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
@@ -379,9 +408,9 @@ export function paintVictoryRays(ctx: CanvasRenderingContext2D, options: Victory
   for (let k = 0; k < 4; k += 1) {
     const a = (k * Math.PI) / 2;
     diamondPath(ctx, Math.cos(a) * r2, Math.sin(a) * r2, 7.2);
-    ctx.fillStyle = rgba(PAL.goldHot, 0.85 * glow);
+    ctx.fillStyle = rgba(P.goldHot, 0.85 * glow);
     ctx.fill();
-    ctx.strokeStyle = rgba(PAL.seam, 0.7);
+    ctx.strokeStyle = rgba(P.seam, 0.7);
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
@@ -404,6 +433,23 @@ export function renderVictoryRaysCanvas(pixelSize = VICTORY_ART_RAYS.textureSize
   return canvas;
 }
 
+/** 渲染透明底平局光辉画布（默认 1024 × 1024，琥珀主射线 + 钢蓝副射线） */
+export function renderDrawRaysCanvas(pixelSize = DRAW_ART_RAYS.textureSize): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = pixelSize;
+  canvas.height = pixelSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建 2D Canvas 上下文');
+  paintVictoryRays(ctx, {
+    centerX: pixelSize / 2,
+    centerY: pixelSize / 2,
+    scale: pixelSize / DRAW_ART_RAYS.textureSize,
+    tone: DRAW_TONE,
+    spec: DRAW_ART_RAYS,
+  });
+  return canvas;
+}
+
 /* ───────────────────────── 胜利徽记 512 × 512 ───────────────────────── */
 
 export interface VictoryEmblemPaintOptions {
@@ -416,10 +462,15 @@ export interface VictoryEmblemPaintOptions {
   alpha?: number;
   /** 辉光倍率 0–1（默认 1） */
   glow?: number;
+  /** 变体色调；缺省为胜利金 / 天蓝 */
+  tone?: FinalePalette;
+  /** 规格常量；缺省 VICTORY_ART_EMBLEM */
+  spec?: typeof VICTORY_ART_EMBLEM;
 }
 
 /** 绘制一片机械月桂叶（局部 +X 为叶尖方向，原点为叶片中心） */
-function paintLaurelLeaf(ctx: CanvasRenderingContext2D, length: number, halfW: number): void {
+function paintLaurelLeaf(ctx: CanvasRenderingContext2D, length: number, halfW: number, tone?: FinalePalette): void {
+  const P = tone ?? PAL;
   const l = length / 2;
   const pts: Array<[number, number]> = [
     [-l, 0],
@@ -430,14 +481,14 @@ function paintLaurelLeaf(ctx: CanvasRenderingContext2D, length: number, halfW: n
     [-l * 0.2, halfW],
   ];
   const g = ctx.createLinearGradient(-l, 0, l, 0);
-  g.addColorStop(0, PAL.goldShade);
-  g.addColorStop(0.42, PAL.gold);
-  g.addColorStop(0.82, PAL.goldLight);
-  g.addColorStop(1, PAL.gold);
+  g.addColorStop(0, P.goldShade);
+  g.addColorStop(0.42, P.gold);
+  g.addColorStop(0.82, P.goldLight);
+  g.addColorStop(1, P.gold);
   polygonPath(ctx, pts);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 2.2;
   ctx.lineJoin = 'miter';
   ctx.stroke();
@@ -445,14 +496,14 @@ function paintLaurelLeaf(ctx: CanvasRenderingContext2D, length: number, halfW: n
   ctx.beginPath();
   ctx.moveTo(-l * 0.55, 0);
   ctx.lineTo(l * 0.52, 0);
-  ctx.strokeStyle = rgba(PAL.goldDeep, 0.55);
+  ctx.strokeStyle = rgba(P.goldDeep, 0.55);
   ctx.lineWidth = 1.2;
   ctx.stroke();
   // 叶片上缘高光
   ctx.beginPath();
   ctx.moveTo(-l * 0.35, -halfW * 0.45);
   ctx.lineTo(l * 0.18, -halfW * 0.62);
-  ctx.strokeStyle = rgba(PAL.goldHot, 0.72);
+  ctx.strokeStyle = rgba(P.goldHot, 0.72);
   ctx.lineWidth = 1.3;
   ctx.stroke();
 }
@@ -462,19 +513,21 @@ function paintLaurelLeaf(ctx: CanvasRenderingContext2D, length: number, halfW: n
  * 八角金环奖章 + 22 片机械月桂 + 顶部金星 / 底部翠绿宝石 + 中央双 V 徽记与翠绿核心。
  */
 export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: VictoryEmblemPaintOptions = {}): void {
+  const P = options.tone ?? PAL;
+  const S = options.spec ?? VICTORY_ART_EMBLEM;
   const scale = options.scale ?? 1;
-  const cx = options.centerX ?? VICTORY_ART_EMBLEM.anchor.x;
-  const cy = options.centerY ?? VICTORY_ART_EMBLEM.anchor.y;
+  const cx = options.centerX ?? S.anchor.x;
+  const cy = options.centerY ?? S.anchor.y;
   const glow = clamp01(options.glow ?? 1);
   const alpha = clamp01(options.alpha ?? 1);
   if (alpha <= 0) return;
 
-  const R_OUT = VICTORY_ART_EMBLEM.outerRadius;
-  const R_BAND_OUT = VICTORY_ART_EMBLEM.bandOuter;
-  const R_BAND_IN = VICTORY_ART_EMBLEM.bandInner;
-  const R_FIELD = VICTORY_ART_EMBLEM.fieldRadius;
-  const R_WREATH = VICTORY_ART_EMBLEM.wreathRadius;
-  const R_DISC = VICTORY_ART_EMBLEM.innerDiscRadius;
+  const R_OUT = S.outerRadius;
+  const R_BAND_OUT = S.bandOuter;
+  const R_BAND_IN = S.bandInner;
+  const R_FIELD = S.fieldRadius;
+  const R_WREATH = S.wreathRadius;
+  const R_DISC = S.innerDiscRadius;
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -486,24 +539,24 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
 
   // 0. 背后柔光
   const halo = ctx.createRadialGradient(0, 0, 40, 0, 0, 252);
-  halo.addColorStop(0, rgba(PAL.goldLight, 0.3 * glow));
-  halo.addColorStop(0.52, rgba(PAL.gold, 0.16 * glow));
-  halo.addColorStop(0.82, rgba(PAL.cyan, 0.05 * glow));
-  halo.addColorStop(1, rgba(PAL.gold, 0));
+  halo.addColorStop(0, rgba(P.goldLight, 0.3 * glow));
+  halo.addColorStop(0.52, rgba(P.gold, 0.16 * glow));
+  halo.addColorStop(0.82, rgba(P.cyan, 0.05 * glow));
+  halo.addColorStop(1, rgba(P.gold, 0));
   ctx.fillStyle = halo;
   circlePath(ctx, 0, 0, 252);
   ctx.fill();
 
   // 1. 外层暗色八角框
   octagonPath(ctx, R_OUT);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 9;
   ctx.stroke();
   // 外框内侧倒角高光
   octagonPath(ctx, R_OUT - 4.6);
-  ctx.strokeStyle = rgba(PAL.mechanicalLight, 0.72);
+  ctx.strokeStyle = rgba(P.mechanicalLight, 0.72);
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
@@ -518,28 +571,28 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   for (let i = 1; i < bandInnerPts.length; i += 1) ctx.lineTo(bandInnerPts[i][0], bandInnerPts[i][1]);
   ctx.closePath();
   const bandGrad = ctx.createLinearGradient(0, -R_BAND_OUT, 0, R_BAND_OUT);
-  bandGrad.addColorStop(0, PAL.goldHot);
-  bandGrad.addColorStop(0.16, PAL.goldLight);
-  bandGrad.addColorStop(0.46, PAL.gold);
-  bandGrad.addColorStop(0.78, PAL.goldShade);
-  bandGrad.addColorStop(1, PAL.goldDeep);
+  bandGrad.addColorStop(0, P.goldHot);
+  bandGrad.addColorStop(0.16, P.goldLight);
+  bandGrad.addColorStop(0.46, P.gold);
+  bandGrad.addColorStop(0.78, P.goldShade);
+  bandGrad.addColorStop(1, P.goldDeep);
   ctx.fillStyle = bandGrad;
   ctx.fill('evenodd');
   // 环内高光 / 暗边
   octagonPath(ctx, R_BAND_OUT - 4);
-  ctx.strokeStyle = rgba(PAL.goldHot, 0.86);
+  ctx.strokeStyle = rgba(P.goldHot, 0.86);
   ctx.lineWidth = 2.4;
   ctx.stroke();
   octagonPath(ctx, R_BAND_IN + 4.5);
-  ctx.strokeStyle = rgba(PAL.goldDeep, 0.72);
+  ctx.strokeStyle = rgba(P.goldDeep, 0.72);
   ctx.lineWidth = 3.4;
   ctx.stroke();
   octagonPath(ctx, R_BAND_OUT);
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 4.6;
   ctx.stroke();
   octagonPath(ctx, R_BAND_IN);
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 4.2;
   ctx.stroke();
   // 8 条径向分缝 + 8 颗铆钉
@@ -548,13 +601,13 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(Math.cos(grooveA) * (R_BAND_IN + 1), Math.sin(grooveA) * (R_BAND_IN + 1));
     ctx.lineTo(Math.cos(grooveA) * (R_BAND_OUT - 1), Math.sin(grooveA) * (R_BAND_OUT - 1));
-    ctx.strokeStyle = rgba(PAL.seam, 0.82);
+    ctx.strokeStyle = rgba(P.seam, 0.82);
     ctx.lineWidth = 4.2;
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(Math.cos(grooveA) * (R_BAND_IN + 3.5), Math.sin(grooveA) * (R_BAND_IN + 3.5));
     ctx.lineTo(Math.cos(grooveA) * (R_BAND_OUT - 3.5), Math.sin(grooveA) * (R_BAND_OUT - 3.5));
-    ctx.strokeStyle = rgba(PAL.goldHot, 0.38);
+    ctx.strokeStyle = rgba(P.goldHot, 0.38);
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
@@ -562,13 +615,13 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     const rx = Math.cos(rivetA) * ((R_BAND_OUT + R_BAND_IN) / 2);
     const ry = Math.sin(rivetA) * ((R_BAND_OUT + R_BAND_IN) / 2);
     circlePath(ctx, rx, ry, 4.6);
-    ctx.fillStyle = PAL.structure;
+    ctx.fillStyle = P.structure;
     ctx.fill();
-    ctx.strokeStyle = PAL.seam;
+    ctx.strokeStyle = P.seam;
     ctx.lineWidth = 1.8;
     ctx.stroke();
     circlePath(ctx, rx - 1.1, ry - 1.1, 1.5);
-    ctx.fillStyle = rgba(PAL.goldHot, 0.9);
+    ctx.fillStyle = rgba(P.goldHot, 0.9);
     ctx.fill();
   }
 
@@ -580,11 +633,11 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.fillStyle = fieldGrad;
   circlePath(ctx, 0, 0, R_FIELD);
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 7;
   ctx.stroke();
   circlePath(ctx, 0, 0, R_FIELD - 4.2);
-  ctx.strokeStyle = rgba(PAL.highlight, 0.22);
+  ctx.strokeStyle = rgba(P.highlight, 0.22);
   ctx.lineWidth = 2;
   ctx.stroke();
   // 内场边缘 48 格刻度 + 天蓝细环
@@ -595,17 +648,17 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * from, Math.sin(a) * from);
     ctx.lineTo(Math.cos(a) * (R_FIELD - 1.8), Math.sin(a) * (R_FIELD - 1.8));
-    ctx.strokeStyle = rgba(long ? PAL.goldLight : PAL.gold, (long ? 0.68 : 0.36) * (0.65 + 0.35 * glow));
+    ctx.strokeStyle = rgba(long ? P.goldLight : P.gold, (long ? 0.68 : 0.36) * (0.65 + 0.35 * glow));
     ctx.lineWidth = long ? 1.8 : 1.2;
     ctx.stroke();
   }
   circlePath(ctx, 0, 0, R_FIELD - 11.5);
-  ctx.strokeStyle = rgba(PAL.cyan, 0.34 * glow);
+  ctx.strokeStyle = rgba(P.cyan, 0.34 * glow);
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   // 4. 机械月桂（左右各 11 片，自下向上环抱）
-  const leafCount = VICTORY_ART_EMBLEM.leafCountPerSide;
+  const leafCount = S.leafCountPerSide;
   const leafLen = 27;
   const leafHalfW = 6.4;
   for (const side of ['left', 'right'] as const) {
@@ -621,7 +674,7 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
       ctx.translate(px, py);
       ctx.rotate(tangentAngle);
       // 叶片沿轨道切线方向居中：paintLaurelLeaf 的局部 +X 即叶尖方向
-      paintLaurelLeaf(ctx, leafLen, leafHalfW);
+      paintLaurelLeaf(ctx, leafLen, leafHalfW, P);
       ctx.restore();
     }
   }
@@ -631,28 +684,28 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.save();
   ctx.translate(0, topY);
   octagonPath(ctx, 24);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 4;
   ctx.stroke();
   octagonPath(ctx, 19.5);
-  ctx.strokeStyle = PAL.gold;
+  ctx.strokeStyle = P.gold;
   ctx.lineWidth = 2.2;
   ctx.stroke();
   const starGrad = ctx.createLinearGradient(0, -17, 0, 17);
-  starGrad.addColorStop(0, PAL.goldHot);
-  starGrad.addColorStop(0.45, PAL.goldLight);
-  starGrad.addColorStop(0.8, PAL.gold);
-  starGrad.addColorStop(1, PAL.goldShade);
+  starGrad.addColorStop(0, P.goldHot);
+  starGrad.addColorStop(0.45, P.goldLight);
+  starGrad.addColorStop(0.8, P.gold);
+  starGrad.addColorStop(1, P.goldShade);
   starPath(ctx, 0, 0, 17.5, 7.4, 5);
   ctx.fillStyle = starGrad;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 2.4;
   ctx.stroke();
   circlePath(ctx, -1.6, -1.8, 2.2);
-  ctx.fillStyle = rgba(PAL.fireWhite, 0.92);
+  ctx.fillStyle = rgba(P.fireWhite, 0.92);
   ctx.fill();
   ctx.restore();
 
@@ -661,30 +714,30 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.save();
   ctx.translate(0, bottomY);
   const gemGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, 28);
-  gemGlow.addColorStop(0, rgba(PAL.emeraldLight, 0.5 * glow));
-  gemGlow.addColorStop(0.55, rgba(PAL.emerald, 0.24 * glow));
-  gemGlow.addColorStop(1, rgba(PAL.emerald, 0));
+  gemGlow.addColorStop(0, rgba(P.emeraldLight, 0.5 * glow));
+  gemGlow.addColorStop(0.55, rgba(P.emerald, 0.24 * glow));
+  gemGlow.addColorStop(1, rgba(P.emerald, 0));
   ctx.fillStyle = gemGlow;
   circlePath(ctx, 0, 0, 28);
   ctx.fill();
   octagonPath(ctx, 18);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 3.4;
   ctx.stroke();
   const gemGrad = ctx.createLinearGradient(0, -10, 0, 10);
-  gemGrad.addColorStop(0, PAL.emeraldLight);
-  gemGrad.addColorStop(0.5, PAL.emerald);
-  gemGrad.addColorStop(1, PAL.emeraldDeep);
+  gemGrad.addColorStop(0, P.emeraldLight);
+  gemGrad.addColorStop(0.5, P.emerald);
+  gemGrad.addColorStop(1, P.emeraldDeep);
   diamondPath(ctx, 0, 0, 9.4, 10.4);
   ctx.fillStyle = gemGrad;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 2;
   ctx.stroke();
   circlePath(ctx, -2.4, -3.2, 2);
-  ctx.fillStyle = rgba(PAL.fireWhite, 0.9);
+  ctx.fillStyle = rgba(P.fireWhite, 0.9);
   ctx.fill();
   ctx.restore();
 
@@ -697,19 +750,19 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.fillStyle = discGrad;
   circlePath(ctx, 0, 0, R_DISC);
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 6.5;
   ctx.stroke();
   circlePath(ctx, 0, 0, R_DISC - 4);
-  ctx.strokeStyle = rgba(PAL.highlight, 0.2);
+  ctx.strokeStyle = rgba(P.highlight, 0.2);
   ctx.lineWidth = 2.2;
   ctx.stroke();
   circlePath(ctx, 0, 0, R_DISC - 13);
-  ctx.strokeStyle = rgba(PAL.gold, 0.46);
+  ctx.strokeStyle = rgba(P.gold, 0.46);
   ctx.lineWidth = 1.6;
   ctx.stroke();
   circlePath(ctx, 0, 0, R_DISC - 29);
-  ctx.strokeStyle = rgba(PAL.cyan, 0.2 * glow);
+  ctx.strokeStyle = rgba(P.cyan, 0.2 * glow);
   ctx.lineWidth = 1.2;
   ctx.stroke();
   // 圆盘内 24 刻度
@@ -720,7 +773,7 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * from, Math.sin(a) * from);
     ctx.lineTo(Math.cos(a) * (R_DISC - 13), Math.sin(a) * (R_DISC - 13));
-    ctx.strokeStyle = rgba(PAL.goldLight, long ? 0.5 : 0.28);
+    ctx.strokeStyle = rgba(P.goldLight, long ? 0.5 : 0.28);
     ctx.lineWidth = long ? 1.7 : 1.1;
     ctx.stroke();
   }
@@ -742,8 +795,8 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     [50, -112],
     [0, -44],
   ];
-  const hw = VICTORY_ART_EMBLEM.chevronHalfWidth;
-  const hh = VICTORY_ART_EMBLEM.chevronHalfHeight;
+  const hw = S.chevronHalfWidth;
+  const hh = S.chevronHalfHeight;
   ctx.save();
   ctx.scale(hw / 84, hh / 78);
 
@@ -751,20 +804,20 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.save();
   ctx.translate(0, 5);
   polygonPath(ctx, mainV);
-  ctx.fillStyle = rgba(PAL.seam, 0.62);
+  ctx.fillStyle = rgba(P.seam, 0.62);
   ctx.fill();
   ctx.restore();
 
   const mainGrad = ctx.createLinearGradient(0, -70, 0, 78);
-  mainGrad.addColorStop(0, PAL.goldLight);
-  mainGrad.addColorStop(0.24, PAL.gold);
-  mainGrad.addColorStop(0.58, PAL.gold);
-  mainGrad.addColorStop(0.86, PAL.goldShade);
-  mainGrad.addColorStop(1, PAL.goldDeep);
+  mainGrad.addColorStop(0, P.goldLight);
+  mainGrad.addColorStop(0.24, P.gold);
+  mainGrad.addColorStop(0.58, P.gold);
+  mainGrad.addColorStop(0.86, P.goldShade);
+  mainGrad.addColorStop(1, P.goldDeep);
   polygonPath(ctx, mainV);
   ctx.fillStyle = mainGrad;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 7;
   ctx.stroke();
   // 主 V 倒角高光（内沿 + 顶沿）
@@ -772,7 +825,7 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.moveTo(-56, -64);
   ctx.lineTo(0, 21);
   ctx.lineTo(56, -64);
-  ctx.strokeStyle = rgba(PAL.goldHot, 0.62);
+  ctx.strokeStyle = rgba(P.goldHot, 0.62);
   ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.beginPath();
@@ -780,7 +833,7 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.lineTo(-60, -61);
   ctx.moveTo(79, -51);
   ctx.lineTo(60, -61);
-  ctx.strokeStyle = rgba(PAL.fireWhite, 0.72);
+  ctx.strokeStyle = rgba(P.fireWhite, 0.72);
   ctx.lineWidth = 2.2;
   ctx.stroke();
 
@@ -788,58 +841,58 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
   ctx.save();
   ctx.translate(0, 4);
   polygonPath(ctx, smallV);
-  ctx.fillStyle = rgba(PAL.seam, 0.55);
+  ctx.fillStyle = rgba(P.seam, 0.55);
   ctx.fill();
   ctx.restore();
   const smallGrad = ctx.createLinearGradient(0, -123, 0, -44);
-  smallGrad.addColorStop(0, PAL.fireWhite);
-  smallGrad.addColorStop(0.28, PAL.goldLight);
-  smallGrad.addColorStop(0.62, PAL.gold);
-  smallGrad.addColorStop(1, PAL.goldShade);
+  smallGrad.addColorStop(0, P.fireWhite);
+  smallGrad.addColorStop(0.28, P.goldLight);
+  smallGrad.addColorStop(0.62, P.gold);
+  smallGrad.addColorStop(1, P.goldShade);
   polygonPath(ctx, smallV);
   ctx.fillStyle = smallGrad;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 5.4;
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(-30, -117);
   ctx.lineTo(0, -79);
   ctx.lineTo(30, -117);
-  ctx.strokeStyle = rgba(PAL.fireWhite, 0.82);
+  ctx.strokeStyle = rgba(P.fireWhite, 0.82);
   ctx.lineWidth = 2;
   ctx.stroke();
 
   // 主 V 上的翠绿核心宝石
   const gemGlow2 = ctx.createRadialGradient(0, 44, 2, 0, 44, 30);
-  gemGlow2.addColorStop(0, rgba(PAL.emeraldLight, 0.5 * glow));
-  gemGlow2.addColorStop(0.6, rgba(PAL.emerald, 0.2 * glow));
-  gemGlow2.addColorStop(1, rgba(PAL.emerald, 0));
+  gemGlow2.addColorStop(0, rgba(P.emeraldLight, 0.5 * glow));
+  gemGlow2.addColorStop(0.6, rgba(P.emerald, 0.2 * glow));
+  gemGlow2.addColorStop(1, rgba(P.emerald, 0));
   ctx.fillStyle = gemGlow2;
   circlePath(ctx, 0, 44, 30);
   ctx.fill();
   circlePath(ctx, 0, 44, 15.5);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 3;
   ctx.stroke();
   circlePath(ctx, 0, 44, 13.4);
-  ctx.strokeStyle = rgba(PAL.gold, 0.85);
+  ctx.strokeStyle = rgba(P.gold, 0.85);
   ctx.lineWidth = 1.6;
   ctx.stroke();
   const gemGrad2 = ctx.createLinearGradient(0, 33, 0, 55);
-  gemGrad2.addColorStop(0, PAL.emeraldLight);
-  gemGrad2.addColorStop(0.5, PAL.emerald);
-  gemGrad2.addColorStop(1, PAL.emeraldDeep);
+  gemGrad2.addColorStop(0, P.emeraldLight);
+  gemGrad2.addColorStop(0.5, P.emerald);
+  gemGrad2.addColorStop(1, P.emeraldDeep);
   diamondPath(ctx, 0, 44, 9.4, 10.4);
   ctx.fillStyle = gemGrad2;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 2;
   ctx.stroke();
   circlePath(ctx, -2.4, 40.6, 2);
-  ctx.fillStyle = rgba(PAL.fireWhite, 0.92);
+  ctx.fillStyle = rgba(P.fireWhite, 0.92);
   ctx.fill();
 
   ctx.restore();
@@ -852,9 +905,9 @@ export function paintVictoryEmblem(ctx: CanvasRenderingContext2D, options: Victo
     [94, 108, 6],
   ] as const) {
     sparklePath(ctx, sx, sy, sr);
-    ctx.fillStyle = rgba(PAL.goldLight, 0.82);
+    ctx.fillStyle = rgba(P.goldLight, 0.82);
     ctx.fill();
-    ctx.strokeStyle = rgba(PAL.seam, 0.55);
+    ctx.strokeStyle = rgba(P.seam, 0.55);
     ctx.lineWidth = 1.2;
     ctx.stroke();
   }
@@ -877,6 +930,23 @@ export function renderVictoryEmblemCanvas(pixelSize = VICTORY_ART_EMBLEM.texture
   return canvas;
 }
 
+/** 渲染透明底平局徽记画布（默认 512 × 512，琥珀八角环 + 钢蓝宝石） */
+export function renderDrawEmblemCanvas(pixelSize = DRAW_ART_EMBLEM.textureSize): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = pixelSize;
+  canvas.height = pixelSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建 2D Canvas 上下文');
+  paintVictoryEmblem(ctx, {
+    centerX: pixelSize / 2,
+    centerY: pixelSize / 2,
+    scale: pixelSize / DRAW_ART_EMBLEM.textureSize,
+    tone: DRAW_TONE,
+    spec: DRAW_ART_EMBLEM,
+  });
+  return canvas;
+}
+
 /* ───────────────────────── 胜利绶带 1024 × 320 ───────────────────────── */
 
 export interface VictoryBannerPaintOptions {
@@ -888,6 +958,10 @@ export interface VictoryBannerPaintOptions {
   alpha?: number;
   /** 金属高光倍率 0–1（默认 1） */
   shine?: number;
+  /** 变体色调；缺省为胜利金 / 天蓝 */
+  tone?: FinalePalette;
+  /** 规格常量；缺省 VICTORY_ART_BANNER */
+  spec?: typeof VICTORY_ART_BANNER;
 }
 
 /**
@@ -895,19 +969,21 @@ export interface VictoryBannerPaintOptions {
  * 左右金色燕尾绶带 + 切角深蓝主面板 + 双层金边 + 顶部金星徽章 + VICTORY 金属大字。
  */
 export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: VictoryBannerPaintOptions = {}): void {
+  const P = options.tone ?? PAL;
+  const S = options.spec ?? VICTORY_ART_BANNER;
   const scale = options.scale ?? 1;
-  const cx = options.centerX ?? VICTORY_ART_BANNER.anchor.x;
-  const cy = options.centerY ?? VICTORY_ART_BANNER.anchor.y;
+  const cx = options.centerX ?? S.anchor.x;
+  const cy = options.centerY ?? S.anchor.y;
   const alpha = clamp01(options.alpha ?? 1);
   const shine = clamp01(options.shine ?? 1);
   if (alpha <= 0) return;
 
-  const plateHalfW = VICTORY_ART_BANNER.plateHalfWidth;
-  const plateHalfH = VICTORY_ART_BANNER.plateHalfHeight;
-  const plateCut = VICTORY_ART_BANNER.plateCut;
-  const tailReach = VICTORY_ART_BANNER.tailReach;
-  const tailHalfH = VICTORY_ART_BANNER.tailHalfHeight;
-  const tailNotch = VICTORY_ART_BANNER.tailNotch;
+  const plateHalfW = S.plateHalfWidth;
+  const plateHalfH = S.plateHalfHeight;
+  const plateCut = S.plateCut;
+  const tailReach = S.tailReach;
+  const tailHalfH = S.tailHalfHeight;
+  const tailNotch = S.tailNotch;
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -933,15 +1009,15 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
     ctx.save();
     ctx.translate(0, 6);
     polygonPath(ctx, tail);
-    ctx.fillStyle = rgba(PAL.seam, 0.5);
+    ctx.fillStyle = rgba(P.seam, 0.5);
     ctx.fill();
     ctx.restore();
 
     const tailGrad = ctx.createLinearGradient(0, -tailHalfH, 0, tailHalfH);
-    tailGrad.addColorStop(0, PAL.goldLight);
-    tailGrad.addColorStop(0.28, PAL.gold);
-    tailGrad.addColorStop(0.72, PAL.gold);
-    tailGrad.addColorStop(1, PAL.goldShade);
+    tailGrad.addColorStop(0, P.goldLight);
+    tailGrad.addColorStop(0.28, P.gold);
+    tailGrad.addColorStop(0.72, P.gold);
+    tailGrad.addColorStop(1, P.goldShade);
     polygonPath(ctx, tail);
     ctx.fillStyle = tailGrad;
     ctx.fill();
@@ -954,13 +1030,13 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(-plateHalfW, -tailHalfH + 7);
     ctx.lineTo(-tailReach + 6, -tailHalfH + 7);
-    ctx.strokeStyle = rgba(PAL.goldHot, 0.78 * shine);
+    ctx.strokeStyle = rgba(P.goldHot, 0.78 * shine);
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-plateHalfW, tailHalfH - 8);
     ctx.lineTo(-tailReach + 6, tailHalfH - 8);
-    ctx.strokeStyle = rgba(PAL.goldDeep, 0.6);
+    ctx.strokeStyle = rgba(P.goldDeep, 0.6);
     ctx.lineWidth = 4;
     ctx.stroke();
     // 两道深蓝 V 形识别纹
@@ -972,14 +1048,14 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
       ctx.moveTo(x0, -48);
       ctx.lineTo(x1, 0);
       ctx.lineTo(x0, 48);
-      ctx.strokeStyle = rgba(PAL.structure, a);
+      ctx.strokeStyle = rgba(P.structure, a);
       ctx.lineWidth = width;
       ctx.lineCap = 'butt';
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(x0 + 1, -44);
       ctx.lineTo(x1 + 1, 0);
-      ctx.strokeStyle = rgba(PAL.cyan, 0.5);
+      ctx.strokeStyle = rgba(P.cyan, 0.5);
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
@@ -987,13 +1063,13 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(-plateHalfW + 8, -tailHalfH);
     ctx.lineTo(-plateHalfW + 8, tailHalfH);
-    ctx.strokeStyle = rgba(PAL.goldDeep, 0.55);
+    ctx.strokeStyle = rgba(P.goldDeep, 0.55);
     ctx.lineWidth = 5;
     ctx.stroke();
     ctx.restore();
 
     polygonPath(ctx, tail);
-    ctx.strokeStyle = PAL.seam;
+    ctx.strokeStyle = P.seam;
     ctx.lineWidth = 7;
     ctx.stroke();
     ctx.restore();
@@ -1006,7 +1082,7 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 8;
   chamferBoxPath(ctx, 0, 0, plateHalfW, plateHalfH, plateCut);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
   ctx.restore();
 
@@ -1023,7 +1099,7 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   chamferBoxPath(ctx, 0, 0, plateHalfW, plateHalfH, plateCut);
   ctx.clip();
   // 细网格
-  ctx.strokeStyle = rgba(PAL.cyan, 0.055);
+  ctx.strokeStyle = rgba(P.cyan, 0.055);
   ctx.lineWidth = 1;
   for (let x = -plateHalfW + 26; x <= plateHalfW - 26; x += 26) {
     ctx.beginPath();
@@ -1042,9 +1118,9 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   ctx.translate(0, -4);
   ctx.scale(1, 0.44);
   const warm = ctx.createRadialGradient(0, 0, 10, 0, 0, 330);
-  warm.addColorStop(0, rgba(PAL.gold, 0.2 * shine));
-  warm.addColorStop(0.55, rgba(PAL.gold, 0.06 * shine));
-  warm.addColorStop(1, rgba(PAL.gold, 0));
+  warm.addColorStop(0, rgba(P.gold, 0.2 * shine));
+  warm.addColorStop(0.55, rgba(P.gold, 0.06 * shine));
+  warm.addColorStop(1, rgba(P.gold, 0));
   ctx.fillStyle = warm;
   circlePath(ctx, 0, 0, 330);
   ctx.fill();
@@ -1052,7 +1128,7 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   // 斜向拉丝高光
   ctx.save();
   ctx.globalAlpha *= 0.1 * shine;
-  ctx.strokeStyle = PAL.highlight;
+  ctx.strokeStyle = P.highlight;
   ctx.lineWidth = 18;
   for (const off of [-180, -40, 120]) {
     ctx.beginPath();
@@ -1065,19 +1141,19 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
 
   // 边框
   chamferBoxPath(ctx, 0, 0, plateHalfW, plateHalfH, plateCut);
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 10;
   ctx.stroke();
   chamferBoxPath(ctx, 0, 0, plateHalfW - 11, plateHalfH - 11, plateCut - 3);
-  ctx.strokeStyle = PAL.gold;
+  ctx.strokeStyle = P.gold;
   ctx.lineWidth = 3.2;
   ctx.stroke();
   chamferBoxPath(ctx, 0, 0, plateHalfW - 12.6, plateHalfH - 12.6, plateCut - 4);
-  ctx.strokeStyle = rgba(PAL.goldHot, 0.45 * shine);
+  ctx.strokeStyle = rgba(P.goldHot, 0.45 * shine);
   ctx.lineWidth = 1.1;
   ctx.stroke();
   chamferBoxPath(ctx, 0, 0, plateHalfW - 20, plateHalfH - 20, plateCut - 7);
-  ctx.strokeStyle = rgba(PAL.cyan, 0.3);
+  ctx.strokeStyle = rgba(P.cyan, 0.3);
   ctx.lineWidth = 1.3;
   ctx.stroke();
   // 四角铆钉
@@ -1086,22 +1162,22 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
       const rx = sx * (plateHalfW - 31);
       const ry = sy * (plateHalfH - 28);
       circlePath(ctx, rx, ry, 4.2);
-      ctx.fillStyle = PAL.gold;
+      ctx.fillStyle = P.gold;
       ctx.fill();
-      ctx.strokeStyle = PAL.seam;
+      ctx.strokeStyle = P.seam;
       ctx.lineWidth = 1.6;
       ctx.stroke();
       circlePath(ctx, rx - 1.1, ry - 1.1, 1.3);
-      ctx.fillStyle = rgba(PAL.fireWhite, 0.9);
+      ctx.fillStyle = rgba(P.fireWhite, 0.9);
       ctx.fill();
     }
   }
 
   // 3. 顶部微标
-  const microText = VICTORY_ART_BANNER.micro;
+  const microText = S.micro;
   ctx.font = '600 13px Consolas, "Cascadia Code", "Courier New", monospace';
   const microW = spacedWidth(ctx, microText, 5);
-  ctx.fillStyle = rgba(PAL.goldLight, 0.9);
+  ctx.fillStyle = rgba(P.goldLight, 0.9);
   spacedText(ctx, microText, 0, -62, 5, 'fill');
   const microLineIn = microW / 2 + 16;
   const microLineOut = microW / 2 + 86;
@@ -1109,37 +1185,37 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
     ctx.beginPath();
     ctx.moveTo(dir * microLineIn, -66);
     ctx.lineTo(dir * microLineOut, -66);
-    ctx.strokeStyle = rgba(PAL.gold, 0.55);
+    ctx.strokeStyle = rgba(P.gold, 0.55);
     ctx.lineWidth = 1.4;
     ctx.stroke();
     diamondPath(ctx, dir * (microLineOut + 7), -66, 3.6);
-    ctx.fillStyle = PAL.gold;
+    ctx.fillStyle = P.gold;
     ctx.fill();
   }
 
   // 4. VICTORY 金属大字
   ctx.font = '900 102px "Bahnschrift", "Segoe UI", "Arial Black", sans-serif';
-  const titleText = VICTORY_ART_BANNER.title;
+  const titleText = S.title;
   const titleTracking = 12;
   // 投影
   ctx.save();
   ctx.translate(0, 5);
-  ctx.fillStyle = rgba(PAL.seam, 0.8);
+  ctx.fillStyle = rgba(P.seam, 0.8);
   spacedText(ctx, titleText, 0, 38, titleTracking, 'fill');
   ctx.restore();
   // 深缝描边
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 9;
   ctx.lineJoin = 'round';
   spacedText(ctx, titleText, 0, 38, titleTracking, 'stroke');
   // 金属渐变填充
   const titleGrad = ctx.createLinearGradient(0, -38, 0, 44);
-  titleGrad.addColorStop(0, PAL.fireWhite);
-  titleGrad.addColorStop(0.2, PAL.goldHot);
-  titleGrad.addColorStop(0.44, PAL.goldLight);
-  titleGrad.addColorStop(0.68, PAL.gold);
-  titleGrad.addColorStop(0.88, PAL.goldShade);
-  titleGrad.addColorStop(1, PAL.goldDeep);
+  titleGrad.addColorStop(0, P.fireWhite);
+  titleGrad.addColorStop(0.2, P.goldHot);
+  titleGrad.addColorStop(0.44, P.goldLight);
+  titleGrad.addColorStop(0.68, P.gold);
+  titleGrad.addColorStop(0.88, P.goldShade);
+  titleGrad.addColorStop(1, P.goldDeep);
   ctx.fillStyle = titleGrad;
   spacedText(ctx, titleText, 0, 38, titleTracking, 'fill');
   // 顶部高光细线（裁切在字形内重绘一层更亮的上半渐变）
@@ -1148,14 +1224,14 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   ctx.rect(-360, -50, 720, 34);
   ctx.clip();
   const glint = ctx.createLinearGradient(0, -42, 0, -14);
-  glint.addColorStop(0, rgba(PAL.fireWhite, 0.85 * shine));
-  glint.addColorStop(1, rgba(PAL.fireWhite, 0));
+  glint.addColorStop(0, rgba(P.fireWhite, 0.85 * shine));
+  glint.addColorStop(1, rgba(P.fireWhite, 0));
   ctx.fillStyle = glint;
   spacedText(ctx, titleText, 0, 38, titleTracking, 'fill');
   ctx.restore();
 
   // 5. 分隔线与副标
-  const subText = VICTORY_ART_BANNER.subtitle;
+  const subText = S.subtitle;
   ctx.font = '700 21px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';
   const subTracking = 4;
   const subW = spacedWidth(ctx, subText, subTracking);
@@ -1165,18 +1241,18 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   ctx.lineTo(-subW / 2 - 142, 54);
   ctx.moveTo(subW / 2 + 36, 54);
   ctx.lineTo(subW / 2 + 142, 54);
-  ctx.strokeStyle = rgba(PAL.gold, 0.52);
+  ctx.strokeStyle = rgba(P.gold, 0.52);
   ctx.lineWidth = 1.4;
   ctx.stroke();
   for (const dir of [-1, 1] as const) {
     diamondPath(ctx, dir * (subW / 2 + 22), 80, 4.6);
-    ctx.fillStyle = PAL.emerald;
+    ctx.fillStyle = P.emerald;
     ctx.fill();
-    ctx.strokeStyle = PAL.seam;
+    ctx.strokeStyle = P.seam;
     ctx.lineWidth = 1.4;
     ctx.stroke();
   }
-  ctx.fillStyle = PAL.cyanLight;
+  ctx.fillStyle = P.cyanLight;
   spacedText(ctx, subText, 0, 87, subTracking, 'fill');
 
   // 6. 顶部金星徽章（压住面板上沿）
@@ -1184,32 +1260,32 @@ export function paintVictoryBanner(ctx: CanvasRenderingContext2D, options: Victo
   ctx.translate(0, -plateHalfH);
   // 暗色八角底座
   octagonPath(ctx, 28);
-  ctx.fillStyle = PAL.structure;
+  ctx.fillStyle = P.structure;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 5;
   ctx.stroke();
   octagonPath(ctx, 23.5);
-  ctx.strokeStyle = PAL.gold;
+  ctx.strokeStyle = P.gold;
   ctx.lineWidth = 2.6;
   ctx.stroke();
   octagonPath(ctx, 20.5);
-  ctx.strokeStyle = rgba(PAL.goldHot, 0.6 * shine);
+  ctx.strokeStyle = rgba(P.goldHot, 0.6 * shine);
   ctx.lineWidth = 1.1;
   ctx.stroke();
   const badgeStar = ctx.createLinearGradient(0, -17, 0, 17);
-  badgeStar.addColorStop(0, PAL.fireWhite);
-  badgeStar.addColorStop(0.3, PAL.goldLight);
-  badgeStar.addColorStop(0.7, PAL.gold);
-  badgeStar.addColorStop(1, PAL.goldShade);
+  badgeStar.addColorStop(0, P.fireWhite);
+  badgeStar.addColorStop(0.3, P.goldLight);
+  badgeStar.addColorStop(0.7, P.gold);
+  badgeStar.addColorStop(1, P.goldShade);
   starPath(ctx, 0, 0, 17, 7.2, 5);
   ctx.fillStyle = badgeStar;
   ctx.fill();
-  ctx.strokeStyle = PAL.seam;
+  ctx.strokeStyle = P.seam;
   ctx.lineWidth = 2.6;
   ctx.stroke();
   circlePath(ctx, -1.6, -1.8, 2.1);
-  ctx.fillStyle = rgba(PAL.fireWhite, 0.92);
+  ctx.fillStyle = rgba(P.fireWhite, 0.92);
   ctx.fill();
   ctx.restore();
 
@@ -1227,6 +1303,23 @@ export function renderVictoryBannerCanvas(scale = 1): HTMLCanvasElement {
     centerX: canvas.width / 2,
     centerY: canvas.height / 2,
     scale: canvas.width / VICTORY_ART_BANNER.textureWidth,
+  });
+  return canvas;
+}
+
+/** 渲染透明底平局绶带画布（默认 1024 × 320，DRAW 金属大字 + 平局副标） */
+export function renderDrawBannerCanvas(scale = 1): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(DRAW_ART_BANNER.textureWidth * scale);
+  canvas.height = Math.round(DRAW_ART_BANNER.textureHeight * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建 2D Canvas 上下文');
+  paintVictoryBanner(ctx, {
+    centerX: canvas.width / 2,
+    centerY: canvas.height / 2,
+    scale: canvas.width / DRAW_ART_BANNER.textureWidth,
+    tone: DRAW_TONE,
+    spec: DRAW_ART_BANNER,
   });
   return canvas;
 }

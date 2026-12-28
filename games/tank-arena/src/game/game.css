@@ -229,3 +229,251 @@ body.ta-cursor-hidden * {
   border-radius: 999px;
   pointer-events: none;
 }
+/* ── 对局内 ESC 设置浮层 ── */
+.game-settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: rgba(2, 8, 17, 0.74);
+  backdrop-filter: blur(9px);
+}
+
+.game-settings-overlay[hidden] {
+  display: none;
+}
+
+.game-settings-panel {
+  width: min(520px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(13, 24, 43, 0.98), rgba(5, 12, 24, 0.98));
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(34, 211, 238, 0.06) inset;
+}
+
+.gs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid rgba(125, 211, 252, 0.14);
+}
+
+.gs-kicker {
+  margin-bottom: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: rgba(34, 211, 238, 0.72);
+}
+
+.gs-header h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+  color: #e0f2fe;
+}
+
+.gs-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 9px;
+  background: rgba(15, 30, 52, 0.8);
+  color: #94a3b8;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gs-close:hover {
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #e0f2fe;
+}
+
+.gs-body {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+}
+
+.gs-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  background: rgba(4, 12, 24, 0.52);
+  font-size: 13px;
+  color: #8da3bd;
+}
+
+.gs-meta strong {
+  color: #dbeafe;
+  font-weight: 600;
+}
+
+.gs-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  background: rgba(4, 12, 24, 0.52);
+  color: #dbeafe;
+  cursor: pointer;
+}
+
+.gs-toggle span {
+  display: grid;
+  gap: 3px;
+}
+
+.gs-toggle b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gs-toggle small {
+  color: #7f94ad;
+  font-size: 11px;
+}
+
+.gs-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #22d3ee;
+}
+
+.gs-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(251, 191, 36, 0.65);
+  border-radius: 0 8px 8px 0;
+  background: rgba(251, 191, 36, 0.06);
+  color: #b9cbe4;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.gs-note b {
+  color: #fde68a;
+}
+
+.gs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 24px 22px;
+}
+
+.gs-btn {
+  min-width: 128px;
+  padding: 10px 16px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 10px;
+  background: rgba(15, 30, 52, 0.84);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gs-btn:hover {
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #f0f9ff;
+}
+
+.gs-btn-primary {
+  border-color: rgba(34, 211, 238, 0.55);
+  background: linear-gradient(180deg, rgba(8, 145, 178, 0.82), rgba(6, 95, 120, 0.82));
+  color: #ecfeff;
+}
+
+.gs-btn-danger {
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+}
+
+.gs-btn-danger:hover {
+  border-color: rgba(251, 113, 133, 0.8);
+  background: rgba(76, 5, 25, 0.5);
+}
+
+.game-ai-takeover-badge {
+  position: fixed;
+  top: 82px;
+  left: 50%;
+  z-index: 950;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  border-radius: 999px;
+  background: rgba(32, 23, 5, 0.82);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: #fde68a;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+/* 所有可用坦克耗尽后的观战栏 */
+.game-spectator-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 78px;
+  z-index: 940;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  padding: 7px 10px 7px 14px;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 999px;
+  background: rgba(5, 15, 28, 0.88);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  color: #dbeafe;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.game-spectator-bar[hidden] {
+  display: none !important;
+}
+
+.game-spectator-label {
+  color: #67e8f9;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.game-spectator-target {
+  color: #94a3b8;
+}
+
+.game-spectator-bar button {
+  padding: 4px 9px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  border-radius: 999px;
+  background: rgba(15, 40, 62, 0.8);
+  color: #cdeafd;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.game-spectator-bar button:hover {
+  border-color: rgba(125, 211, 252, 0.7);
+  color: #f0f9ff;
+}

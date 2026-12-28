@@ -128,14 +128,10 @@ export function applyArenaWheel(
   if (cam.wheelAccum !== 0 && Math.sign(deltaY) !== Math.sign(cam.wheelAccum)) cam.wheelAccum = 0;
   cam.wheelAccum = clamp(cam.wheelAccum + deltaY, -threshold * 4, threshold * 4);
 
-  let steps = 0;
-  let dir = 0;
-  while (Math.abs(cam.wheelAccum) >= threshold && steps < 4) {
-    dir = cam.wheelAccum < 0 ? 1 : -1;
-    cam.wheelAccum += dir * threshold;
-    steps += 1;
-  }
-  if (steps === 0) return false;
+  // 每次滚轮事件最多缩放一档：触控板惯性 / 大 delta 事件不能一下甩到最大或最小
+  if (Math.abs(cam.wheelAccum) < threshold) return false;
+  const dir = cam.wheelAccum < 0 ? 1 : -1;
+  cam.wheelAccum = 0;
 
   // 自动回全图途中再次滚轮：从当前实际倍率继续，避免目标倍率跳变
   if (cam.autoReturning) {
@@ -143,9 +139,7 @@ export function applyArenaWheel(
     cam.targetZoom = cam.zoom;
   }
   const factor = dir > 0 ? config.wheelStep : 1 / config.wheelStep;
-  for (let i = 0; i < steps; i += 1) {
-    cam.targetZoom = clamp(cam.targetZoom * factor, config.minZoom, config.maxZoom);
-  }
+  cam.targetZoom = clamp(cam.targetZoom * factor, config.minZoom, config.maxZoom);
   cam.wheelHold = config.wheelHold;
   cam.idleTime = 0;
   return true;

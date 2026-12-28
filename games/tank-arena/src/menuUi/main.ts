@@ -1,3 +1,4 @@
+/*! © @woaigemini · 坦克对战 · 署名与水印保留协议见 ATTRIBUTION.md */
 /**
  * 坦克对战 · 独立主菜单界面（menu.html）入口
  *
@@ -10,6 +11,7 @@
 import './menuUi.css';
 
 import { CHASSIS_MODELS, CHASSIS_ORDER, type ChassisId } from '../chassis/chassisModel';
+import { pickInitialGarageSlotId, rememberGarageSlotId } from '../garage/garageModel';
 import { paintChassis, paintTurretPlatform } from '../chassis/chassisTexture';
 import { getChassisSlotCount, SUB_TURRET_MASS_RATIO } from '../chassis/mount';
 import { MOBILITY_PROFILES } from '../chassis/mobility';
@@ -19,17 +21,49 @@ import { paintWeapon } from '../weapons/weaponTexture';
 import type { WeaponKind } from '../weapons/types';
 import { INFRARED_DETECTOR_SPEC, RADAR_DETECTOR_SPEC, type DetectorKind } from '../turret/detector';
 import { DETECTOR_ART_MODELS, paintDetector, paintDetectorOnPlatform } from '../detectorArt';
-import { MAP_CATALOG, type MapMeta } from '../maps';
+import { MAP_SUMMARIES, type MapSummary } from '../maps/summary';
 import { MINIMAP_ART_PALETTE, MINIMAP_SWEEP_ART } from '../minimapArt/minimapArtModel';
 import { createMinimapArtTextures, rgbaColor } from '../minimapArt/minimapArtTexture';
 import { MenuAudio, type MenuMusicId, type MenuSfxId } from './menuAudio';
+import { ATTRIBUTION, attributionConsoleLine } from '../attribution';
 import { initLoginArt } from './loginArt';
 import { initLoginScreen } from './loginScreen';
 import { LoadingScreen } from '../loading/loadingScreen';
 import { createAccountStore } from '../account/accountStore';
-import { bindEmbedEscape, exitToPlatform, isEmbedded, withEmbedParams } from '../platform/embed';
-import { BOT_TACTICS, type BotTacticId } from '../game/bot/tactics';
-import { TankOnlineLobby, normalizeTankCode, type OnlinePhase } from './onlineLobby';
+import { loadPlayerControls, savePlayerControls, type MobileAdaptationMode } from '../gameControls/playerControls';
+import { bindEmbedEscape, exitToPlatform, isEmbedded, notifyPlatformReady, withEmbedParams } from '../platform/embed';
+import { openBattleShell, shouldUseBattleShell } from './battleShell';
+import { registerGameServiceWorker, waitForGameServiceWorker } from '../platform/sw';
+import {
+  BOT_TACTICS,
+  findBotTactic,
+  registerBotTactic,
+  type BotTacticDef,
+  type BotTacticId,
+} from '../game/bot/tactics';
+import {
+  TACTIC_PROGRAM_LABEL,
+  createTacticProgramTemplate,
+  readTacticProgramFile,
+} from '../game/bot/programFile';
+import {
+  MAX_CUSTOM_TACTICS,
+  loadCustomTacticPrograms,
+  registerStoredCustomTactics,
+  saveCustomTacticProgram,
+} from '../game/bot/customStore';
+import { NEURAL_STYLES, isNeuralStyleId, type NeuralStyleDef, type NeuralStyleId } from '../game/bot/neural/styles';
+import { getNeuralStyleProgress, neuralWinRate } from '../game/bot/neural/store';
+import { normalizeTankCode } from './tankCode';
+import type { OnlinePhase, TankOnlineLobby } from './onlineLobby';
+import {
+  NICKNAME_RULES,
+  createNicknameStore,
+  normalizeNickname,
+  validateNickname,
+} from '../player/nickname';
+import { createCareerStore, winRatePercent } from '../player/careerStore';
+import { NICKNAME_ART_MODEL, paintNicknamePlate } from '../player/nicknameArt';
 import {
   ACTION_LABELS,
   ACTION_SHORT_LABELS,
@@ -78,12 +112,21 @@ function hexA(hex: string, alpha: number): string {
 
 /* ───────────────────────── 数据与状态 ───────────────────────── */
 
+/**
+ * 本地版（local.html）：只保留离线功能。
+ * 所有联机入口降级为「无法联机，需要联网」提示，且不加载联机模块。
+ */
+const LOCAL_MODE =
+  document.body.dataset.local === '1' || new URLSearchParams(location.search).get('local') === '1';
+
 type ScreenId = 'login' | 'home' | 'match' | 'bot' | 'garage' | 'settings';
 type MatchPhase = 'idle' | 'searching' | 'found' | 'ready';
 type BotDifficulty = 'easy' | 'normal' | 'hard' | 'nightmare';
 type QualityId = 'low' | 'medium' | 'high' | 'ultra';
 type FpsId = '60' | '120' | 'off';
 type SchemeKeysKind = 'hull-wasd' | 'hull-tracks' | 'turret-mouse' | 'turret-keys';
+/** 本地导入的作战程序 ID（TA-TACTIC/1 协议强制 custom- 前缀） */
+type CustomTacticId = `custom-${string}`;
 
 /** 控制方案选项（与 src/controlDebug/bindings.ts 的操作方案一一对应） */
 interface HullModeOption {
@@ -101,7 +144,13 @@ interface TurretModeOption {
   keysKind: SchemeKeysKind;
 }
 
-const PLAYER_NAME = '指挥官-07';
+/** 玩家昵称系统：默认读取本地昵称档案（未设置时使用默认昵称），登录后与账号显示名联动 */
+const nicknameStore = createNicknameStore();
+let playerNickname = nicknameStore.getNickname();
+
+function currentNickname(): string {
+  return playerNickname;
+}
 
 const DIFFICULTIES: ReadonlyArray<{
   id: BotDifficulty;
@@ -175,12 +224,12 @@ interface MenuState {
   opponentChassis: ChassisId;
   opponentLevel: number;
   opponentWinRate: number;
-  matchMap: MapMeta;
+  matchMap: MapSummary;
   botDifficulty: BotDifficulty;
   botMapBiome: string;
   botEnemies: number;
-  /** AI 作战程序；auto = 每场按难度 / 战场自动分配 */
-  botTactic: 'auto' | BotTacticId;
+  /** AI 作战程序；auto = 每场按难度 / 战场自动分配；custom-* = 本地导入程序 */
+  botTactic: 'auto' | BotTacticId | NeuralStyleId | 'neural-mixed' | CustomTacticId;
   botDeploying: boolean;
   volumes: { master: number; sfx: number; music: number };
   muted: boolean;
@@ -188,6 +237,8 @@ interface MenuState {
   fpsLimit: FpsId;
   showMarkers: boolean;
   cameraFollow: boolean;
+  autoAim: boolean;
+  mobileMode: MobileAdaptationMode;
   hullMode: HullControlMode;
   turretMode: TurretControlMode;
   bindings: KeyBindings;
@@ -198,9 +249,13 @@ interface MenuState {
   bindMessage: { text: string; tone: 'info' | 'ok' | 'warn' };
 }
 
-function mapMetaOf(biome: string): MapMeta {
-  return MAP_CATALOG.find((m) => m.biome === biome) ?? MAP_CATALOG[0];
+function mapMetaOf(biome: string): MapSummary {
+  return MAP_SUMMARIES.find((m) => m.biome === biome) ?? MAP_SUMMARIES[0];
 }
+
+const initialPlayerControls = loadPlayerControls();
+// 把清洗后的键位写回，避免旧方向键数据长期留在本地存档里
+savePlayerControls(initialPlayerControls);
 
 const state: MenuState = {
   screen: 'login',
@@ -227,15 +282,37 @@ const state: MenuState = {
   fpsLimit: 'off',
   showMarkers: true,
   cameraFollow: true,
-  hullMode: 'wasd',
-  turretMode: 'mouse',
-  bindings: createDefaultKeyBindings(),
-  mouseFireButton: 0,
+  autoAim: initialPlayerControls.autoAim,
+  mobileMode: initialPlayerControls.mobileMode,
+  hullMode: initialPlayerControls.hullMode,
+  turretMode: initialPlayerControls.turretMode,
+  bindings: initialPlayerControls.bindings,
+  mouseFireButton: initialPlayerControls.mouseFireButton,
   capturingAction: null,
   capturingMouseFire: false,
   prevSnapshot: null,
   bindMessage: { text: BIND_DEFAULT_MESSAGE, tone: 'info' },
 };
+
+/* ───────────────────────── 生涯数据（真实对局 + 本地记忆） ───────────────────────── */
+
+/** 玩家生涯档案仓库：按当前账号 UID 持久化（游客使用 guest 档） */
+const careerStore = createCareerStore();
+const careerStatEls = {
+  battles: $<HTMLElement>('mn-stat-battles'),
+  winrate: $<HTMLElement>('mn-stat-winrate'),
+  kills: $<HTMLElement>('mn-stat-kills'),
+  streak: $<HTMLElement>('mn-stat-streak'),
+};
+
+/** 主界面「生涯数据」栏：总场次 / 胜率 / 击毁 / 最高连胜全部取自真实对局存档 */
+function renderCareerStats(): void {
+  const stats = careerStore.loadCurrent();
+  careerStatEls.battles.textContent = String(stats.battles);
+  careerStatEls.winrate.textContent = `${winRatePercent(stats)}%`;
+  careerStatEls.kills.textContent = String(stats.kills);
+  careerStatEls.streak.textContent = String(stats.bestWinStreak);
+}
 
 /* ───────────────────────── 音频：五界面配乐 + 界面音效 ───────────────────────── */
 
@@ -364,7 +441,10 @@ function goScreen(id: ScreenId): void {
   if (id === 'bot') syncBotUI();
   if (id === 'garage') syncGarage();
   if (id === 'settings') syncSettingsUI();
-  if (id === 'home') syncLoadoutTexts();
+  if (id === 'home') {
+    syncLoadoutTexts();
+    renderCareerStats();
+  }
   // 切屏配乐：未解锁时只记录目标曲目，解锁后自动开播；已解锁时交叉淡入淡出
   audio.playMusic(SCREEN_MUSIC[id]);
 }
@@ -670,11 +750,14 @@ function battleLaunchUrl(biome: string, extra?: Readonly<Record<string, string>>
     weapon: state.weapon,
     detector: state.detector,
     map: biome,
+    nick: currentNickname(),
   });
   if (extra) {
     for (const [key, value] of Object.entries(extra)) params.set(key, value);
   }
-  // 每场战斗一个独立会话 ID：战斗页据此弹出车库选择；刷新页面沿用同一场锁定
+  // 出战车库在进入战场前已经选定；战斗页只在该车库内选择首台坦克
+  params.set('garage', activeGarageId);
+  // 每场战斗一个独立会话 ID：战斗页据此弹出首台坦克选择；刷新页面沿用同一场锁定
   params.set('battle', `battle-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`);
   // 有副炮位的底盘总是传入 weapon2：空字符串表示玩家明确选择空置，避免 beta 页面回填默认副武器
   if (hasSecondarySlot(state.chassis)) {
@@ -682,13 +765,60 @@ function battleLaunchUrl(biome: string, extra?: Readonly<Record<string, string>>
   }
   const from = new URLSearchParams(location.search).get('from');
   if (from) params.set('from', from);
+  // 本地版：战斗页继续携带 local=1，保持本地模式与返回入口
+  if (LOCAL_MODE) params.set('local', '1');
   return withEmbedParams(`./beta.html?${params.toString()}#battle`);
 }
 
 /** 进入战斗地图 */
 function enterBattle(biome: string, extra?: Readonly<Record<string, string>>): void {
-  window.location.href = battleLaunchUrl(biome, extra);
+  // 切战前主动停掉菜单配乐，避免与新战斗音乐叠加
+  audio.stopMusic(0.12);
+  const url = battleLaunchUrl(biome, extra);
+  // 手机竖屏：点击即全屏锁定横屏，用内嵌战斗壳避免跳转丢失用户手势
+  if (shouldUseBattleShell() && openBattleShell(url, { onClose: () => audio.playMusic(SCREEN_MUSIC[state.screen]) })) {
+    return;
+  }
+  window.location.href = url;
 }
+
+/** 空闲预取战斗页的脚本 / 样式；配合 Service Worker 缓存后，点击「进入战场」可近乎秒开 */
+let battlePrefetchStarted = false;
+function prefetchBattleAssets(): void {
+  if (battlePrefetchStarted) return;
+  battlePrefetchStarted = true;
+  const run = async (): Promise<void> => {
+    await waitForGameServiceWorker(6000);
+    try {
+      const betaUrl = new URL('./beta.html', window.location.href);
+      const response = await fetch(betaUrl.href, { credentials: 'same-origin' });
+      if (!response.ok) return;
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const urls = new Set<string>();
+      for (const el of doc.querySelectorAll('script[src], link[rel="stylesheet"][href], link[rel="modulepreload"][href]')) {
+        const attr = el.getAttribute('src') || el.getAttribute('href');
+        if (!attr || attr.startsWith('data:')) continue;
+        const url = new URL(attr, betaUrl);
+        if (url.origin === window.location.origin) urls.add(url.href);
+      }
+      for (const url of urls) fetch(url, { credentials: 'same-origin' }).catch(() => {});
+    } catch {
+      /* 预取失败不影响正常进入战斗 */
+    }
+  };
+  window.setTimeout(() => void run(), 1800);
+}
+
+// 菜单页卸载时停掉配乐并释放音频监听，避免与下一页面（战斗 / 平台）的音乐叠音
+window.addEventListener(
+  'pagehide',
+  () => {
+    audio.stopMusic(0.03);
+    audio.dispose();
+  },
+  { once: true },
+);
 
 /* ───────────────────────── 匹配对战 ───────────────────────── */
 
@@ -718,11 +848,40 @@ const onlineCopyCodeBtn = $<HTMLButtonElement>('mn-online-copy-code');
 const onlineCopyLinkBtn = $<HTMLButtonElement>('mn-online-copy-link');
 const onlineCancelBtn = $<HTMLButtonElement>('mn-online-cancel');
 
+/** 本地版联机页：不加载任何联机模块，只显示「需要联网」提示 */
+const localOfflinePanel = document.createElement('div');
+localOfflinePanel.className = 'mn-match-panel mn-local-offline';
+localOfflinePanel.hidden = true;
+localOfflinePanel.innerHTML = `
+  <div class="mn-match-icon" aria-hidden="true">
+    <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+      <rect x="12" y="21" width="24" height="18" rx="4" stroke="currentColor" stroke-width="2.2" />
+      <path d="M18 21v-5a6 6 0 0 1 12 0v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+      <circle cx="24" cy="29" r="2.4" fill="currentColor" />
+      <path d="M24 31.4v3.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+    </svg>
+  </div>
+  <h3>本地版无法联机</h3>
+  <p>当前是本地离线版本，只能进行人机对战。联机对战需要联网，请使用在线版。</p>
+  <p class="mn-online-status is-error">未连接公共信令 · 需要联网</p>
+  <div class="mn-btn-row">
+    <button type="button" class="mn-btn primary" id="mn-local-goto-bot">去玩人机对战</button>
+  </div>
+`;
+document.querySelector('.mn-match')?.appendChild(localOfflinePanel);
+localOfflinePanel.querySelector('#mn-local-goto-bot')?.addEventListener('click', () => goScreen('bot'));
+
 /** 联机大厅阶段：与旧的模拟匹配状态分开维护 */
 let onlinePhase: OnlinePhase = 'idle';
 
 
 function syncMatchUI(): void {
+  if (LOCAL_MODE) {
+    for (const panel of matchPanels) panel.hidden = true;
+    localOfflinePanel.hidden = false;
+    navMatchBadge.hidden = true;
+    return;
+  }
   const visiblePhase =
     onlinePhase === 'waiting' ? 'waiting' : state.matchPhase === 'ready' ? 'found' : state.matchPhase;
   for (const panel of matchPanels) panel.hidden = panel.dataset.phase !== visiblePhase;
@@ -733,7 +892,7 @@ function syncMatchUI(): void {
     const w = WEAPON_CATALOG[state.weapon];
     const d = DETECTOR_ART_MODELS[state.detector];
     const oc = CHASSIS_MODELS[state.opponentChassis];
-    matchPlayerName.textContent = PLAYER_NAME;
+    matchPlayerName.textContent = currentNickname();
     matchPlayerMeta.textContent = `Lv.12 · ${c.name} · ${w.name} · ${d.name}`;
     matchEnemyName.textContent = state.opponentName;
     matchEnemyMeta.textContent = `Lv.${state.opponentLevel} · ${oc.name} · 胜率 ${state.opponentWinRate}%`;
@@ -752,13 +911,13 @@ function syncMatchUI(): void {
 }
 
 function startMatch(): void {
-  void lobby.startQuickMatch();
+  void ensureLobby().then((instance) => instance?.startQuickMatch());
 }
 
 function cancelMatch(silent = false): void {
   state.matchElapsed = 0;
   state.matchCountdown = 0;
-  lobby.cancel(silent);
+  lobby?.cancel(silent);
 }
 
 function enterMatch(): void {
@@ -771,8 +930,7 @@ function enterMatch(): void {
 /* ───────────────────────── 联机大厅（P2P） ───────────────────────── */
 
 function currentOnlineNick(): string {
-  const label = document.getElementById('mn-player-name')?.textContent?.trim() || '';
-  return label && label !== '未登录' ? label : PLAYER_NAME;
+  return currentNickname();
 }
 
 function setOnlineStatus(text: string, tone: 'muted' | 'ok' | 'error' = 'muted'): void {
@@ -794,17 +952,28 @@ function makeTankSeed(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function launchOnlineBattle(code: string, role: 'host' | 'guest'): void {
+function launchOnlineBattle(code: string, role: 'host' | 'guest', opponentNick?: string): void {
   const params = new URLSearchParams({
     online: '1',
     code,
     role,
     seed: makeTankSeed(),
     map: 'desert',
+    nick: currentNickname(),
   });
+  const opp = normalizeNickname(opponentNick ?? '');
+  if (opp) {
+    params.set('opp', opp);
+    state.opponentName = opp;
+  }
   const from = new URLSearchParams(location.search).get('from');
   if (from) params.set('from', from);
-  window.location.href = withEmbedParams(`./beta.html?${params.toString()}`);
+  audio.stopMusic(0.12);
+  const url = withEmbedParams(`./beta.html?${params.toString()}`);
+  if (shouldUseBattleShell() && openBattleShell(url, { onClose: () => audio.playMusic(SCREEN_MUSIC[state.screen]) })) {
+    return;
+  }
+  window.location.href = url;
 }
 
 async function copyToClipboard(text: string, message: string): Promise<void> {
@@ -831,34 +1000,62 @@ async function copyToClipboard(text: string, message: string): Promise<void> {
   toast(ok ? message : '复制失败，请手动复制', ok ? 'ok' : 'warn');
 }
 
-const lobby = new TankOnlineLobby({
-  getNick: currentOnlineNick,
-  onPhaseChange: (phase) => {
-    onlinePhase = phase;
-    if (phase === 'searching') {
-      state.matchPhase = 'searching';
-      state.matchElapsed = 0;
-      state.matchCountdown = 0;
-      matchElapsedEl.textContent = '00:00';
-    } else if (phase === 'idle') {
-      state.matchPhase = 'idle';
-    }
-    syncMatchUI();
-  },
-  onStatus: setOnlineStatus,
-  onWaitStatus: setOnlineWaitStatus,
-  onRoomCode: (code) => {
-    onlineRoomCodeEl.textContent = code || '------';
-  },
-  onToast: toast,
-  onLaunch: launchOnlineBattle,
-});
+let lobby: TankOnlineLobby | null = null;
+let lobbyLoading: Promise<TankOnlineLobby | null> | null = null;
+
+/**
+ * 懒加载联机大厅：
+ * - 在线版首次点击联机入口时才加载 onlineLobby 与 Trystero 相关代码；
+ * - 本地版直接返回 null，并提示「无法联机，需要联网」。
+ */
+function ensureLobby(): Promise<TankOnlineLobby | null> {
+  if (LOCAL_MODE) {
+    toast('本地版无法联机 · 联机需要联网（请使用在线版）', 'warn');
+    return Promise.resolve(null);
+  }
+  if (lobby) return Promise.resolve(lobby);
+  if (!lobbyLoading) {
+    lobbyLoading = import('./onlineLobby')
+      .then(({ TankOnlineLobby: Ctor }) => {
+        lobby = new Ctor({
+          getNick: currentOnlineNick,
+          onPhaseChange: (phase) => {
+            onlinePhase = phase;
+            if (phase === 'searching') {
+              state.matchPhase = 'searching';
+              state.matchElapsed = 0;
+              state.matchCountdown = 0;
+              matchElapsedEl.textContent = '00:00';
+            } else if (phase === 'idle') {
+              state.matchPhase = 'idle';
+            }
+            syncMatchUI();
+          },
+          onStatus: setOnlineStatus,
+          onWaitStatus: setOnlineWaitStatus,
+          onRoomCode: (code) => {
+            onlineRoomCodeEl.textContent = code || '------';
+          },
+          onToast: toast,
+          onLaunch: launchOnlineBattle,
+        });
+        return lobby;
+      })
+      .catch((error) => {
+        lobbyLoading = null;
+        console.error('[menu] 联机模块加载失败', error);
+        toast('联机模块加载失败，请检查网络后重试', 'warn');
+        return null;
+      });
+  }
+  return lobbyLoading;
+}
 
 onlineJoinBtn.addEventListener('click', () => {
-  void lobby.joinRoom(onlineCodeInput.value);
+  void ensureLobby().then((instance) => instance?.joinRoom(onlineCodeInput.value));
 });
 onlineCreateBtn.addEventListener('click', () => {
-  void lobby.createRoom();
+  void ensureLobby().then((instance) => instance?.createRoom());
 });
 onlineCopyCodeBtn.addEventListener('click', () => {
   const code = onlineRoomCodeEl.textContent?.trim() || '';
@@ -866,7 +1063,8 @@ onlineCopyCodeBtn.addEventListener('click', () => {
 });
 onlineCopyLinkBtn.addEventListener('click', () => {
   const code = onlineRoomCodeEl.textContent?.trim() || '';
-  if (code && code !== '------') void copyToClipboard(lobby.inviteLinkForCode(code), '邀请链接已复制');
+  const instance = lobby;
+  if (code && code !== '------' && instance) void copyToClipboard(instance.inviteLinkForCode(code), '邀请链接已复制');
 });
 onlineCancelBtn.addEventListener('click', () => cancelMatch());
 onlineCodeInput.addEventListener('input', () => {
@@ -876,7 +1074,7 @@ onlineCodeInput.addEventListener('input', () => {
 });
 onlineCodeInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && normalizeTankCode(onlineCodeInput.value).length === 6) {
-    void lobby.joinRoom(onlineCodeInput.value);
+    void ensureLobby().then((instance) => instance?.joinRoom(onlineCodeInput.value));
   }
 });
 onlineJoinBtn.disabled = true;
@@ -901,9 +1099,100 @@ const botEnemyMeta = $<HTMLParagraphElement>('mn-bot-enemy-meta');
 const botMapName = $<HTMLElement>('mn-bot-map-name');
 const botMapSub = $<HTMLElement>('mn-bot-map-sub');
 const botBrief = $<HTMLDListElement>('mn-bot-brief');
+const botTacticImportBtn = $<HTMLButtonElement>('mn-bot-tactic-import');
+const botTacticTemplateBtn = $<HTMLButtonElement>('mn-bot-tactic-template');
+const botTacticFileInput = $<HTMLInputElement>('mn-bot-tactic-file');
+const botTacticImportHint = $<HTMLParagraphElement>('mn-bot-tactic-import-hint');
+
+type NeuralProgramId = NeuralStyleId | 'neural-mixed';
+
+function isNeuralProgramId(value: string): value is NeuralProgramId {
+  return value === 'neural-mixed' || isNeuralStyleId(value);
+}
+
+function neuralStyleOfProgram(value: string): NeuralStyleDef | null {
+  return isNeuralStyleId(value) ? NEURAL_STYLES.find((style) => style.id === value) ?? null : null;
+}
+
+function neuralProgressText(style: NeuralStyleDef): string {
+  const progress = getNeuralStyleProgress(style.id);
+  if (progress.episodes === 0) return '尚未挑战 · 每场胜负都会更新它的网络';
+  return `已挑战 ${progress.episodes} 场 · 胜率 ${(neuralWinRate(progress) * 100).toFixed(0)}% · 上次 ${progress.lastReward > 0 ? '胜利' : progress.lastReward < 0 ? '失败' : '平局'}`;
+}
 
 function currentDifficulty(): (typeof DIFFICULTIES)[number] {
   return DIFFICULTIES.find((d) => d.id === state.botDifficulty) ?? DIFFICULTIES[1];
+}
+
+/** 生成一个作战程序选择按钮（内置 / 本地导入共用） */
+function appendTacticChoice(definition: BotTacticDef, custom: boolean): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = custom ? 'mn-tactic custom' : 'mn-tactic';
+  btn.dataset.tactic = definition.id;
+  btn.textContent = custom ? `本地 · ${definition.name}` : definition.name;
+  btn.title = custom
+    ? `${definition.description}\n${TACTIC_PROGRAM_LABEL} · ID ${definition.id}`
+    : definition.description;
+  btn.addEventListener('click', () => {
+    if (state.botTactic === definition.id) return;
+    state.botTactic = definition.id as MenuState['botTactic'];
+    syncBotUI();
+    sfx('select');
+    toast(`AI 作战程序 · ${definition.name}`, 'info');
+  });
+  botTacticsEl.appendChild(btn);
+  return btn;
+}
+
+function refreshTacticImportHint(): void {
+  const { programs } = loadCustomTacticPrograms();
+  botTacticImportHint.textContent =
+    `${TACTIC_PROGRAM_LABEL} · 已导入 ${programs.length}/${MAX_CUSTOM_TACTICS} 个本地程序`
+    + ' · 仅读取声明式 JSON，不执行任何代码';
+}
+
+async function importBotTacticFile(file: File): Promise<void> {
+  const { definition } = await readTacticProgramFile(file);
+  // 先保存（超上限 / 存储不可用会抛错），成功后再注册并切换到该程序
+  saveCustomTacticProgram(definition);
+  registerBotTactic(definition);
+  botTacticsEl.querySelector<HTMLButtonElement>(`button[data-tactic="${definition.id}"]`)?.remove();
+  appendTacticChoice(definition, true);
+  state.botTactic = definition.id as MenuState['botTactic'];
+  refreshTacticImportHint();
+  syncBotUI();
+  sfx('select');
+  toast(`已导入作战程序 · ${definition.name}`, 'ok');
+}
+
+function downloadTacticTemplate(): void {
+  const blob = new Blob([createTacticProgramTemplate()], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'tactic-program-template.json';
+  link.rel = 'noopener';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('已下载作战程序协议模板', 'ok');
+}
+
+function bindTacticImport(): void {
+  botTacticImportBtn.addEventListener('click', () => botTacticFileInput.click());
+  botTacticTemplateBtn.addEventListener('click', downloadTacticTemplate);
+  botTacticFileInput.addEventListener('change', () => {
+    const file = botTacticFileInput.files?.[0] ?? null;
+    botTacticFileInput.value = '';
+    if (!file) return;
+    void importBotTacticFile(file).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      toast(`作战程序导入失败：${message}`, 'warn');
+    });
+  });
+  refreshTacticImportHint();
 }
 
 function buildBotConfig(): void {
@@ -921,22 +1210,45 @@ function buildBotConfig(): void {
     toast('AI 作战程序 · 自动分配', 'info');
   });
   botTacticsEl.appendChild(autoBtn);
-  for (const tactic of BOT_TACTICS) {
+  for (const tactic of BOT_TACTICS) appendTacticChoice(tactic, false);
+
+  // 神经网络 AI：每个风格有独立网络与本地训练进度
+  const mixedBtn = document.createElement('button');
+  mixedBtn.type = 'button';
+  mixedBtn.className = 'mn-tactic';
+  mixedBtn.dataset.tactic = 'neural-mixed';
+  mixedBtn.textContent = '神经网络 · 混合';
+  mixedBtn.title = '2v2 / 3v3 时轮换使用不同风格的神经网络 AI';
+  mixedBtn.addEventListener('click', () => {
+    if (state.botTactic === 'neural-mixed') return;
+    state.botTactic = 'neural-mixed';
+    syncBotUI();
+    sfx('select');
+    toast('AI 作战程序 · 神经网络混合风格', 'info');
+  });
+  botTacticsEl.appendChild(mixedBtn);
+  for (const style of NEURAL_STYLES) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'mn-tactic';
-    btn.dataset.tactic = tactic.id;
-    btn.textContent = tactic.name;
-    btn.title = tactic.description;
+    btn.dataset.tactic = style.id;
+    btn.textContent = `神经网络 · ${style.name}`;
+    btn.title = style.description;
     btn.addEventListener('click', () => {
-      if (state.botTactic === tactic.id) return;
-      state.botTactic = tactic.id;
+      if (state.botTactic === style.id) return;
+      state.botTactic = style.id;
       syncBotUI();
       sfx('select');
-      toast(`AI 作战程序 · ${tactic.name}`, 'info');
+      toast(`神经网络 AI · ${style.name}`, 'info');
     });
     botTacticsEl.appendChild(btn);
   }
+
+  // 本地导入的作战程序（TA-TACTIC/1）：启动时重新校验并注册，随后加入选择列表
+  for (const customTactic of registerStoredCustomTactics()) {
+    appendTacticChoice(customTactic, true);
+  }
+  bindTacticImport();
 
   for (const diff of DIFFICULTIES) {
     const btn = document.createElement('button');
@@ -961,7 +1273,7 @@ function buildBotConfig(): void {
     botDifficultyEl.appendChild(btn);
   }
 
-  for (const meta of MAP_CATALOG) {
+  for (const meta of MAP_SUMMARIES) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'mn-map';
@@ -1001,7 +1313,7 @@ function fillBotDeploy(): void {
   const d = DETECTOR_ART_MODELS[state.detector];
   const aiChassis = CHASSIS_MODELS[diff.chassis];
 
-  botPlayerName.textContent = PLAYER_NAME;
+  botPlayerName.textContent = currentNickname();
   botPlayerMeta.textContent = `${c.name} · ${w.name} · ${d.name}`;
   botEnemyName.textContent = `${diff.name} AI`;
   botEnemyMeta.textContent = `${aiChassis.name} × ${state.botEnemies} · ${diff.en}`;
@@ -1010,11 +1322,19 @@ function fillBotDeploy(): void {
   drawMiniTank(botPlayerCanvas, state.chassis, state.weapon, state.secondaryWeapon, state.detector, -0.14);
   drawMiniTank(botEnemyCanvas, diff.chassis, 'standard-cannon', null, 'radar', -0.14);
 
+  const neuralStyle = neuralStyleOfProgram(state.botTactic);
+  const program = findBotTactic(state.botTactic);
   const tacticName =
     state.botTactic === 'auto'
       ? '自动分配'
-      : BOT_TACTICS.find((tactic) => tactic.id === state.botTactic)?.name ?? '—';
-  const rows: ReadonlyArray<readonly [string, string]> = [
+      : state.botTactic === 'neural-mixed'
+        ? '神经网络 · 混合风格'
+        : neuralStyle
+          ? `神经网络 · ${neuralStyle.name}`
+          : program
+            ? `${program.id.startsWith('custom-') ? '本地 · ' : ''}${program.name}`
+            : '—';
+  const rows: Array<readonly [string, string]> = [
     ['AI 难度', `${diff.name} · ${diff.en}`],
     ['AI 作战程序', tacticName],
     ['战场地图', `${map.name} · ${map.subtitle}`],
@@ -1023,6 +1343,9 @@ function fillBotDeploy(): void {
     ['转盘探测器', d.name],
     ['胜负规则', '击毁敌方基地即获胜'],
   ];
+  if (neuralStyle) rows.push(['神经网络进度', neuralProgressText(neuralStyle)]);
+  else if (state.botTactic === 'neural-mixed') rows.push(['神经网络进度', '混合风格会分别加载 5 套独立网络']);
+  else if (program?.id.startsWith('custom-')) rows.push(['作战程序协议', `${TACTIC_PROGRAM_LABEL} · 本地导入`]);
   botBrief.replaceChildren();
   for (const [k, v] of rows) {
     const row = document.createElement('div');
@@ -1044,10 +1367,18 @@ function syncBotUI(): void {
     btn.classList.toggle('selected', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  const neuralStyle = neuralStyleOfProgram(state.botTactic);
+  const program = findBotTactic(state.botTactic);
   botTacticDescEl.textContent =
     state.botTactic === 'auto'
       ? '自动：由战场与难度分配作战程序（每场按会话种子变化）'
-      : BOT_TACTICS.find((tactic) => tactic.id === state.botTactic)?.description ?? '—';
+      : state.botTactic === 'neural-mixed'
+        ? '神经网络 · 混合：2v2 / 3v3 会轮换加载侵略者 / 狙击手 / 游击者 / 堡垒 / 机会主义者，每种风格独立学习。'
+        : neuralStyle
+          ? `${neuralStyle.description} ${neuralProgressText(neuralStyle)}`
+          : program
+            ? `${program.description}${program.id.startsWith('custom-') ? `（本地作战程序 · ${TACTIC_PROGRAM_LABEL}）` : ''}`
+            : '—';
   for (const btn of botDifficultyEl.querySelectorAll<HTMLButtonElement>('.mn-choice')) {
     const on = btn.dataset.difficulty === state.botDifficulty;
     btn.classList.toggle('selected', on);
@@ -1354,7 +1685,7 @@ const GARAGE_STORAGE_KEY = 'tank-menu-garages-v2';
 const MAX_GARAGE_NAME = 16;
 const MAX_GARAGE_PRESETS = 12;
 const DEFAULT_GARAGE_NAME = '初始编队';
-const DEFAULT_SLOT_ID = 'medium-1';
+
 
 const gsaveBaysEl = $<HTMLDivElement>('mn-gsave-bays');
 const gsaveHintEl = $<HTMLParagraphElement>('mn-gsave-hint');
@@ -1512,7 +1843,8 @@ function loadGarages(): StoredGarages {
 const loadedGarages = loadGarages();
 const garagePresets: GaragePreset[] = loadedGarages.presets;
 let activeGarageId: string = loadedGarages.activeId;
-let selectedSlotId: string = DEFAULT_SLOT_ID;
+// 首次进入随机一个车位，之后恢复上次长期记忆的车位
+let selectedSlotId: string = pickInitialGarageSlotId();
 
 function activeGarage(): GaragePreset {
   return garagePresets.find((p) => p.id === activeGarageId) ?? garagePresets[0];
@@ -1700,6 +2032,7 @@ function syncGarageSaveUI(): void {
 function selectGarageSlot(slotId: string): void {
   if (selectedSlotId === slotId) return;
   selectedSlotId = slotId;
+  rememberGarageSlotId(slotId);
   applySelectedSlotToState();
   syncGarage();
   sfx('select');
@@ -1817,6 +2150,8 @@ const qualitySeg = $<HTMLDivElement>('mn-quality');
 const fpsSeg = $<HTMLDivElement>('mn-fps');
 const markersCheck = $<HTMLInputElement>('mn-markers');
 const cameraCheck = $<HTMLInputElement>('mn-camera');
+const autoAimCheck = $<HTMLInputElement>('mn-autoaim');
+const mobileModeSeg = $<HTMLDivElement>('mn-mobile-mode');
 const hullModesEl = $<HTMLDivElement>('mn-hull-modes');
 const turretModesEl = $<HTMLDivElement>('mn-turret-modes');
 const schemeSummaryEl = $<HTMLParagraphElement>('mn-scheme-summary');
@@ -1825,6 +2160,140 @@ const bindMsgEl = $<HTMLParagraphElement>('mn-bind-msg');
 const bindUndoBtn = $<HTMLButtonElement>('mn-bind-undo');
 const bindResetBtn = $<HTMLButtonElement>('mn-bind-reset');
 const resetSettingsBtn = $<HTMLButtonElement>('mn-reset-settings');
+const nicknameInput = $<HTMLInputElement>('mn-nickname-input');
+const nicknameCountEl = $<HTMLElement>('mn-nickname-count');
+const nicknameSaveBtn = $<HTMLButtonElement>('mn-nickname-save');
+const nicknameMsgEl = $<HTMLElement>('mn-nickname-msg');
+const nicknameCardEl = document.querySelector<HTMLElement>('.mn-nickname-card');
+const nicknamePreviewCanvas = $<HTMLCanvasElement>('mn-nickname-preview');
+const nicknamePreviewCtx = ctx2d(nicknamePreviewCanvas);
+let nicknamePreviewFlashAt = 0;
+
+/* ── 昵称 ── */
+
+function updateNicknameCount(): void {
+  const length = Array.from(nicknameInput.value.trim()).length;
+  nicknameCountEl.textContent = `${length}/${NICKNAME_RULES.max}`;
+}
+
+function setNicknameMessage(text: string, tone: 'info' | 'ok' | 'warn'): void {
+  nicknameMsgEl.textContent = text;
+  nicknameMsgEl.dataset.tone = tone;
+}
+
+/** 设置页实时绘制战术呼号铭牌预览：跟随输入、呼吸辉光与周期扫描光 */
+function drawNicknamePreview(now: number): void {
+  const canvas = nicknamePreviewCanvas;
+  const ctx = nicknamePreviewCtx;
+  const w = canvas.width;
+  const h = canvas.height;
+  const time = now / 1000;
+  const draft = normalizeNickname(nicknameInput.value) || playerNickname;
+
+  ctx.clearRect(0, 0, w, h);
+  const backdrop = ctx.createLinearGradient(0, 0, 0, h);
+  backdrop.addColorStop(0, '#081322');
+  backdrop.addColorStop(1, '#040911');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= w; gx += 32) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, h);
+    ctx.stroke();
+  }
+  for (let gy = 0; gy <= h; gy += 24) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const scanY = ((time * 26) % (h + 60)) - 30;
+  const scan = ctx.createLinearGradient(0, scanY - 18, 0, scanY + 18);
+  scan.addColorStop(0, 'rgba(56, 189, 248, 0)');
+  scan.addColorStop(0.5, 'rgba(56, 189, 248, 0.06)');
+  scan.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = scan;
+  ctx.fillRect(0, scanY - 18, w, 36);
+
+  const flash =
+    nicknamePreviewFlashAt > 0
+      ? Math.max(0, 1 - (now - nicknamePreviewFlashAt) / (NICKNAME_ART_MODEL.flashLife * 1000))
+      : 0;
+  paintNicknamePlate(ctx, {
+    x: 34,
+    y: 42,
+    width: w - 68,
+    height: 92,
+    nickname: draft,
+    side: 'player',
+    align: 'left',
+    time,
+    seed: 0.6,
+    tag: 'TACTICAL CALLSIGN // PILOT ID',
+    meta: 'LINK // READY',
+    flash,
+  });
+
+  ctx.font = '9px "Cascadia Code", Consolas, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.56)';
+  ctx.textAlign = 'left';
+  ctx.fillText('PERSONNEL FILE · TANK ARENA', 34, h - 16);
+  ctx.textAlign = 'right';
+  ctx.fillText('CALLSIGN PLATE v1.1', w - 34, h - 16);
+}
+
+function syncNicknameSettings(): void {
+  // 正在编辑昵称时不要用已保存值覆盖输入框（例如同时切换画质 / 帧率会触发 syncSettingsUI）
+  if (document.activeElement !== nicknameInput) {
+    nicknameInput.value = playerNickname;
+    nicknameInput.classList.remove('is-invalid');
+    updateNicknameCount();
+    setNicknameMessage('昵称会显示在主界面与对局 HUD，并在联机对战中同步给对手。', 'info');
+  }
+}
+
+function saveNickname(): void {
+  const error = validateNickname(nicknameInput.value);
+  if (error) {
+    nicknameInput.classList.add('is-invalid');
+    setNicknameMessage(error, 'warn');
+    sfx('toggle-off');
+    nicknameInput.focus();
+    return;
+  }
+  const account = accountStore.getCurrentAccount();
+  const result = nicknameStore.setNickname(nicknameInput.value, account?.uid ?? '');
+  if (!result.ok) {
+    nicknameInput.classList.add('is-invalid');
+    setNicknameMessage(result.error, 'warn');
+    sfx('toggle-off');
+    return;
+  }
+  playerNickname = result.nickname;
+  nicknameInput.value = playerNickname;
+  nicknameInput.classList.remove('is-invalid');
+  updateNicknameCount();
+  setNicknameMessage(`昵称已保存：${playerNickname}`, 'ok');
+  nicknamePreviewFlashAt = performance.now();
+  if (nicknameCardEl) {
+    nicknameCardEl.classList.remove('is-saved');
+    void nicknameCardEl.offsetWidth;
+    nicknameCardEl.classList.add('is-saved');
+    window.setTimeout(() => nicknameCardEl.classList.remove('is-saved'), 900);
+  }
+  applyAccountToTopbar();
+  syncNicknameDisplays();
+  sfx('key-bound');
+  toast(`昵称已更新 · ${playerNickname}`, 'ok');
+}
 
 /* ── 控制方案（底盘控制 1/2 · 炮台控制 1/2 · 鼠标开火键） ── */
 
@@ -1925,6 +2394,7 @@ function selectHullMode(mode: HullControlMode): void {
   state.hullMode = mode;
   state.capturingAction = null;
   state.capturingMouseFire = false;
+  persistControlSettings();
   renderControlUI();
   sfx('toggle-on');
   const opt = HULL_MODE_OPTIONS.find((o) => o.id === mode);
@@ -1936,6 +2406,7 @@ function selectTurretMode(mode: TurretControlMode): void {
   state.turretMode = mode;
   state.capturingAction = null;
   state.capturingMouseFire = false;
+  persistControlSettings();
   renderControlUI();
   sfx('toggle-on');
   const opt = TURRET_MODE_OPTIONS.find((o) => o.id === mode);
@@ -1961,7 +2432,7 @@ function bindingGroups(): BindGroup[] {
     {
       key: 'wasd',
       title: '底盘控制 1 · WSAD',
-      subtitle: 'W 前进 / S 后退 / A 左转 / D 右转',
+      subtitle: 'W 前进 / S 后退 / A 左转 / D 右转 · 方向键同样有效',
       active: hm === 'wasd',
       idleBadge: '未启用',
       actions: WASD_ACTIONS,
@@ -2127,6 +2598,7 @@ function applyRebind(action: ActionId, code: string): void {
   const snapshot: BindSnapshot = { bindings: { ...state.bindings }, mouseFireButton: state.mouseFireButton };
   state.bindings = result.bindings;
   state.prevSnapshot = snapshot;
+  persistControlSettings();
   sfx('key-bound');
   setBindMessage(result.message, result.cleared.length > 0 ? 'warn' : 'ok');
   renderControlUI();
@@ -2140,6 +2612,7 @@ function undoBind(): void {
   state.prevSnapshot = null;
   state.capturingAction = null;
   state.capturingMouseFire = false;
+  persistControlSettings();
   sfx('back');
   setBindMessage('已撤销上一次改键', 'info');
   renderControlUI();
@@ -2152,7 +2625,7 @@ function resetBindings(): void {
   state.mouseFireButton = 0;
   state.capturingAction = null;
   state.capturingMouseFire = false;
-  sfx('reset');
+  persistControlSettings();
   setBindMessage('已恢复默认按键（可点「撤销」还原）', 'ok');
   renderControlUI();
   toast('已恢复默认按键', 'ok');
@@ -2168,14 +2641,32 @@ function syncSettingsUI(): void {
   mutedCheck.checked = state.muted;
   markersCheck.checked = state.showMarkers;
   cameraCheck.checked = state.cameraFollow;
+  autoAimCheck.checked = state.autoAim;
+  for (const btn of mobileModeSeg.querySelectorAll<HTMLButtonElement>('button')) {
+    btn.classList.toggle('active', btn.dataset.mobile === state.mobileMode);
+  }
   for (const btn of qualitySeg.querySelectorAll<HTMLButtonElement>('button')) {
     btn.classList.toggle('active', btn.dataset.q === state.quality);
   }
   for (const btn of fpsSeg.querySelectorAll<HTMLButtonElement>('button')) {
     btn.classList.toggle('active', btn.dataset.fps === state.fpsLimit);
   }
+  syncNicknameSettings();
   renderControlUI();
   syncAudioVolumes();
+}
+
+/** 把菜单里选择的操控方案 / 改键写入独立的玩家操作存档，战斗页读取同一份 */
+function persistControlSettings(): void {
+  savePlayerControls({
+    version: 1,
+    hullMode: state.hullMode,
+    turretMode: state.turretMode,
+    bindings: state.bindings,
+    mouseFireButton: state.mouseFireButton,
+    autoAim: state.autoAim,
+    mobileMode: state.mobileMode,
+  });
 }
 
 function resetSettings(): void {
@@ -2185,6 +2676,8 @@ function resetSettings(): void {
   state.fpsLimit = 'off';
   state.showMarkers = true;
   state.cameraFollow = true;
+  state.autoAim = false;
+  state.mobileMode = 'auto';
   state.hullMode = 'wasd';
   state.turretMode = 'mouse';
   state.bindings = createDefaultKeyBindings();
@@ -2193,6 +2686,7 @@ function resetSettings(): void {
   state.capturingMouseFire = false;
   state.prevSnapshot = null;
   setBindMessage(BIND_DEFAULT_MESSAGE, 'info');
+  persistControlSettings();
   syncSettingsUI();
   updateSoundButton();
   sfx('reset');
@@ -2255,7 +2749,37 @@ function bindSettings(): void {
     sfx(state.cameraFollow ? 'toggle-on' : 'toggle-off');
     toast(state.cameraFollow ? '已开启镜头自动回正' : '已关闭镜头自动回正', 'info');
   });
+  autoAimCheck.addEventListener('change', () => {
+    state.autoAim = autoAimCheck.checked;
+    persistControlSettings();
+    sfx(state.autoAim ? 'toggle-on' : 'toggle-off');
+    toast(state.autoAim ? '已开启自动瞄准' : '已关闭自动瞄准', 'info');
+  });
+  mobileModeSeg.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-mobile]');
+    const mode = btn?.dataset.mobile;
+    if (mode !== 'auto' && mode !== 'touch' && mode !== 'desktop') return;
+    if (state.mobileMode === mode) return;
+    state.mobileMode = mode;
+    persistControlSettings();
+    syncSettingsUI();
+    sfx('toggle-on');
+    const label = mode === 'auto' ? '自动检测' : mode === 'touch' ? '强制触屏' : '强制桌面';
+    toast(`移动端适配 · ${label}`, 'info');
+  });
   resetSettingsBtn.addEventListener('click', resetSettings);
+
+  nicknameInput.addEventListener('input', () => {
+    nicknameInput.classList.remove('is-invalid');
+    updateNicknameCount();
+    setNicknameMessage('修改后点击「保存昵称」生效（1–12 个字符）', 'info');
+  });
+  nicknameInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    saveNickname();
+  });
+  nicknameSaveBtn.addEventListener('click', saveNickname);
 
   // 控制方案切换（底盘控制 1/2 · 炮台控制 1/2）
   hullModesEl.addEventListener('click', (e) => {
@@ -2362,13 +2886,25 @@ function bindSettings(): void {
 for (const btn of navBtns) {
   btn.addEventListener('click', () => {
     sfx('click');
-    if (isScreenId(btn.dataset.screen)) goScreen(btn.dataset.screen);
+    const screen = btn.dataset.screen;
+    if (LOCAL_MODE && screen === 'match') {
+      toast('本地版无法联机 · 联机需要联网（请使用在线版）', 'warn');
+      goScreen('match');
+      return;
+    }
+    if (isScreenId(screen)) goScreen(screen);
   });
 }
 for (const btn of gotoBtns) {
   btn.addEventListener('click', () => {
     sfx('click');
-    if (isScreenId(btn.dataset.goto)) goScreen(btn.dataset.goto);
+    const target = btn.dataset.goto;
+    if (LOCAL_MODE && target === 'match') {
+      toast('本地版无法联机 · 联机需要联网（请使用在线版）', 'warn');
+      goScreen('match');
+      return;
+    }
+    if (isScreenId(target)) goScreen(target);
   });
 }
 $('mn-top-settings').addEventListener('click', () => {
@@ -2437,11 +2973,14 @@ botBackBtn.addEventListener('click', () => {
 $('mn-bot-enter').addEventListener('click', () => {
   sfx('ready');
   toast('正在进入战场…', 'ok');
+  const neuralParam =
+    state.botTactic === 'neural-mixed' ? 'mixed' : neuralStyleOfProgram(state.botTactic)?.id ?? null;
   enterBattle(state.botMapBiome, {
     bot: '1',
     botEnemies: String(state.botEnemies),
     botDifficulty: state.botDifficulty,
-    ...(state.botTactic === 'auto' ? {} : { botTactic: state.botTactic }),
+    ...(neuralParam ? { botNeural: neuralParam } : {}),
+    ...(state.botTactic === 'auto' || neuralParam ? {} : { botTactic: state.botTactic }),
   });
 });
 
@@ -2481,6 +3020,8 @@ function tick(now: number): void {
       drawMatchRadar(time);
 
     }
+  } else if (state.screen === 'settings') {
+    drawNicknamePreview(now);
   }
 
   requestAnimationFrame(tick);
@@ -2494,28 +3035,36 @@ const avatarEl = $<HTMLElement>('mn-avatar');
 const playerNameEl = $<HTMLElement>('mn-player-name');
 const playerMetaEl = $<HTMLElement>('mn-player-meta');
 
-/** 把当前会话（账号 / 游客 / 未登录）同步到顶栏玩家卡：头像取 UID 末两位，副标题显示 UID */
+/** 把当前会话（账号 / 游客 / 未登录）同步到顶栏玩家卡：头像取 UID 末两位，昵称取昵称档案 */
 function applyAccountToTopbar(): void {
+  renderCareerStats();
   const session = accountStore.getSession();
   const account = accountStore.getCurrentAccount();
   if (account) {
     avatarEl.textContent = account.uid.slice(-2);
-    playerNameEl.textContent = account.displayName;
+    playerNameEl.textContent = playerNickname;
     playerMetaEl.textContent = `UID ${account.uid} · Lv.12`;
-    playerNameEl.title = `${account.displayName}（账号 ${account.username}）· UID ${account.uid}`;
+    playerNameEl.title = `${playerNickname}（账号 ${account.username}）· UID ${account.uid}`;
     return;
   }
   if (session?.guest) {
     avatarEl.textContent = '访';
-    playerNameEl.textContent = '游客';
+    playerNameEl.textContent = playerNickname;
     playerMetaEl.textContent = '游客模式 · 无 UID';
-    playerNameEl.title = '游客登录：不保存进度';
+    playerNameEl.title = `游客登录 · 昵称 ${playerNickname} · 不保存进度`;
     return;
   }
   avatarEl.textContent = '--';
   playerNameEl.textContent = '未登录';
   playerMetaEl.textContent = '请先登录账号';
   playerNameEl.title = '未登录';
+}
+
+/** 昵称变化后同步所有主界面展示位（匹配对阵卡 / 人机部署卡；顶栏由 applyAccountToTopbar 处理） */
+function syncNicknameDisplays(): void {
+  matchPlayerName.textContent = playerNickname;
+  botPlayerName.textContent = playerNickname;
+  if (state.botDeploying) fillBotDeploy();
 }
 
 // 联机入口参数：?screen=online&code=XXXXXX
@@ -2525,11 +3074,48 @@ const bootOnlineCode = normalizeTankCode(bootParams.get('code') || '');
 
 function enterOnlineFromBoot(): void {
   goScreen('match');
-  if (bootOnlineCode.length === 6) void lobby.joinRoom(bootOnlineCode);
+  if (LOCAL_MODE) {
+    toast('本地版无法联机 · 联机需要联网（请使用在线版）', 'warn');
+    return;
+  }
+  if (bootOnlineCode.length === 6) void ensureLobby().then((instance) => instance?.joinRoom(bootOnlineCode));
+}
+
+/** 本地版界面降级：顶栏标记、提示条与主菜单联机入口文案 */
+function applyLocalModeChrome(): void {
+  if (!LOCAL_MODE) return;
+
+  const topbar = document.querySelector('.mn-topbar');
+  if (topbar && !document.querySelector('.mn-local-bar')) {
+    const bar = document.createElement('div');
+    bar.className = 'mn-local-bar';
+    bar.setAttribute('role', 'note');
+    bar.innerHTML = '<b>本地版</b><span>仅支持人机对战 · 联机功能需要联网，请使用在线版</span>';
+    topbar.insertAdjacentElement('afterend', bar);
+  }
+
+  const onlineBadge = document.querySelector('.mn-online');
+  if (onlineBadge) {
+    onlineBadge.classList.remove('is-dev');
+    onlineBadge.innerHTML = '<i aria-hidden="true"></i>本地版 · 无法联机';
+    onlineBadge.setAttribute('title', '本地版仅支持人机对战，联机需要联网');
+  }
+
+  const onlineCta = document.querySelector<HTMLButtonElement>('.mn-cta.primary[data-goto="match"]');
+  if (onlineCta) {
+    onlineCta.classList.add('is-local-disabled');
+    onlineCta.title = '本地版无法联机，需要联网';
+    const note = onlineCta.querySelector('small');
+    if (note) note.textContent = '本地版不提供 · 联机需要联网';
+  }
+
+  const railFoot = document.querySelector('.mn-rail-foot span:last-child');
+  if (railFoot) railFoot.textContent = 'V1.1 · 本地版';
 }
 
 // 登录界面：美术背景画布 + 账号登录 / 注册流程与登录音效接线
 document.body.dataset.screen = state.screen;
+applyLocalModeChrome();
 
 // 从瞬连游戏库进入时，登录页和顶栏都显示「返回游戏库」入口（纯 DOM 绑定，不需要等待初始化）
 const backLibraryBtn = document.getElementById('mn-back-library') as HTMLButtonElement | null;
@@ -2556,6 +3142,18 @@ if (loginBackLibrary) {
 }
 bindEmbedEscape();
 
+// 战斗页结束一局后（横屏战斗壳 iframe）通知刷新生涯数据；普通跳转返回时由启动流程读取；
+// bfcache 恢复（浏览器后退）时通过 pageshow 再刷新一次，保证主界面数字始终是真实累计值。
+window.addEventListener('message', (event) => {
+  if (event.origin !== window.location.origin) return;
+  const data = event.data as { type?: string } | null;
+  if (data?.type === 'ta-battle-result') renderCareerStats();
+});
+window.addEventListener('pageshow', () => renderCareerStats());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) renderCareerStats();
+});
+
 let loginUi: ReturnType<typeof initLoginScreen> | null = null;
 let menuBootStarted = false;
 
@@ -2568,10 +3166,20 @@ let menuBootStarted = false;
 async function bootMenuUi(): Promise<void> {
   if (menuBootStarted) return;
   menuBootStarted = true;
+  console.info(attributionConsoleLine(), ATTRIBUTION.footer);
+  registerGameServiceWorker();
 
-  const boot = LoadingScreen.attach('#boot-screen', { initial: true });
+  // 菜单入口只做短过渡：轻量加载页不请求爆炸 / 残骸贴图，避免与首屏脚本争抢带宽。
+  const boot = LoadingScreen.attach('#boot-screen', { initial: true, decorations: 'lite' });
   boot?.setPlan(['读取档案', '绘制场景', '接入认证', '装配图鉴', '装载配置', '同步控制', '启动终端']);
   boot?.setMode('战术终端启动中');
+  const touchDevice =
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    navigator.maxTouchPoints > 0;
+  if (touchDevice) {
+    const tip = document.getElementById('boot-tip');
+    if (tip) tip.textContent = '触屏 · 点击按钮进入 · 战斗内左摇杆驾驶、右侧开火、◀▶ 炮塔转向';
+  }
 
   const advance = async (progress: number, label: string, detail: string): Promise<void> => {
     boot?.setProgress(progress, label, detail);
@@ -2580,7 +3188,15 @@ async function bootMenuUi(): Promise<void> {
 
   try {
     await advance(0.08, '正在读取本地档案…', '恢复指挥官账号与本地会话');
+    const bootAccount = accountStore.getCurrentAccount();
+    playerNickname = bootAccount
+      ? nicknameStore.applyAccount(bootAccount.displayName, bootAccount.uid)
+      : accountStore.getSession()?.guest
+        ? nicknameStore.applyGuest()
+        : nicknameStore.getNickname();
     applyAccountToTopbar();
+    syncNicknameDisplays();
+
 
     await advance(0.2, '正在绘制登录场景…', '初始化登录界面美术层');
     initLoginArt();
@@ -2590,7 +3206,12 @@ async function bootMenuUi(): Promise<void> {
       sfx: (id) => sfx(id),
       store: accountStore,
       onSuccess: (payload) => {
+        const account = accountStore.getCurrentAccount();
+        playerNickname = account
+          ? nicknameStore.applyAccount(account.displayName, account.uid)
+          : nicknameStore.applyGuest();
         applyAccountToTopbar();
+        syncNicknameDisplays();
         if (wantsOnline) enterOnlineFromBoot();
         else goScreen('home');
         if (payload.guest) toast('已以游客身份进入主菜单', 'ok');
@@ -2650,6 +3271,10 @@ async function bootMenuUi(): Promise<void> {
     boot?.setProgress(1, '战术终端就绪', '欢迎回来，指挥官');
     boot?.setMode('战术终端就绪');
     await boot?.complete('战术终端就绪', '欢迎回来，指挥官');
+    // 菜单已经可交互：通知平台覆盖层提前结束「部署战场」遮罩。
+    notifyPlatformReady();
+    // 用户选车 / 选图期间空闲下载战斗包，避免进入战斗时才开始拉取 700KB+ 的脚本。
+    prefetchBattleAssets();
   } catch (error) {
     console.error('[menu] 初始化失败', error);
     boot?.fail('战术终端初始化失败', error instanceof Error ? error.message : String(error));

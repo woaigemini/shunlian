@@ -2,7 +2,7 @@
 
 > 浏览器即开的游戏库：先选游戏，再进入游戏自己的世界。内置《坦克对战》支持两人通过 WebRTC P2P 联机对战。
 >
-> 原作：**@woaigemini** · https://github.com/woaigemini · 修改后再分发请保留这一行署名。
+> 原作与署名：**@woaigemini** · 使用、修改或再分发必须保留界面水印与源码署名（见 [ATTRIBUTION.md](./ATTRIBUTION.md)）。
 
 ---
 
@@ -25,6 +25,17 @@
 
 ---
 
+## 源码下载
+
+页面内提供两个互相独立的开源入口：
+
+- **瞬连平台源码**：游戏库首页右上角「开源 · 下载源码」→ `download/shunlian-source.zip`（平台代码与文档，不含坦克对战游戏源码）；
+- **坦克对战源码**：游戏内「设置 → 开源」→ `download/tank-arena-source.zip`（完整代码、配置、测试与运行素材；为控制下载体积，不含原始 WAV / PNG 烘焙源，也不含依赖与构建产物）。
+
+> **署名与水印协议**：两个源码包均包含 `ATTRIBUTION.md`。使用、修改或分发时必须保留界面角落的「© @woaigemini」水印和源码文件头署名，不得删除或弱化。
+
+---
+
 ## 快速开始
 
 ```bash
@@ -42,10 +53,28 @@ npm run build
 
 构建流程：
 
-1. `build:source`：生成整站源码包和交接单；
+1. `build:source`：生成平台源码包和交接单；
 2. `build:sdk`：生成 `public/sdk/shunlian-net.js(.min.js)`；
-3. `build:games`：构建 `games/tank-arena/` 到 `public/games/tank-arena/`；
+3. `build:games`：构建 `games/tank-arena/` 到 `public/games/tank-arena/`（同时生成坦克对战源码包）；
 4. `vite build`：输出纯静态 `dist/`。
+
+---
+
+## 部署到腾讯云 CloudBase（国内推荐）
+
+项目是纯静态站点（`dist/`），资源全部使用相对路径，可直接部署到 CloudBase 静态托管：
+
+```bash
+# 1. 在腾讯云 CloudBase 控制台创建环境（每个账号可创建一个免费体验环境）
+# 2. 浏览器授权登录 CLI
+npx -y -p @cloudbase/cli tcb login
+
+# 3. 构建并上传（把 <环境ID> 换成控制台里的环境 ID）
+npm run build
+npm run deploy:cloudbase -- <环境ID>
+```
+
+部署完成后默认地址：`https://<环境ID>.tcloudbaseapp.com/`。
 
 ---
 
@@ -97,10 +126,11 @@ games/
     src/net/onlineBattle.ts       战斗页 P2P 输入锁步
     src/game/sim.ts               确定性战斗模拟（纯逻辑，可 Node 测试）
     src/game/GameApp.ts           Canvas 渲染、输入、音频
+    scripts/pack-source.mjs       生成坦克对战完整源码包
   ...
 scripts/
   build-games.mjs            构建 games/ 下的独立游戏到 public/games/
-  pack-source.mjs            生成源码包
+  pack-source.mjs            生成平台源码包
 ```
 
 ---
