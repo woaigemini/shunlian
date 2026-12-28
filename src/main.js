@@ -177,10 +177,12 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener(
     'load',
     () => {
+      const hadController = Boolean(navigator.serviceWorker.controller)
       let refreshing = false
-      // 新 Service Worker 接管后自动刷新一次，确保部署的新版本立即生效，而不是继续用旧缓存。
+      // 只有「已有旧 SW → 新 SW 接管」时才刷新，确保新版本生效；
+      // 首次安装 SW 不刷新，否则会打断用户点击启动游戏（GitHub Pages 首次访问尤其明显）。
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshing) return
+        if (!hadController || refreshing) return
         refreshing = true
         window.location.reload()
       })
